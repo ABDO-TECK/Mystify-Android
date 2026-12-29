@@ -741,6 +741,7 @@ impl Stream {
             stream.set_paused(paused);
         }
         #[cfg(target_os = "android")]
+        #[allow(irrefutable_let_patterns)]
         if let Self::Android(stream) = self {
             stream.set_paused(paused);
         }
@@ -1504,8 +1505,11 @@ impl Player {
         match stream {
             #[cfg(any(test, feature = "lab"))]
             Stream::Silent { .. } => false,
+            #[cfg(target_os = "android")]
+            Stream::Android(_) => self.lost.load(Ordering::Relaxed),
             #[cfg(target_os = "linux")]
             Stream::Server(stream) => stream.is_lost(),
+            #[cfg(not(target_os = "android"))]
             Stream::Device { .. } => self.lost.load(Ordering::Relaxed),
         }
     }
