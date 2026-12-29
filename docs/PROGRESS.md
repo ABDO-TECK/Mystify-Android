@@ -1,27 +1,29 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 5 (`v0.5.0-alpha.1` — Alpha) ✅
+- **المرحلة الحالية:** المرحلة 6 (`v0.6.0-alpha.1` — Alpha) ⏳ جارٍ التحقق على GitHub Actions
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.5.0-alpha.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر (`Rust Core Tests` 2m25s + `Android NDK + Compose Build & Test` 2m25s — Run `52606668361`)
-- **حالة Release:** ✅ منشور (`Mystify-Android-0.5.0-alpha.1-debug.apk` 78.0 MiB, `Mystify-Android-0.5.0-alpha.1-release-unsigned.apk` 72.1 MiB, `SHA256SUMS.txt` — Run `52606677873`)
+- **إصدار المرحلة 6:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.6.0-alpha.1 (`Pre-release`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 6 — `v0.6.0-alpha.1` (المعادل الصوتي 6/12 نطاق، المؤثرات الـ 8، Pitch Shifter، المصور الحي FFT، بروفايلات الأجهزة، مؤقت النوم، ومحرر Mix)
+- **الحالة:** ⏳ قيد البناء والاختبار على GitHub Actions
+- **ما تم تنفيذه:**
+  - إنشاء `audio_bridge.rs` في `mystify-android`: محلل الطيف الحي **32-band FFT**، تحويل وضبط **EQ 6/12 نطاق** مع **Auto Preamp** ومنحنى استجابة biquad حقيقي من 32 نقطة، المؤثرات الـ 8، مبدّل الطبقة **Pitch Shifter** (`-12..+12 st`)، وضبط انتقالات **Gapless/Crossfade/Normalize** ومحرك تخطيط **Mix**.
+  - إضافة 5 دوال JNI جديدة (`nativeConfigureEq`, `nativeSampleSpectrum`, `nativeSetTransitions`, `nativeApplyMixTransition`, `nativeClearMix`) وأوامر `sleep_gain` و`sleep_at_end` و`stop_mix_preview`، ورفع الإصدار إلى `0.6.0-alpha.1`.
+  - إضافة `AudioStudioModels.kt` (جميع الـ **22 Preset** الأصلية من Mystify، الـ 8 مؤثرات، 10 قوالب Mix، ومنطق خفوت مؤقت النوم)، و`AudioOutputMonitor.kt` (التعرف التلقائي على Bluetooth / USB / Wired / Speaker وحفظ بروفايل EQ لكل جهاز).
+  - بناء `SpectrumVisualizer.kt` (مصور 32 عموداً مع قمم peak-hold + منحنى استجابة EQ الحقيقي) و`AudioStudioSheet.kt` بـ 4 تبويبات (المعادل، المؤثرات والطبقة، مؤقت النوم بخفوت 20 ثانية، ومحرر انتقالات Mix مع معاينة حية).
+  - دمج استوديو الصوت والمصور الحي في `StageScreen.kt`، ومؤشر الجهاز وحالة EQ ومفتاح المصور في `AccountHubScreen.kt`، والمراقبة والتبديل التلقائي ومؤقت النوم في `MainActivity.kt`.
+  - إضافة اختبارات `AudioStudioModelsTest.kt` واختبارات Rust في `audio_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
 
 ---
 
 ## المرحلة 5 — `v0.5.0-alpha.1` (الكلمات المتزامنة، القراءات المحلية دون اتصال، وSpotify Canvas)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions
-- **ما تم تنفيذه:**
-  - إنشاء `lyrics_bridge.rs` في `mystify-android`: تحويل إزاحات المقاطع والفوريغانا من UTF-8 إلى UTF-16 بأمان، حساب القراءات الصوتية محلياً دون اتصال (اليابانية Furigana/Romaji، الكورية Hangul، الصينية Pinyin)، وكاش قرص للكلمات بسقف **16 MiB LRU** مرتبط بـ `CORE_VERSION`.
-  - إنشاء `canvas_bridge.rs` في `mystify-android`: جلب بيانات **Spotify Canvas** وحفظ مقاطع الفيديو/الصور محلياً بسقف **32 MiB LRU** مع بديل رابط بعيد عند تعذّر التنزيل.
-  - إضافة 3 دوال JNI جديدة (`nativeLoadLyrics`, `nativeComputeReadings`, `nativeLoadCanvas`) وتحديث `engine_info()` ورفع الإصدار إلى `0.5.0-alpha.1`.
-  - إضافة `LyricsCanvasModels.kt` ومغلّفات `MystifyNative` ودوال البحث الثنائي وتدرّج الكاريوكي وتقطيع Furigana الآمن وتنسيق إزاحة التوقيت.
-  - بناء `CanvasBackdrop.kt` (تشغيل حلقات MP4/WebM عبر `MediaPlayer` + `TextureView` مع `center-crop` وبديل Coil للصورة/GIF) و`LyricsPanel.kt` (استكمال 60fps، إزاحة التوقيت `-5s..+5s`، أزرار Furigana/Romanization، RTL، نقر للانتقال، تمرير تلقائي ذكي وزر Sync).
-  - ترقية `StageScreen.kt` إلى 3 أوضاع (`COVER` / `LYRICS` / `QUEUE`) مع خلفية Canvas وشريط تحكم مصغّر داخل الكلمات، وإضافة مفتاح **Spotify Canvas** في `AccountHubScreen.kt` وحفظ التفضيلات وإزاحة التوقيت لكل أغنية في `MainActivity.kt`.
-  - إضافة اختبارات `LyricsCanvasModelsTest.kt` واختبارات Rust في `lyrics_bridge.rs` و`canvas_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
-- **أين توقفنا:** انتهينا بالكامل من المرحلة 5 ونُشر إصدار `v0.5.0-alpha.1` (`Pre-release`)، والنسخة المحلية متزامنة بالكامل مع `origin/main` على GitHub.
-- **الخطوة القادمة:** **المرحلة 6 (`v0.6.0-alpha.1`)** — المعادل الصوتي 6/12 نطاق (**EQ**)، المصور الحي (**FFT Visualizer**)، مبدّل الطبقة (**Pitch Shifter**)، المؤثرات الـ 8، بروفايلات EQ لكل جهاز، مؤقت النوم، ومحرر انتقالات **Mix**.
+- **CI:** Run `52606668361` ✅
+- **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.5.0-alpha.1 (Run `52606677873` ✅)
 
 ---
 

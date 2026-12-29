@@ -128,6 +128,21 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeLoadCanvas(trackUri: String): String
 
+    @JvmStatic
+    private external fun nativeConfigureEq(configJson: String): String
+
+    @JvmStatic
+    private external fun nativeSampleSpectrum(): String
+
+    @JvmStatic
+    private external fun nativeSetTransitions(configJson: String): String
+
+    @JvmStatic
+    private external fun nativeApplyMixTransition(configJson: String, preview: Boolean): String
+
+    @JvmStatic
+    private external fun nativeClearMix(contextUri: String): String
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -345,5 +360,35 @@ object MystifyNative {
         if (!isLoaded) return@withContext CanvasData(ok = false, error = "Rust core not loaded")
         runCatching { CanvasData.parse(nativeLoadCanvas(trackUri)) }
             .getOrElse { CanvasData(ok = false, error = it.message ?: "Failed loading canvas") }
+    }
+
+    suspend fun configureEq(settings: EqSettings): EqApplyResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext EqApplyResult(ok = false, error = "Rust core not loaded")
+        runCatching { EqApplyResult.parse(nativeConfigureEq(settings.toJson())) }
+            .getOrElse { EqApplyResult(ok = false, error = it.message ?: "EQ update failed") }
+    }
+
+    suspend fun sampleSpectrum(): SpectrumFrame = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SpectrumFrame()
+        runCatching { SpectrumFrame.parse(nativeSampleSpectrum()) }
+            .getOrDefault(SpectrumFrame())
+    }
+
+    suspend fun setTransitions(settings: TransitionsSettings): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeSetTransitions(settings.toJson())) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Transitions update failed") }
+    }
+
+    suspend fun applyMixTransition(settings: MixPairSettings, preview: Boolean): MixApplyResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext MixApplyResult(ok = false, error = "Rust core not loaded")
+        runCatching { MixApplyResult.parse(nativeApplyMixTransition(settings.toJson(), preview)) }
+            .getOrElse { MixApplyResult(ok = false, error = it.message ?: "Mix update failed") }
+    }
+
+    suspend fun clearMix(contextUri: String): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeClearMix(contextUri)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Clear mix failed") }
     }
 }

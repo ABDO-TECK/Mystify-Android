@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.CatalogCard
+import com.mystify.android.core.EqSettings
 import com.mystify.android.core.KeystoreManager
 import com.mystify.android.core.LibraryItemData
 import com.mystify.android.core.LibraryPageData
@@ -41,9 +44,14 @@ import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PlaylistPageData
 import com.mystify.android.core.PollStatus
 import com.mystify.android.core.ProxyConfig
+import com.mystify.android.core.SleepTimerMode
 import com.mystify.android.core.TrackItem
+import com.mystify.android.core.TransitionsSettings
 import com.mystify.android.core.UserProfileInfo
+import com.mystify.android.core.computeSleepFadeGain
 import com.mystify.android.playback.MystifyPlaybackService
+import com.mystify.android.playback.currentActiveOutputDevice
+import com.mystify.android.playback.observeActiveOutputDevice
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CreatePlaylistDialog
 import com.mystify.android.ui.components.MainTab
@@ -98,6 +106,12 @@ class MainActivity : ComponentActivity() {
         val initialPreset = prefs.getString("preset_id", null)
         val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
         val initialCanvasEnabled = prefs.getBoolean("canvas_enabled", true)
+        val initialVisualizerEnabled = prefs.getBoolean("visualizer_enabled", true)
+        val initialPerDeviceEq = prefs.getBoolean("per_device_eq", true)
+        val initialTransitions = TransitionsSettings.parse(prefs.getString("transitions_json", null))
+        val initialDevice = currentActiveOutputDevice(applicationContext)
+        val initialEqKey = if (initialPerDeviceEq) "eq_device_${initialDevice.key}" else "eq_default"
+        val initialEq = EqSettings.parse(prefs.getString(initialEqKey, prefs.getString("eq_default", null)))
         val initialFurigana = prefs.getBoolean("lyrics_furigana", true)
         val initialRomanization = prefs.getBoolean("lyrics_romanization", true)
         val coreVersion = MystifyNative.coreVersion()
@@ -107,9 +121,18 @@ class MainActivity : ComponentActivity() {
             var selectedPresetId by remember { mutableStateOf(initialPreset) }
             var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
             var canvasEnabled by remember { mutableStateOf(initialCanvasEnabled) }
+            var visualizerEnabled by remember { mutableStateOf(initialVisualizerEnabled) }
+            var perDeviceEqEnabled by remember { mutableStateOf(initialPerDeviceEq) }
+            var eqSettings by remember { mutableStateOf(initialEq) }
+            var appliedPreampDb by remember { mutableFloatStateOf(0f) }
+            var eqCurveDb by remember { mutableStateOf(List(32) { 0f }) }
+            var transitionsSettings by remember { mutableStateOf(initialTransitions) }
+            var sleepTimer by remember { mutableStateOf<SleepTimerMode>(SleepTimerMode.Off) }
             var showFurigana by remember { mutableStateOf(initialFurigana) }
             var showRomanization by remember { mutableStateOf(initialRomanization) }
             val activePreset = MystifyPreset.find(selectedPresetId)
+            val activeDeviceFlow = remember { observeActiveOutputDevice(applicationContext) }
+            val activeDevice by activeDeviceFlow.collectAsState(initial = initialDevice)
 
             var authState by remember { mutableStateOf<AuthUiState>(AuthUiState.Checking) }
             var signedInProfile by remember { mutableStateOf<UserProfileInfo?>(null) }
@@ -150,6 +173,83 @@ class MainActivity : ComponentActivity() {
             var undoJob by remember { mutableStateOf<Job?>(null) }
 
             val scope = rememberCoroutineScope()
+
+            fun applyAndPersistEq(next: EqSettings, deviceKey: String = activeDevice.key) {
+                eqSettings = next
+                val raw = next.toJson()
+                val editor = prefs.edit().putString("eq_default", raw)
+                if (perDeviceEqEnabled) {
+                    editor.putString("eq_device_$deviceKey", raw)
+                }
+                editor.apply()
+                scope.launch {
+                    val res = MystifyNative.configureEq(next)
+                    if (res.ok) {
+                        appliedPreampDb = res.appliedPreampDb
+                        eqCurveDb = res.curveDb
+                    }
+                }
+            }
+
+            fun applyAndPersistTransitions(next: TransitionsSettings) {
+                transitionsSettings = next
+                prefs.edit().putString("transitions_json", next.toJson()).apply()
+                scope.launch {
+                    MystifyNative.setTransitions(next)
+                }
+            }
+
+            // Auto-switch EQ profile when active audio output changes (Bluetooth/USB/Wired/Speaker).
+            LaunchedEffect(activeDevice.key, perDeviceEqEnabled, signedInProfile != null) {
+                if (signedInProfile == null) return@LaunchedEffect
+                val raw = if (perDeviceEqEnabled) {
+                    prefs.getString("eq_device_${activeDevice.key}", prefs.getString("eq_default", null))
+                } else {
+                    prefs.getString("eq_default", null)
+                }
+                val loaded = EqSettings.parse(raw)
+                eqSettings = loaded
+                val res = MystifyNative.configureEq(loaded)
+                if (res.ok) {
+                    appliedPreampDb = res.appliedPreampDb
+                    eqCurveDb = res.curveDb
+                }
+                MystifyNative.setTransitions(transitionsSettings)
+            }
+
+            // Sleep timer scheduler with smooth 20s cosine fade-out.
+            LaunchedEffect(sleepTimer, activeTrackUri) {
+                when (val mode = sleepTimer) {
+                    SleepTimerMode.Off -> {
+                        MystifyNative.playerCommand("sleep_at_end", 0L)
+                        MystifyNative.playerCommand("sleep_gain", 1000L)
+                    }
+                    is SleepTimerMode.EndOfTrack -> {
+                        MystifyNative.playerCommand("sleep_at_end", 1L)
+                        if (activeTrackUri.isNotEmpty() && activeTrackUri != mode.targetUri) {
+                            MystifyNative.playerCommand("pause", 0L)
+                            MystifyNative.playerCommand("sleep_at_end", 0L)
+                            sleepTimer = SleepTimerMode.Off
+                        }
+                    }
+                    is SleepTimerMode.Countdown -> {
+                        MystifyNative.playerCommand("sleep_at_end", 0L)
+                        val fadeWindowMs = mode.fadeOutSecs * 1000L
+                        while (isActive) {
+                            val remaining = mode.endAtMs - System.currentTimeMillis()
+                            if (remaining <= 0L) {
+                                MystifyNative.playerCommand("pause", 0L)
+                                MystifyNative.playerCommand("sleep_gain", 1000L)
+                                sleepTimer = SleepTimerMode.Off
+                                break
+                            }
+                            val gain = computeSleepFadeGain(remaining, fadeWindowMs)
+                            MystifyNative.playerCommand("sleep_gain", (gain * 1000f).toLong().coerceIn(0L, 1000L))
+                            delay(500L)
+                        }
+                    }
+                }
+            }
 
             fun showToast(msg: String) {
                 Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
@@ -582,6 +682,9 @@ class MainActivity : ComponentActivity() {
                                         selectedPresetId = selectedPresetId,
                                         dynamicAccentEnabled = dynamicAccentEnabled,
                                         canvasEnabled = canvasEnabled,
+                                        visualizerEnabled = visualizerEnabled,
+                                        activeDeviceLabel = activeDevice.label,
+                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else "EQ Off",
                                         coreVersion = coreVersion,
                                         bottomPadding = bottomSpace,
                                         onOpenLikedSongs = {
@@ -594,6 +697,10 @@ class MainActivity : ComponentActivity() {
                                         onCanvasChange = {
                                             canvasEnabled = it
                                             prefs.edit().putBoolean("canvas_enabled", it).apply()
+                                        },
+                                        onVisualizerChange = {
+                                            visualizerEnabled = it
+                                            prefs.edit().putBoolean("visualizer_enabled", it).apply()
                                         },
                                         onSkinChange = {
                                             activeSkin = it
@@ -771,9 +878,17 @@ class MainActivity : ComponentActivity() {
                             snapshot = snapshot,
                             audioQuality = audioQuality,
                             canvasEnabled = canvasEnabled,
+                            visualizerEnabled = visualizerEnabled,
                             showFurigana = showFurigana,
                             showRomanization = showRomanization,
                             lyricsOffsetMs = currentLyricsOffsetMs,
+                            activeDevice = activeDevice,
+                            perDeviceEqEnabled = perDeviceEqEnabled,
+                            eqSettings = eqSettings,
+                            appliedPreampDb = appliedPreampDb,
+                            curveDb = eqCurveDb,
+                            transitions = transitionsSettings,
+                            sleepTimer = sleepTimer,
                             onDismiss = { stageOpen = false },
                             onCommand = { action, value ->
                                 scope.launch { MystifyNative.playerCommand(action, value) }
@@ -799,6 +914,13 @@ class MainActivity : ComponentActivity() {
                                     prefs.edit().putLong("lyrics_offset_$activeTrackUri", clamped).apply()
                                 }
                             },
+                            onPerDeviceEqToggle = { enabled ->
+                                perDeviceEqEnabled = enabled
+                                prefs.edit().putBoolean("per_device_eq", enabled).apply()
+                            },
+                            onEqChange = { updated -> applyAndPersistEq(updated) },
+                            onTransitionsChange = { updated -> applyAndPersistTransitions(updated) },
+                            onSetSleepTimer = { mode -> sleepTimer = mode },
                         )
                     }
                 } else {

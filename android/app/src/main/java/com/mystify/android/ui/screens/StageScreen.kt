@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,18 +71,26 @@ import coil.compose.AsyncImage
 import com.mystify.android.R
 import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.CanvasData
+import com.mystify.android.core.EqSettings
 import com.mystify.android.core.LyricsData
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
+import com.mystify.android.core.SleepTimerMode
+import com.mystify.android.core.TransitionsSettings
 import com.mystify.android.core.formatDurationMs
+import com.mystify.android.playback.OutputDeviceProfile
+import com.mystify.android.ui.components.AudioStudioSheet
 import com.mystify.android.ui.components.CanvasBackdrop
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.LyricsPanel
 import com.mystify.android.ui.components.MystifyBackground
+import com.mystify.android.ui.components.SpectrumVisualizer
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private enum class StageView {
@@ -95,15 +104,27 @@ fun StageScreen(
     snapshot: PlayerSnapshot,
     audioQuality: AudioQualityOption,
     canvasEnabled: Boolean,
+    visualizerEnabled: Boolean,
     showFurigana: Boolean,
     showRomanization: Boolean,
     lyricsOffsetMs: Long,
+    activeDevice: OutputDeviceProfile,
+    perDeviceEqEnabled: Boolean,
+    eqSettings: EqSettings,
+    appliedPreampDb: Float,
+    curveDb: List<Float>,
+    transitions: TransitionsSettings,
+    sleepTimer: SleepTimerMode,
     onDismiss: () -> Unit,
     onCommand: (String, Long) -> Unit,
     onSelectQuality: (AudioQualityOption) -> Unit,
     onToggleFurigana: () -> Unit,
     onToggleRomanization: () -> Unit,
     onLyricsOffsetChange: (Long) -> Unit,
+    onPerDeviceEqToggle: (Boolean) -> Unit,
+    onEqChange: (EqSettings) -> Unit,
+    onTransitionsChange: (TransitionsSettings) -> Unit,
+    onSetSleepTimer: (SleepTimerMode) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -113,8 +134,41 @@ fun StageScreen(
 
     var activeView by remember { mutableStateOf(StageView.COVER) }
     var showQualityDialog by remember { mutableStateOf(false) }
+    var showAudioStudio by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
+    var spectrumBars by remember { mutableStateOf(List(32) { 0f }) }
+
+    // Poll FFT spectrum ONLY while Stage or Audio Studio is open and playing.
+    LaunchedEffect(snapshot.playing, visualizerEnabled, showAudioStudio) {
+        if (!snapshot.playing || (!visualizerEnabled && !showAudioStudio)) {
+            spectrumBars = List(32) { 0f }
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            spectrumBars = MystifyNative.sampleSpectrum().bars
+            delay(42L)
+        }
+    }
+
+    if (showAudioStudio) {
+        AudioStudioSheet(
+            snapshot = snapshot,
+            activeDevice = activeDevice,
+            perDeviceEqEnabled = perDeviceEqEnabled,
+            eqSettings = eqSettings,
+            appliedPreampDb = appliedPreampDb,
+            curveDb = curveDb,
+            spectrumBars = spectrumBars,
+            transitions = transitions,
+            sleepTimer = sleepTimer,
+            onDismiss = { showAudioStudio = false },
+            onPerDeviceEqToggle = onPerDeviceEqToggle,
+            onEqChange = onEqChange,
+            onTransitionsChange = onTransitionsChange,
+            onSetSleepTimer = onSetSleepTimer,
+        )
+    }
 
     var lyrics by remember(trackUri) { mutableStateOf<LyricsData?>(null) }
     var lyricsLoading by remember(trackUri) { mutableStateOf(false) }
@@ -283,6 +337,22 @@ fun StageScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (showAudioStudio || eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off) colors.accent.copy(alpha = 0.24f) else colors.tone(0.10f))
+                                .clickable { showAudioStudio = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.audio_studio_title),
+                                tint = if (eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off) colors.accent else colors.text,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
@@ -650,6 +720,16 @@ fun StageScreen(
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
+
+                    if (visualizerEnabled) {
+                        SpectrumVisualizer(
+                            bars = spectrumBars,
+                            isPlaying = snapshot.playing,
+                            height = 36.dp,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
 
                     // Main transport controls
                     Row(

@@ -1,6 +1,6 @@
 //! JNI bridge between the native Kotlin/Compose Android app and the shared Mystify Rust core.
 //!
-//! Phase 5 exposes:
+//! Phase 6 exposes:
 //! - Core initialization with Android `filesDir`, Keystore-wrapped AES-256-GCM key, timezone & locale
 //! - OAuth 2.0 Device Authorization login flow (start, poll, restore, logout)
 //! - Proxy configuration (Auto / Off / HTTP / SOCKS4 / SOCKS5)
@@ -9,11 +9,15 @@
 //! - Account-scoped JSON page cache (24 MiB LRU) + full Home, Search, Library, Album, Playlist, Artist, Show browsing
 //! - Context playback, queueing, library save/like/follow, playlist creation & editing
 //! - Synced lyrics (Spotify + LRCLIB + TTML/LRC), offline readings (JP/KR/CN), and Spotify Canvas media cache
+//! - 6/12-band EQ, 8 audio effects, real-time pitch shifter, 32-band FFT visualizer, sleep timer & Mix transitions
 
+mod audio_bridge;
 mod canvas_bridge;
 mod catalog_bridge;
 mod lyrics_bridge;
 mod page_cache;
+
+use audio_bridge::{EqConfigJson, MixPairConfigJson, TransitionsConfigJson, VisualizerState};
 
 use catalog_bridge::{
     AlbumPageJson, ArtistPageJson, HomeJson, LibraryJson, PlaylistPageJson, SearchJson,
@@ -37,11 +41,11 @@ use mystify_core::{
     spclient::{self, AudioQuality},
     time_zone, user_data, ApiClient, AuthSession, Pathfinder, SpClient, SpotifyError,
 };
-use mystify_player::{Player, PlayerCommand, PlayerState, RepeatMode, UpcomingSource};
+use mystify_player::{Blend, Player, PlayerCommand, PlayerState, RepeatMode, UpcomingSource};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{LazyLock, OnceLock, RwLock};
+use std::sync::{LazyLock, Mutex, OnceLock, RwLock};
 
 /// Semantic version reported by the Rust core crate.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -172,6 +176,8 @@ struct ActiveAuth {
     liked_cache: Vec<Track>,
     context_tracks: HashMap<String, Vec<Track>>,
     track_index: HashMap<String, Track>,
+    visualizer: Mutex<VisualizerState>,
+    mix_blends: HashMap<String, HashMap<(String, String), Blend>>,
 }
 
 const MAX_CONTEXT_CACHE: usize = 24;
@@ -272,7 +278,7 @@ fn lookup_android_tz() -> Option<String> {
     ANDROID_TZ.read().ok()?.clone()
 }
 
-/// Returns the crate version string (`0.5.0-alpha.1` in Phase 5).
+/// Returns the crate version string (`0.6.0-alpha.1` in Phase 6).
 pub fn core_version() -> &'static str {
     CORE_VERSION
 }
@@ -313,6 +319,12 @@ pub fn engine_info() -> EngineInfo {
             "synced-lyrics".to_string(),
             "offline-readings".to_string(),
             "spotify-canvas".to_string(),
+            "equalizer-12band".to_string(),
+            "audio-effects-8".to_string(),
+            "pitch-shifter".to_string(),
+            "fft-visualizer".to_string(),
+            "sleep-timer".to_string(),
+            "mix-transitions".to_string(),
         ],
     }
 }
@@ -422,6 +434,8 @@ fn build_active_auth_payload(
             liked_cache: Vec::new(),
             context_tracks: HashMap::new(),
             track_index: HashMap::new(),
+            visualizer: audio_bridge::new_visualizer(),
+            mix_blends: HashMap::new(),
         });
     }
     serde_json::json!({
@@ -915,6 +929,20 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerC
         }
         "clear_queue" => {
             player.send(PlayerCommand::ClearQueue);
+            true
+        }
+        "sleep_gain" => {
+            player.send(PlayerCommand::SetSleepGain(
+                (value.clamp(0, 1000) as f32) / 1000.0,
+            ));
+            true
+        }
+        "sleep_at_end" => {
+            player.send(PlayerCommand::SleepAtEnd(value != 0));
+            true
+        }
+        "stop_mix_preview" => {
+            player.send(PlayerCommand::StopMixPreview);
             true
         }
         "stop" => {
@@ -1656,6 +1684,233 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadCan
     to_jstring(&env, &out)
 }
 
+// ---------------------------------------------------------------------------
+// Phase 6 Equalizer, Effects, Pitch Shifter, FFT Visualizer & Mix Transitions
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeConfigureEq(
+    mut env: JNIEnv,
+    _class: JClass,
+    config_json: JString,
+) -> jstring {
+    let raw = match get_string(&mut env, &config_json) {
+        Ok(s) => s,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let parsed: EqConfigJson = match serde_json::from_str(&raw) {
+        Ok(cfg) => cfg,
+        Err(e) => return to_jstring(&env, &json_err(format!("Invalid EQ JSON: {e}"))),
+    };
+    let core_cfg = parsed.to_core();
+    let sample_rate = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| {
+            let auth = slot.as_ref()?;
+            auth.player.equalizer().configure(core_cfg);
+            Some((
+                auth.player.equalizer().sample_rate() as f32,
+                auth.player.equalizer().preamp_db(),
+            ))
+        });
+
+    let (sr, applied_preamp) = sample_rate.unwrap_or_else(|| (48_000.0, core_cfg.preamp_db(48_000.0)));
+    let curve_db = audio_bridge::response_curve(&core_cfg, sr);
+    let out = serde_json::json!({
+        "ok": true,
+        "applied_preamp_db": applied_preamp,
+        "sample_rate": sr.round() as u32,
+        "curve_db": curve_db,
+    })
+    .to_string();
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSampleSpectrum(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let bars = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| {
+            let auth = slot.as_ref()?;
+            let mut vis = auth.visualizer.lock().ok()?;
+            Some(vis.sample(auth.player.equalizer()))
+        })
+        .unwrap_or([0.0; audio_bridge::SPECTRUM_BARS]);
+
+    let out = serde_json::json!({
+        "ok": true,
+        "bars": bars,
+    })
+    .to_string();
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSetTransitions(
+    mut env: JNIEnv,
+    _class: JClass,
+    config_json: JString,
+) -> jstring {
+    let raw = match get_string(&mut env, &config_json) {
+        Ok(s) => s,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let cfg: TransitionsConfigJson = match serde_json::from_str(&raw) {
+        Ok(c) => c,
+        Err(e) => return to_jstring(&env, &json_err(format!("Invalid transitions JSON: {e}"))),
+    };
+    let out = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| {
+            let auth = slot.as_ref()?;
+            auth.player.send(PlayerCommand::SetTransitions {
+                gapless: cfg.gapless,
+                crossfade_ms: cfg.crossfade_ms.min(12_000),
+            });
+            auth.player
+                .send(PlayerCommand::SetSmartCrossfade(cfg.smart_crossfade));
+            auth.player
+                .set_level(cfg.normalize_lufs.filter(|v| v.is_finite()));
+            Some(serde_json::json!({ "ok": true }).to_string())
+        })
+        .unwrap_or_else(|| json_err("Not signed in"));
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeApplyMixTransition(
+    mut env: JNIEnv,
+    _class: JClass,
+    config_json: JString,
+    preview: jboolean,
+) -> jstring {
+    let raw = match get_string(&mut env, &config_json) {
+        Ok(s) => s,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let cfg: MixPairConfigJson = match serde_json::from_str(&raw) {
+        Ok(c) => c,
+        Err(e) => return to_jstring(&env, &json_err(format!("Invalid mix JSON: {e}"))),
+    };
+    if cfg.from_uri.is_empty() || cfg.to_uri.is_empty() {
+        return to_jstring(&env, &json_err("Missing tracks for mix transition"));
+    }
+    let Some((api, _, player)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let sp = SpClient::new(api);
+        let uris = vec![cfg.from_uri.clone(), cfg.to_uri.clone()];
+        let tempos = sp.tempos(&uris).await.unwrap_or_default();
+        let from_bpm = tempos
+            .get(&cfg.from_uri)
+            .map(|t| t.bpm)
+            .filter(|b| *b > 0.0)
+            .unwrap_or(120.0);
+        let to_bpm = tempos
+            .get(&cfg.to_uri)
+            .map(|t| t.bpm)
+            .filter(|b| *b > 0.0)
+            .unwrap_or(120.0);
+
+        let (from_grid_res, to_grid_res) =
+            tokio::join!(sp.grid(&cfg.from_uri), sp.grid(&cfg.to_uri));
+        let from_grid = from_grid_res.ok();
+        let to_grid = to_grid_res.ok();
+
+        let planned = audio_bridge::build_blend(
+            &cfg,
+            from_bpm,
+            to_bpm,
+            from_grid.as_ref(),
+            to_grid.as_ref(),
+        );
+
+        let pair_key = (cfg.from_uri.clone(), cfg.to_uri.clone());
+        if preview != 0 {
+            match planned {
+                Some(blend) => player.send(PlayerCommand::PreviewMix {
+                    songs: [
+                        (cfg.from_uri.clone(), cfg.from_duration_ms),
+                        (cfg.to_uri.clone(), cfg.to_duration_ms),
+                    ],
+                    blend,
+                }),
+                None => player.send(PlayerCommand::StopMixPreview),
+            }
+        } else if let Ok(mut slot) = ACTIVE_AUTH.write() {
+            if let Some(auth) = slot.as_mut() {
+                let ctx_map = auth.mix_blends.entry(cfg.context_uri.clone()).or_default();
+                match planned {
+                    Some(blend) => {
+                        ctx_map.insert(pair_key, blend);
+                    }
+                    None => {
+                        ctx_map.remove(&pair_key);
+                    }
+                }
+                auth.player.send(PlayerCommand::SetMix {
+                    context_uri: cfg.context_uri.clone(),
+                    blends: ctx_map.clone(),
+                });
+            }
+        }
+
+        match planned {
+            Some(b) => serde_json::json!({
+                "ok": true,
+                "length_ms": b.length_ms,
+                "bars": b.bars,
+                "speed": b.speed,
+                "beatmatched": b.bars > 0,
+                "from_bpm": from_bpm,
+                "to_bpm": to_bpm,
+            })
+            .to_string(),
+            None => serde_json::json!({
+                "ok": true,
+                "length_ms": 0,
+                "bars": 0,
+                "speed": 1.0,
+                "beatmatched": false,
+                "from_bpm": from_bpm,
+                "to_bpm": to_bpm,
+            })
+            .to_string(),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeClearMix(
+    mut env: JNIEnv,
+    _class: JClass,
+    context_uri: JString,
+) -> jstring {
+    let ctx = get_string(&mut env, &context_uri).unwrap_or_default();
+    let out = ACTIVE_AUTH
+        .write()
+        .ok()
+        .and_then(|mut slot| {
+            let auth = slot.as_mut()?;
+            auth.mix_blends.remove(&ctx);
+            auth.player.send(PlayerCommand::SetMix {
+                context_uri: ctx,
+                blends: HashMap::new(),
+            });
+            Some(serde_json::json!({ "ok": true }).to_string())
+        })
+        .unwrap_or_else(|| json_err("Not signed in"));
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1668,7 +1923,7 @@ mod tests {
 
     #[test]
     fn channel_detection_covers_all_release_tiers() {
-        assert_eq!(release_channel("0.5.0-alpha.1"), "alpha");
+        assert_eq!(release_channel("0.6.0-alpha.1"), "alpha");
         assert_eq!(release_channel("0.9.0-beta.2"), "beta");
         assert_eq!(release_channel("1.0.0-rc.1"), "rc");
         assert_eq!(release_channel("1.0.0"), "stable");
@@ -1687,6 +1942,9 @@ mod tests {
         assert!(parsed.features.contains(&"synced-lyrics".to_string()));
         assert!(parsed.features.contains(&"offline-readings".to_string()));
         assert!(parsed.features.contains(&"spotify-canvas".to_string()));
+        assert!(parsed.features.contains(&"equalizer-12band".to_string()));
+        assert!(parsed.features.contains(&"fft-visualizer".to_string()));
+        assert!(parsed.features.contains(&"mix-transitions".to_string()));
     }
 
     #[test]
