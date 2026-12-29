@@ -32,14 +32,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.EqSettings
+import com.mystify.android.core.HistoryStore
 import com.mystify.android.core.KeystoreManager
 import com.mystify.android.core.LibraryItemData
 import com.mystify.android.core.LibraryPageData
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.PlayHistoryEvent
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PlaylistPageData
 import com.mystify.android.core.PollStatus
@@ -48,10 +51,14 @@ import com.mystify.android.core.SleepTimerMode
 import com.mystify.android.core.TrackItem
 import com.mystify.android.core.TransitionsSettings
 import com.mystify.android.core.UserProfileInfo
+import com.mystify.android.core.computeListeningStats
 import com.mystify.android.core.computeSleepFadeGain
 import com.mystify.android.playback.MystifyPlaybackService
+import com.mystify.android.playback.OfflineDownloadWorker
+import com.mystify.android.playback.StatsCardRenderer
 import com.mystify.android.playback.currentActiveOutputDevice
 import com.mystify.android.playback.observeActiveOutputDevice
+import java.io.File
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CreatePlaylistDialog
 import com.mystify.android.ui.components.MainTab
@@ -63,16 +70,23 @@ import com.mystify.android.ui.components.SaveToPlaylistSheet
 import com.mystify.android.ui.components.TrackContextMenuSheet
 import com.mystify.android.ui.components.UndoBanner
 import com.mystify.android.ui.screens.AccountHubScreen
+import com.mystify.android.ui.screens.AiDjScreen
 import com.mystify.android.ui.screens.AlbumDetailScreen
 import com.mystify.android.ui.screens.ArtistDetailScreen
 import com.mystify.android.ui.screens.AuthUiState
+import com.mystify.android.ui.screens.FriendsActivityScreen
 import com.mystify.android.ui.screens.HomeScreen
 import com.mystify.android.ui.screens.LibraryScreen
+import com.mystify.android.ui.screens.ListeningStatsScreen
+import com.mystify.android.ui.screens.LocalFilesScreen
 import com.mystify.android.ui.screens.LoginScreen
+import com.mystify.android.ui.screens.OfflineDownloadsScreen
 import com.mystify.android.ui.screens.PlaylistDetailScreen
+import com.mystify.android.ui.screens.QuickDiscoverScreen
 import com.mystify.android.ui.screens.SearchScreen
 import com.mystify.android.ui.screens.ShowDetailScreen
 import com.mystify.android.ui.screens.StageScreen
+import com.mystify.android.ui.screens.WhatsNewScreen
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
@@ -133,6 +147,9 @@ class MainActivity : ComponentActivity() {
             val activePreset = MystifyPreset.find(selectedPresetId)
             val activeDeviceFlow = remember { observeActiveOutputDevice(applicationContext) }
             val activeDevice by activeDeviceFlow.collectAsState(initial = initialDevice)
+            val historyStore = remember { HistoryStore(File(applicationContext.filesDir, "listening_history.json")) }
+            var historyEvents by remember { mutableStateOf(historyStore.load()) }
+            var lastRecordedUri by remember { mutableStateOf("") }
 
             var authState by remember { mutableStateOf<AuthUiState>(AuthUiState.Checking) }
             var signedInProfile by remember { mutableStateOf<UserProfileInfo?>(null) }
@@ -158,6 +175,25 @@ class MainActivity : ComponentActivity() {
                 } else {
                     0L
                 }
+            }
+
+            // Record listening history once a track plays continuously for 15 seconds.
+            LaunchedEffect(activeTrackUri, snapshot.playing) {
+                val track = snapshot.nowPlaying ?: return@LaunchedEffect
+                if (!snapshot.playing || track.uri.isEmpty() || track.uri == lastRecordedUri) return@LaunchedEffect
+                delay(15_000L)
+                lastRecordedUri = track.uri
+                historyEvents = historyStore.record(
+                    PlayHistoryEvent(
+                        trackUri = track.uri,
+                        title = track.title,
+                        artist = track.artists,
+                        album = track.album,
+                        artUrl = track.artUrl,
+                        durationMs = track.durationMs,
+                        playedAtMs = System.currentTimeMillis(),
+                    )
+                )
             }
 
             // Context menu, playlist dialogs & optimistic state
@@ -611,10 +647,108 @@ class MainActivity : ComponentActivity() {
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayContext = ::playContext,
+                                        onDownloadOffline = { pl ->
+                                            scope.launch {
+                                                val saved = MystifyNative.saveOfflinePlaylist(pl.uri)
+                                                if (saved.ok && saved.downloadUris.isNotEmpty()) {
+                                                    OfflineDownloadWorker.enqueue(
+                                                        applicationContext,
+                                                        saved.uri,
+                                                        saved.title,
+                                                        saved.downloadUris,
+                                                    )
+                                                    showToast(getString(R.string.p7_download_started, saved.title))
+                                                } else if (!saved.ok) {
+                                                    showToast(getString(R.string.toast_action_failed, saved.error ?: ""))
+                                                }
+                                            }
+                                        },
                                         onTrackMore = { t, pl ->
                                             ensureSavedChecked(t.uri)
                                             activeMenu = MenuContext(t, pl)
                                         },
+                                    )
+                                    is AppRoute.Downloads -> OfflineDownloadsScreen(
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayOfflinePlaylist = { pl ->
+                                            scope.launch {
+                                                val res = MystifyNative.getOfflinePlaylistTracks(pl.uri)
+                                                if (res.ok) {
+                                                    playContext(res.uri, res.title, 0, false)
+                                                } else {
+                                                    showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                                }
+                                            }
+                                        },
+                                        onShowMessage = ::showToast,
+                                    )
+                                    is AppRoute.LocalFiles -> LocalFilesScreen(
+                                        snapshot = snapshot,
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayContext = ::playContext,
+                                        onTrackMore = { t ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t)
+                                        },
+                                        onShowMessage = ::showToast,
+                                    )
+                                    is AppRoute.QuickDiscover -> QuickDiscoverScreen(
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayTrack = ::playTrack,
+                                        onQueueTrack = { t ->
+                                            scope.launch {
+                                                val res = MystifyNative.queueTrack(t.uri, playNext = false)
+                                                if (res.ok) showToast(getString(R.string.toast_added_queue))
+                                            }
+                                        },
+                                        onLikeTrack = { t -> toggleSaved(t.uri, t.title, true) },
+                                    )
+                                    is AppRoute.AiDj -> AiDjScreen(
+                                        snapshot = snapshot,
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onTrackMore = { t ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t)
+                                        },
+                                        onPlayTrack = ::playTrack,
+                                    )
+                                    is AppRoute.Friends -> FriendsActivityScreen(
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayTrackUri = { u ->
+                                            scope.launch {
+                                                MystifyPlaybackService.startIfNeeded(applicationContext)
+                                                serviceStarted = true
+                                                MystifyNative.playTrackUri(u)
+                                            }
+                                        },
+                                    )
+                                    is AppRoute.WhatsNew -> WhatsNewScreen(
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onOpenCard = ::openCard,
+                                    )
+                                    is AppRoute.ListeningStats -> ListeningStatsScreen(
+                                        username = profile.username,
+                                        stats = remember(historyEvents) { computeListeningStats(historyEvents) },
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayTrackUri = { u ->
+                                            scope.launch {
+                                                MystifyPlaybackService.startIfNeeded(applicationContext)
+                                                serviceStarted = true
+                                                MystifyNative.playTrackUri(u)
+                                            }
+                                        },
+                                        onClearHistory = {
+                                            historyStore.clear()
+                                            historyEvents = emptyList()
+                                        },
+                                        onShowMessage = ::showToast,
                                     )
                                     is AppRoute.Artist -> ArtistDetailScreen(
                                         uri = currentRoute.uri,
@@ -651,6 +785,7 @@ class MainActivity : ComponentActivity() {
                                     MainTab.HOME -> HomeScreen(
                                         bottomPadding = bottomSpace,
                                         onOpenCard = ::openCard,
+                                        onOpenRoute = ::openRoute,
                                     )
                                     MainTab.SEARCH -> SearchScreen(
                                         snapshot = snapshot,
@@ -796,6 +931,26 @@ class MainActivity : ComponentActivity() {
                             },
                             onRemoveFromPlaylist = if (canRemove && pl != null) {
                                 { removeTrackOptimistic(pl, t) }
+                            } else null,
+                            onExportTrack = if (t.uri.startsWith("spotify:track:")) {
+                                {
+                                    scope.launch {
+                                        val exportDir = File(applicationContext.cacheDir, "exports").apply { mkdirs() }
+                                        val res = MystifyNative.exportTrack(t.uri, exportDir.absolutePath)
+                                        if (res.ok && res.path.isNotEmpty()) {
+                                            val f = File(res.path)
+                                            val uri = FileProvider.getUriForFile(
+                                                applicationContext,
+                                                "${applicationContext.packageName}.fileprovider",
+                                                f,
+                                            )
+                                            val mime = if (f.extension.equals("flac", true)) "audio/flac" else "audio/ogg"
+                                            StatsCardRenderer.shareFileUri(this@MainActivity, uri, mime, getString(R.string.p7_export_audio))
+                                        } else {
+                                            showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                        }
+                                    }
+                                }
                             } else null,
                             onGoToAlbum = if (t.albumUri.isNotEmpty()) {
                                 { openRoute(AppRoute.Album(t.albumUri, t.album)) }

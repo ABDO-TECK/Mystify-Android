@@ -143,6 +143,42 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeClearMix(contextUri: String): String
 
+    @JvmStatic
+    private external fun nativeListOfflineDownloads(): String
+
+    @JvmStatic
+    private external fun nativeSaveOfflinePlaylist(uri: String): String
+
+    @JvmStatic
+    private external fun nativeDownloadTrackPin(trackUri: String): String
+
+    @JvmStatic
+    private external fun nativeRemoveOfflinePlaylist(uri: String): String
+
+    @JvmStatic
+    private external fun nativeGetOfflinePlaylistTracks(uri: String): String
+
+    @JvmStatic
+    private external fun nativeExportTrack(trackUri: String, destDir: String): String
+
+    @JvmStatic
+    private external fun nativeScanLocalFolders(foldersJson: String): String
+
+    @JvmStatic
+    private external fun nativeLoadQuickDiscover(seedUri: String): String
+
+    @JvmStatic
+    private external fun nativeStartAiDj(prompt: String): String
+
+    @JvmStatic
+    private external fun nativeLoadNextAiDj(): String
+
+    @JvmStatic
+    private external fun nativeLoadFriends(): String
+
+    @JvmStatic
+    private external fun nativeLoadWhatsNew(days: Int): String
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -390,5 +426,77 @@ object MystifyNative {
         if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
         runCatching { SimpleResult.parse(nativeClearMix(contextUri)) }
             .getOrElse { SimpleResult(ok = false, error = it.message ?: "Clear mix failed") }
+    }
+
+    suspend fun listOfflineDownloads(): OfflineDownloadsList = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext OfflineDownloadsList(ok = false, error = "Rust core not loaded")
+        runCatching { OfflineDownloadsList.parse(nativeListOfflineDownloads()) }
+            .getOrElse { OfflineDownloadsList(ok = false, error = it.message ?: "Failed listing downloads") }
+    }
+
+    suspend fun saveOfflinePlaylist(uri: String): SaveOfflineResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SaveOfflineResult(ok = false, error = "Rust core not loaded")
+        runCatching { SaveOfflineResult.parse(nativeSaveOfflinePlaylist(uri)) }
+            .getOrElse { SaveOfflineResult(ok = false, error = it.message ?: "Failed saving offline playlist") }
+    }
+
+    suspend fun downloadTrackPin(trackUri: String): DownloadPinResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext DownloadPinResult(ok = false, error = "Rust core not loaded")
+        runCatching { DownloadPinResult.parse(nativeDownloadTrackPin(trackUri)) }
+            .getOrElse { DownloadPinResult(ok = false, error = it.message ?: "Failed downloading track") }
+    }
+
+    suspend fun removeOfflinePlaylist(uri: String): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeRemoveOfflinePlaylist(uri)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed removing download") }
+    }
+
+    suspend fun getOfflinePlaylistTracks(uri: String): PlaylistPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext PlaylistPageData(ok = false, error = "Rust core not loaded")
+        runCatching { PlaylistPageData.parse(nativeGetOfflinePlaylistTracks(uri)) }
+            .getOrElse { PlaylistPageData(ok = false, error = it.message ?: "Failed loading offline playlist") }
+    }
+
+    suspend fun exportTrack(trackUri: String, destDir: String): ExportTrackResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext ExportTrackResult(ok = false, error = "Rust core not loaded")
+        runCatching { ExportTrackResult.parse(nativeExportTrack(trackUri, destDir)) }
+            .getOrElse { ExportTrackResult(ok = false, error = it.message ?: "Export failed") }
+    }
+
+    suspend fun scanLocalFolders(folders: List<String>): LocalFilesResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext LocalFilesResult(ok = false, error = "Rust core not loaded")
+        runCatching { LocalFilesResult.parse(nativeScanLocalFolders(urisToJsonArray(folders))) }
+            .getOrElse { LocalFilesResult(ok = false, error = it.message ?: "Local scan failed") }
+    }
+
+    suspend fun loadQuickDiscover(seedUri: String = ""): QuickDiscoverResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext QuickDiscoverResult(ok = false, error = "Rust core not loaded")
+        runCatching { QuickDiscoverResult.parse(nativeLoadQuickDiscover(seedUri)) }
+            .getOrElse { QuickDiscoverResult(ok = false, error = it.message ?: "Discover failed") }
+    }
+
+    suspend fun startAiDj(prompt: String = ""): AiDjResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext AiDjResult(ok = false, error = "Rust core not loaded")
+        runCatching { AiDjResult.parse(nativeStartAiDj(prompt)) }
+            .getOrElse { AiDjResult(ok = false, error = it.message ?: "AI DJ failed") }
+    }
+
+    suspend fun loadNextAiDj(): AiDjResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext AiDjResult(ok = false, error = "Rust core not loaded")
+        runCatching { AiDjResult.parse(nativeLoadNextAiDj()) }
+            .getOrElse { AiDjResult(ok = false, error = it.message ?: "AI DJ next set failed") }
+    }
+
+    suspend fun loadFriends(): FriendsResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext FriendsResult(ok = false, error = "Rust core not loaded")
+        runCatching { FriendsResult.parse(nativeLoadFriends()) }
+            .getOrElse { FriendsResult(ok = false, error = it.message ?: "Friends load failed") }
+    }
+
+    suspend fun loadWhatsNew(days: Int = 60): WhatsNewResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext WhatsNewResult(ok = false, error = "Rust core not loaded")
+        runCatching { WhatsNewResult.parse(nativeLoadWhatsNew(days)) }
+            .getOrElse { WhatsNewResult(ok = false, error = it.message ?: "What's New load failed") }
     }
 }

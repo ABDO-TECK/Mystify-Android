@@ -54,6 +54,13 @@ sealed class AppRoute {
     data class Playlist(val uri: String, val titleHint: String = "") : AppRoute()
     data class Artist(val uri: String, val titleHint: String = "") : AppRoute()
     data class Show(val uri: String, val titleHint: String = "") : AppRoute()
+    data object Downloads : AppRoute()
+    data object LocalFiles : AppRoute()
+    data object QuickDiscover : AppRoute()
+    data object AiDj : AppRoute()
+    data object Friends : AppRoute()
+    data object WhatsNew : AppRoute()
+    data object ListeningStats : AppRoute()
 }
 
 data class PendingUndo(

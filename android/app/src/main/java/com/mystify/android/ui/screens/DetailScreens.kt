@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
@@ -245,6 +246,7 @@ fun PlaylistDetailScreen(
     bottomPadding: Dp,
     onBack: () -> Unit,
     onPlayContext: (String, String, Int, Boolean) -> Unit,
+    onDownloadOffline: (PlaylistPageData) -> Unit,
     onTrackMore: (TrackItem, PlaylistPageData) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -322,12 +324,29 @@ fun PlaylistDetailScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(meta, style = MaterialTheme.typography.bodyMedium, color = colors.faint)
                         Spacer(modifier = Modifier.height(14.dp))
-                        DetailActionRow(
-                            isSaved = null,
-                            onSaveClick = null,
-                            onPlay = { onPlayContext(data.uri, data.title, 0, false) },
-                            onShuffle = { onPlayContext(data.uri, data.title, 0, true) },
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.tone(0.10f))
+                                    .clickable { onDownloadOffline(data) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DownloadForOffline,
+                                    contentDescription = stringResource(R.string.p7_download_offline),
+                                    tint = colors.accent,
+                                )
+                            }
+                            PlayShuffleButtons(
+                                onPlay = { onPlayContext(data.uri, data.title, 0, false) },
+                                onShuffle = { onPlayContext(data.uri, data.title, 0, true) },
+                            )
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }

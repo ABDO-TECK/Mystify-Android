@@ -1,26 +1,29 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 6 (`v0.6.0-alpha.1` — Alpha) ✅
+- **المرحلة الحالية:** المرحلة 7 (`v0.7.0-alpha.1` — Alpha) ⏳ جارٍ التحقق على GitHub Actions
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 6:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.6.0-alpha.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر (`Rust Core Tests` 2m31s + `Android NDK + Compose Build & Test` 3m6s — Run `52611226973`)
-- **حالة Release:** ✅ منشور (`Mystify-Android-0.6.0-alpha.1-debug.apk` 78.4 MiB, `Mystify-Android-0.6.0-alpha.1-release-unsigned.apk` 72.5 MiB, `SHA256SUMS.txt` — Run `52611234830`)
+- **إصدار المرحلة 7:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.7.0-alpha.1 (`Pre-release`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 7 — `v0.7.0-alpha.1` (التنزيلات أوفلاين، الملفات المحلية SAF، Quick Discover، AI DJ، نشاط الأصدقاء، What's New والإحصائيات)
+- **الحالة:** ⏳ قيد البناء والاختبار على GitHub Actions
+- **ما تم تنفيذه:**
+  - إنشاء `offline_bridge.rs` في `mystify-android`: ملخّص التنزيلات الأوفلاين وحساب حجم `pinned/`، تصدير الصوت المفكك التشفير (`.ogg`/`.flac`)، تحويل نشاط الأصدقاء، وحساب تواريخ UTC لـ What's New.
+  - إضافة **12 دالة JNI جديدة** في `lib.rs` (التنزيلات، تثبيت المقاطع، الحذف، التشغيل أوفلاين، التصدير، فحص الملفات المحلية، الاستكشاف السريع، AI DJ والمجموعة التالية، نشاط الأصدقاء، وجديد الفنانين) مع دعم قراءة القوائم من `OfflineManifest` تلقائياً عند انقطاع الإنترنت.
+  - إضافة `WorkManager` (`OfflineDownloadWorker.kt`)، `FileProvider` (`file_paths.xml`)، `DocumentFile` لاستيراد المجلدات والملفات الصوتية عبر **SAF**، ومولّد بطاقة الإحصائيات PNG (`StatsCardRenderer.kt` بدقة `1080×1350` بهوية Liquid Glass).
+  - إنشاء `Phase7Models.kt` (نماذج التحليل + محرّك سجل الاستماع المحلي `HistoryStore` حتى 1500 عملية تشغيل وحساب `ListeningStatsSummary`).
+  - بناء جميع شاشات المرحلة 7 في `Phase7Screens.kt` (التنزيلات، الملفات المحلية، Quick Discover، AI DJ، الأصدقاء، What's New، والإحصائيات) وربطها في شريط الوصول السريع بـ `HomeScreen.kt` وزر التنزيل بـ `DetailScreens.kt` وخيار التصدير بـ `ActionSheets.kt`.
+  - إضافة اختبارات `Phase7ModelsTest.kt` واختبارات Rust في `offline_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
 
 ---
 
 ## المرحلة 6 — `v0.6.0-alpha.1` (المعادل الصوتي 6/12 نطاق، المؤثرات الـ 8، Pitch Shifter، المصور الحي FFT، بروفايلات الأجهزة، مؤقت النوم، ومحرر Mix)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (من المحاولة الأولى)
-- **ما تم تنفيذه:**
-  - إنشاء `audio_bridge.rs` في `mystify-android`: محلل الطيف الحي **32-band FFT**، تحويل وضبط **EQ 6/12 نطاق** مع **Auto Preamp** ومنحنى استجابة biquad حقيقي من 32 نقطة، المؤثرات الـ 8، مبدّل الطبقة **Pitch Shifter** (`-12..+12 st`)، وضبط انتقالات **Gapless/Crossfade/Normalize** ومحرك تخطيط **Mix**.
-  - إضافة 5 دوال JNI جديدة (`nativeConfigureEq`, `nativeSampleSpectrum`, `nativeSetTransitions`, `nativeApplyMixTransition`, `nativeClearMix`) وأوامر `sleep_gain` و`sleep_at_end` و`stop_mix_preview`، ورفع الإصدار إلى `0.6.0-alpha.1`.
-  - إضافة `AudioStudioModels.kt` (جميع الـ **22 Preset** الأصلية من Mystify، الـ 8 مؤثرات، 10 قوالب Mix، ومنطق خفوت مؤقت النوم)، و`AudioOutputMonitor.kt` (التعرف التلقائي على Bluetooth / USB / Wired / Speaker وحفظ بروفايل EQ لكل جهاز).
-  - بناء `SpectrumVisualizer.kt` (مصور 32 عموداً مع قمم peak-hold + منحنى استجابة EQ الحقيقي) و`AudioStudioSheet.kt` بـ 4 تبويبات (المعادل، المؤثرات والطبقة، مؤقت النوم بخفوت 20 ثانية، ومحرر انتقالات Mix مع معاينة حية).
-  - دمج استوديو الصوت والمصور الحي في `StageScreen.kt`، ومؤشر الجهاز وحالة EQ ومفتاح المصور في `AccountHubScreen.kt`، والمراقبة والتبديل التلقائي ومؤقت النوم في `MainActivity.kt`.
-  - إضافة اختبارات `AudioStudioModelsTest.kt` واختبارات Rust في `audio_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
-- **أين توقفنا:** انتهينا بالكامل من المرحلة 6 ونُشر إصدار `v0.6.0-alpha.1` (`Pre-release`)، والنسخة المحلية متزامنة بالكامل مع `origin/main` على GitHub.
-- **الخطوة القادمة:** **المرحلة 7 (`v0.7.0-alpha.1`)** — التنزيلات الأوفلاين (**WorkManager + pinned cache**)، الملفات المحلية (**SAF**)، **Quick Discover**، **AI DJ**، نشاط الأصدقاء، **What's New**، سجل الاستماع وصورة الإحصائيات.
+- **CI:** Run `52611226973` ✅
+- **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.6.0-alpha.1 (Run `52611234830` ✅)
 
 ---
 

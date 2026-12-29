@@ -44,6 +44,7 @@ import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.HomePageData
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.theme.LocalMystifyColors
@@ -53,6 +54,7 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     bottomPadding: Dp,
     onOpenCard: (CatalogCard) -> Unit,
+    onOpenRoute: (AppRoute) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val scope = rememberCoroutineScope()
@@ -165,6 +167,22 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FacetPill(label = stringResource(R.string.p7_quick_discover), selected = false) { onOpenRoute(AppRoute.QuickDiscover) }
+                    FacetPill(label = stringResource(R.string.p7_ai_dj), selected = false) { onOpenRoute(AppRoute.AiDj) }
+                    FacetPill(label = stringResource(R.string.p7_whats_new), selected = false) { onOpenRoute(AppRoute.WhatsNew) }
+                    FacetPill(label = stringResource(R.string.p7_friends), selected = false) { onOpenRoute(AppRoute.Friends) }
+                    FacetPill(label = stringResource(R.string.p7_downloads), selected = false) { onOpenRoute(AppRoute.Downloads) }
+                    FacetPill(label = stringResource(R.string.p7_local_files), selected = false) { onOpenRoute(AppRoute.LocalFiles) }
+                    FacetPill(label = stringResource(R.string.p7_stats), selected = false) { onOpenRoute(AppRoute.ListeningStats) }
                 }
             }
         }

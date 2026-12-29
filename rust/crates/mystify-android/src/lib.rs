@@ -1,6 +1,6 @@
 //! JNI bridge between the native Kotlin/Compose Android app and the shared Mystify Rust core.
 //!
-//! Phase 6 exposes:
+//! Phase 7 exposes:
 //! - Core initialization with Android `filesDir`, Keystore-wrapped AES-256-GCM key, timezone & locale
 //! - OAuth 2.0 Device Authorization login flow (start, poll, restore, logout)
 //! - Proxy configuration (Auto / Off / HTTP / SOCKS4 / SOCKS5)
@@ -10,14 +10,17 @@
 //! - Context playback, queueing, library save/like/follow, playlist creation & editing
 //! - Synced lyrics (Spotify + LRCLIB + TTML/LRC), offline readings (JP/KR/CN), and Spotify Canvas media cache
 //! - 6/12-band EQ, 8 audio effects, real-time pitch shifter, 32-band FFT visualizer, sleep timer & Mix transitions
+//! - Offline Downloads (pinned cache + audio export), Local Files, Quick Discover, AI DJ, Friends Activity & What's New
 
 mod audio_bridge;
 mod canvas_bridge;
 mod catalog_bridge;
 mod lyrics_bridge;
+mod offline_bridge;
 mod page_cache;
 
 use audio_bridge::{EqConfigJson, MixPairConfigJson, TransitionsConfigJson, VisualizerState};
+use offline_bridge::{DjResponseJson, FriendActivityJson, LocalFilesJson};
 
 use catalog_bridge::{
     AlbumPageJson, ArtistPageJson, HomeJson, LibraryJson, PlaylistPageJson, SearchJson,
@@ -34,17 +37,21 @@ use mystify_core::{
         self, AlbumPage, ArtistPage, HomeData, LibraryV3, PlaylistPage, Track,
         COLLECTION_TRACKS_URI, LIKED_SONGS_URI,
     },
-    client, login,
+    client, dj,
+    downloads::{OfflineManifest, OfflinePlaylist},
+    friends, local_files, login,
     playplay::PlayPlayEngine,
     podcast::{self, ShowPage},
     proxy::{self, ProxySettings},
+    releases,
     spclient::{self, AudioQuality},
-    time_zone, user_data, ApiClient, AuthSession, Pathfinder, SpClient, SpotifyError,
+    time_zone, user_data, util, ApiClient, AuthSession, Pathfinder, SpClient, SpotifyError,
 };
 use mystify_player::{Blend, Player, PlayerCommand, PlayerState, RepeatMode, UpcomingSource};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock, RwLock};
 
 /// Semantic version reported by the Rust core crate.
@@ -178,6 +185,8 @@ struct ActiveAuth {
     track_index: HashMap<String, Track>,
     visualizer: Mutex<VisualizerState>,
     mix_blends: HashMap<String, HashMap<(String, String), Blend>>,
+    dj_cursor: Mutex<Option<dj::Cursor>>,
+    dj_revision: AtomicU64,
 }
 
 const MAX_CONTEXT_CACHE: usize = 24;
@@ -278,7 +287,7 @@ fn lookup_android_tz() -> Option<String> {
     ANDROID_TZ.read().ok()?.clone()
 }
 
-/// Returns the crate version string (`0.6.0-alpha.1` in Phase 6).
+/// Returns the crate version string (`0.7.0-alpha.1` in Phase 7).
 pub fn core_version() -> &'static str {
     CORE_VERSION
 }
@@ -325,6 +334,13 @@ pub fn engine_info() -> EngineInfo {
             "fft-visualizer".to_string(),
             "sleep-timer".to_string(),
             "mix-transitions".to_string(),
+            "offline-downloads".to_string(),
+            "audio-export".to_string(),
+            "local-files".to_string(),
+            "quick-discover".to_string(),
+            "ai-dj".to_string(),
+            "friends-activity".to_string(),
+            "whats-new".to_string(),
         ],
     }
 }
@@ -436,6 +452,8 @@ fn build_active_auth_payload(
             track_index: HashMap::new(),
             visualizer: audio_bridge::new_visualizer(),
             mix_blends: HashMap::new(),
+            dj_cursor: Mutex::new(None),
+            dj_revision: AtomicU64::new(0),
         });
     }
     serde_json::json!({
@@ -1196,7 +1214,17 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadPla
                 let dto = PlaylistPageJson::from_page(&page, &username, false);
                 serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
             }
-            Err(err) => json_err(format_error(&err)),
+            Err(err) => {
+                let offline = OfflineManifest::load_default();
+                if let Some(saved) = offline.get(&context_key).or_else(|| offline.get(&uri)) {
+                    let page = saved.to_page();
+                    remember_context(&context_key, &page.tracks);
+                    let dto = PlaylistPageJson::from_page(&page, &username, true);
+                    serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+                } else {
+                    json_err(format_error(&err))
+                }
+            }
         }
     });
     to_jstring(&env, &out)
@@ -1911,6 +1939,490 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeClearMi
     to_jstring(&env, &out)
 }
 
+// ---------------------------------------------------------------------------
+// Phase 7 Offline Downloads, Export, Local Files, Quick Discover, AI DJ, Friends & What's New
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeListOfflineDownloads(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let manifest = OfflineManifest::load_default();
+    let cache = offline_bridge::audio_cache();
+    let playlists = offline_bridge::summarize_offline_manifest(&manifest, &cache);
+    let pinned_bytes = offline_bridge::pinned_storage_bytes(&cache);
+    let out = serde_json::json!({
+        "ok": true,
+        "playlists": playlists,
+        "pinned_bytes": pinned_bytes,
+    })
+    .to_string();
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSaveOfflinePlaylist(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri_str: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri_str) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let is_liked = context_tracks_key_is_liked(&uri);
+    let canonical = if is_liked {
+        COLLECTION_TRACKS_URI.to_string()
+    } else {
+        uri.clone()
+    };
+
+    let out = runtime().block_on(async {
+        let sp = SpClient::new(api.clone());
+        let viewer = (!username.is_empty()).then_some(username.as_str());
+        let page_res = if is_liked {
+            catalog::load_liked_songs_for(&sp, &api, viewer).await
+        } else {
+            catalog::load_playlist_for(&sp, &api, &uri, viewer).await
+        };
+        let offline = match page_res {
+            Ok(page) => OfflinePlaylist::from(&page),
+            Err(err) => {
+                let existing = OfflineManifest::load_default();
+                if let Some(saved) = existing.get(&canonical).or_else(|| existing.get(&uri)) {
+                    saved.clone()
+                } else {
+                    return json_err(format_error(&err));
+                }
+            }
+        };
+        let download_uris = offline.download_uris();
+        let title = offline.title.clone();
+        let mut manifest = OfflineManifest::load_default();
+        manifest.insert(offline);
+        if let Err(err) = manifest.save_default() {
+            return json_err(format_error(&err));
+        }
+        serde_json::json!({
+            "ok": true,
+            "uri": canonical,
+            "title": title,
+            "download_uris": download_uris,
+        })
+        .to_string()
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeDownloadTrackPin(
+    mut env: JNIEnv,
+    _class: JClass,
+    track_uri: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &track_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if uri.is_empty() {
+        return to_jstring(&env, &json_err("Empty track URI"));
+    }
+    let cache = offline_bridge::audio_cache();
+    if cache.is_pinned(&uri) {
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": true, "already_pinned": true, "bytes": 0, "format": 0 }).to_string(),
+        );
+    }
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let sp = SpClient::new(api);
+        match sp.fetch_decrypted_ogg(&uri).await {
+            Ok((format, bytes)) => match cache.put_pinned(&uri, format, &bytes) {
+                Ok(()) => serde_json::json!({
+                    "ok": true,
+                    "already_pinned": false,
+                    "bytes": bytes.len(),
+                    "format": format,
+                })
+                .to_string(),
+                Err(err) => json_err(format_error(&err)),
+            },
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeRemoveOfflinePlaylist(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri_str: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri_str) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let cache = offline_bridge::audio_cache();
+    let mut manifest = OfflineManifest::load_default();
+    let _ = manifest.remove_playlist_and_unpin(&uri, &cache);
+    let out = match manifest.save_default() {
+        Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+        Err(err) => json_err(format_error(&err)),
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeGetOfflinePlaylistTracks(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri_str: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri_str) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let manifest = OfflineManifest::load_default();
+    let Some(saved) = manifest.get(&uri) else {
+        return to_jstring(&env, &json_err("Offline playlist not found"));
+    };
+    let page = saved.to_page();
+    let viewer = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|a| a.profile.username.clone()))
+        .unwrap_or_default();
+    remember_context(&page.uri, &page.tracks);
+    let dto = PlaylistPageJson::from_page(&page, &viewer, true);
+    let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeExportTrack(
+    mut env: JNIEnv,
+    _class: JClass,
+    track_uri: JString,
+    dest_dir: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &track_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let dest = match get_string(&mut env, &dest_dir) {
+        Ok(d) => d.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if uri.is_empty() || dest.is_empty() {
+        return to_jstring(&env, &json_err("Missing track URI or destination folder"));
+    }
+
+    let known_track = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref()?.track_index.get(&uri).cloned())
+        .or_else(|| {
+            OfflineManifest::load_default()
+                .playlists
+                .values()
+                .flat_map(|p| p.tracks.iter())
+                .find(|t| t.uri == uri)
+                .cloned()
+        })
+        .unwrap_or_else(|| Track {
+            uri: uri.clone(),
+            title: "Track".into(),
+            ..Default::default()
+        });
+
+    let cache = offline_bridge::audio_cache();
+    let out = if cache.entry_path(&uri).is_some() {
+        match offline_bridge::export_pinned_track(&cache, &known_track, Path::new(&dest)) {
+            Ok(path) => serde_json::json!({
+                "ok": true,
+                "path": path.to_string_lossy(),
+            })
+            .to_string(),
+            Err(err) => json_err(format_error(&err)),
+        }
+    } else {
+        let Some((api, _, _)) = auth_snapshot() else {
+            return to_jstring(&env, &json_err("Not signed in and track not cached"));
+        };
+        runtime().block_on(async {
+            let sp = SpClient::new(api);
+            match sp.fetch_decrypted_ogg(&uri).await {
+                Ok((format, bytes)) => {
+                    let _ = cache.put(&uri, format, &bytes);
+                    match offline_bridge::export_pinned_track(&cache, &known_track, Path::new(&dest)) {
+                        Ok(path) => serde_json::json!({
+                            "ok": true,
+                            "path": path.to_string_lossy(),
+                        })
+                        .to_string(),
+                        Err(err) => json_err(format_error(&err)),
+                    }
+                }
+                Err(err) => json_err(format_error(&err)),
+            }
+        })
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeScanLocalFolders(
+    mut env: JNIEnv,
+    _class: JClass,
+    folders_json: JString,
+) -> jstring {
+    let folders = get_string(&mut env, &folders_json)
+        .ok()
+        .and_then(|s| parse_string_list(&s).ok())
+        .unwrap_or_default();
+
+    let files = if folders.is_empty() {
+        local_files::load_registry()
+    } else {
+        let paths: Vec<PathBuf> = folders.into_iter().map(PathBuf::from).collect();
+        match local_files::scan_and_register(&paths) {
+            Ok(found) => found,
+            Err(err) => return to_jstring(&env, &json_err(format_error(&err))),
+        }
+    };
+
+    let tracks: Vec<Track> = files.iter().map(|f| f.as_track()).collect();
+    remember_context("mystify:local:files", &tracks);
+    let dto = LocalFilesJson {
+        ok: true,
+        count: tracks.len(),
+        tracks: tracks.iter().map(TrackJson::from).collect(),
+    };
+    let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadQuickDiscover(
+    mut env: JNIEnv,
+    _class: JClass,
+    seed_uri: JString,
+) -> jstring {
+    let requested = get_string(&mut env, &seed_uri).unwrap_or_default().trim().to_string();
+    let ctx = ACTIVE_AUTH.read().ok().and_then(|slot| {
+        let auth = slot.as_ref()?;
+        let seed_track = if !requested.is_empty() {
+            requested.clone()
+        } else {
+            auth.player
+                .snapshot()
+                .now_playing
+                .as_ref()
+                .map(|t| t.uri.clone())
+                .or_else(|| auth.liked_cache.first().map(|t| t.uri.clone()))
+                .unwrap_or_default()
+        };
+        let seed_ctx = auth.player.snapshot().context_uri.clone();
+        Some((auth.api.clone(), seed_ctx, seed_track))
+    });
+    let Some((api, seed_ctx, seed_track)) = ctx else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let sp = SpClient::new(api.clone());
+        let context_uri = if !seed_ctx.is_empty() && seed_ctx.starts_with("spotify:") {
+            seed_ctx
+        } else {
+            "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M".to_string()
+        };
+        match sp.autoplay_context(&context_uri, &seed_track).await {
+            Ok(ap) => {
+                let uris: Vec<String> = ap.tracks.into_iter().take(25).collect();
+                let tracks: Vec<Track> = catalog::load_tracks(&api, &uris)
+                    .await
+                    .into_iter()
+                    .filter(|t| t.is_playable())
+                    .collect();
+                remember_context("mystify:discover", &tracks);
+                let tracks_json: Vec<TrackJson> = tracks.iter().map(TrackJson::from).collect();
+                serde_json::json!({
+                    "ok": true,
+                    "title": if ap.title.is_empty() { "Quick Discover".to_string() } else { ap.title },
+                    "tracks": tracks_json,
+                })
+                .to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeStartAiDj(
+    mut env: JNIEnv,
+    _class: JClass,
+    prompt: JString,
+) -> jstring {
+    let prompt_text = get_string(&mut env, &prompt).unwrap_or_default().trim().to_string();
+    let ctx = ACTIVE_AUTH.read().ok().and_then(|slot| {
+        let auth = slot.as_ref()?;
+        Some((auth.api.clone(), auth._country.clone(), auth.player.clone()))
+    });
+    let Some((api, country, player)) = ctx else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let market = if country.is_empty() { "US" } else { country.as_str() };
+        let res = if prompt_text.is_empty() {
+            dj::start(&api).await
+        } else {
+            dj::request(&api, market, &prompt_text).await
+        };
+        match res {
+            Ok(page) => {
+                let has_next = page.next.is_some();
+                if let Ok(slot) = ACTIVE_AUTH.read() {
+                    if let Some(auth) = slot.as_ref() {
+                        auth.dj_revision.fetch_add(1, Ordering::Relaxed);
+                        if let Ok(mut c) = auth.dj_cursor.lock() {
+                            *c = page.next;
+                        }
+                    }
+                }
+                remember_context(dj::URI, &page.tracks);
+                if !page.tracks.is_empty() {
+                    player.play_context(
+                        "Spotify DJ".to_string(),
+                        dj::URI.to_string(),
+                        page.tracks.clone(),
+                        0,
+                    );
+                }
+                let dto = DjResponseJson {
+                    ok: true,
+                    tracks: page.tracks.iter().map(TrackJson::from).collect(),
+                    missed_voice: page.missed_voice,
+                    has_next,
+                    message: if prompt_text.is_empty() {
+                        "DJ session started".into()
+                    } else {
+                        format!("Playing DJ set for: {prompt_text}")
+                    },
+                };
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(msg) => json_err(msg),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadNextAiDj(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let ctx = ACTIVE_AUTH.read().ok().and_then(|slot| {
+        let auth = slot.as_ref()?;
+        let cursor = auth.dj_cursor.lock().ok()?.take()?;
+        let rev = auth.dj_revision.load(Ordering::Relaxed);
+        Some((auth.api.clone(), auth.player.clone(), cursor, rev))
+    });
+    let Some((api, player, cursor, rev)) = ctx else {
+        return to_jstring(&env, &json_err("No active DJ session"));
+    };
+
+    let out = runtime().block_on(async {
+        match cursor.load(&api).await {
+            Ok(page) => {
+                let has_next = page.next.is_some();
+                if let Ok(slot) = ACTIVE_AUTH.read() {
+                    if let Some(auth) = slot.as_ref() {
+                        if let Ok(mut c) = auth.dj_cursor.lock() {
+                            *c = page.next;
+                        }
+                    }
+                }
+                remember_tracks(&page.tracks);
+                player.send(PlayerCommand::AppendDj {
+                    revision: rev,
+                    tracks: page.tracks.clone(),
+                });
+                let dto = DjResponseJson {
+                    ok: true,
+                    tracks: page.tracks.iter().map(TrackJson::from).collect(),
+                    missed_voice: page.missed_voice,
+                    has_next,
+                    message: "Queued next DJ set".into(),
+                };
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(msg) => json_err(msg),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadFriends(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let out = runtime().block_on(async {
+        match friends::load_friend_activity(&api).await {
+            Ok(list) => {
+                let now = util::now_ms();
+                let items: Vec<FriendActivityJson> = list
+                    .iter()
+                    .map(|f| offline_bridge::friend_to_json(f, now))
+                    .collect();
+                serde_json::json!({ "ok": true, "items": items }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadWhatsNew(
+    env: JNIEnv,
+    _class: JClass,
+    days: jint,
+) -> jstring {
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let since = offline_bridge::iso_days_ago(days.clamp(7, 180) as u64);
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        let viewer = (!username.is_empty()).then_some(username.as_str());
+        match releases::load_new_releases(&pf, viewer, &since).await {
+            Ok(cards) => {
+                let cards_json: Vec<catalog_bridge::CardJson> =
+                    cards.iter().map(catalog_bridge::CardJson::from).collect();
+                serde_json::json!({ "ok": true, "cards": cards_json }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1923,7 +2435,7 @@ mod tests {
 
     #[test]
     fn channel_detection_covers_all_release_tiers() {
-        assert_eq!(release_channel("0.6.0-alpha.1"), "alpha");
+        assert_eq!(release_channel("0.7.0-alpha.1"), "alpha");
         assert_eq!(release_channel("0.9.0-beta.2"), "beta");
         assert_eq!(release_channel("1.0.0-rc.1"), "rc");
         assert_eq!(release_channel("1.0.0"), "stable");
@@ -1945,6 +2457,11 @@ mod tests {
         assert!(parsed.features.contains(&"equalizer-12band".to_string()));
         assert!(parsed.features.contains(&"fft-visualizer".to_string()));
         assert!(parsed.features.contains(&"mix-transitions".to_string()));
+        assert!(parsed.features.contains(&"offline-downloads".to_string()));
+        assert!(parsed.features.contains(&"local-files".to_string()));
+        assert!(parsed.features.contains(&"ai-dj".to_string()));
+        assert!(parsed.features.contains(&"friends-activity".to_string()));
+        assert!(parsed.features.contains(&"whats-new".to_string()));
     }
 
     #[test]

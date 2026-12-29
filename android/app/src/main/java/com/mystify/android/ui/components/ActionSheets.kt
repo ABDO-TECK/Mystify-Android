@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -276,6 +277,7 @@ fun TrackContextMenuSheet(
     onToggleSave: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)?,
+    onExportTrack: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)?,
     onGoToArtist: (() -> Unit)?,
 ) {
@@ -381,6 +383,16 @@ fun TrackContextMenuSheet(
                     onClick = {
                         onRemoveFromPlaylist()
                         onDismiss()
+                    },
+                )
+            }
+            if (onExportTrack != null) {
+                SheetActionRow(
+                    icon = Icons.Rounded.Download,
+                    label = stringResource(R.string.p7_export_audio),
+                    onClick = {
+                        onDismiss()
+                        onExportTrack()
                     },
                 )
             }
