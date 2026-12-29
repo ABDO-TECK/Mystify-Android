@@ -1,17 +1,17 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة الحالية:** المرحلة 8 (`v0.8.0-alpha.1` — Alpha النهائية، قيد التحقق على GitHub Actions) ⏳
+- **المرحلة المكتملة:** المرحلة 8 (`v0.8.0-alpha.1` — Alpha النهائية، اكتملت جميع مراحل Alpha!) ✅
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 8:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.8.0-alpha.1 (`Pre-release`)
-- **حالة CI:** ⏳ قيد التشغيل
-- **حالة Release:** ⏳ قيد التشغيل
-- **حالة التزامن المحلي / GitHub:** قيد الرفع على الفرع `main`
+- **حالة CI:** ✅ أخضر (`Rust Core Tests` 2m23s + `Android NDK + Compose Build & Test` 3m54s — Run `52619268577`)
+- **حالة Release:** ✅ منشور (`Mystify-Android-0.8.0-alpha.1-debug.apk` 83.8 MiB, `Mystify-Android-0.8.0-alpha.1-release-unsigned.apk` 77.6 MiB, `SHA256SUMS.txt` 223 B — Run `52619275788`، 10m42s)
+- **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
 
 ---
 
 ## المرحلة 8 — `v0.8.0-alpha.1` (Spotify Connect، Google Cast / UPnP / Sonos، 12 Gallery Themes ومحرر CSS، الإضافات، الإعدادات المبوبة، 12 لغة، وتقارير الأعطال)
-- **الحالة:** ⏳ قيد البناء والاختبار على GitHub Actions (آخر مرحلة Alpha قبل Beta!)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (اكتملت جميع مراحل Alpha الثماني!)
 - **ما تم تنفيذه:**
   - **جسر Rust للربط والبث (`cast_connect_bridge.rs`):** إضافة `put_json_empty` و`post_empty` في `mystify-core/src/client.rs`، ودعم Spotify Connect (قائمة الأجهزة، النقل والتحكم عن بُعد)، واكتشاف **Google Cast** (mDNS) و**UPnP/DLNA/Sonos** (SSDP)، وإدارة `UpnpSession` مع **8 دوال JNI جديدة** في `lib.rs`.
   - **صلاحيات الشبكة المحلية:** إضافة `ACCESS_WIFI_STATE` و`CHANGE_WIFI_MULTICAST_STATE` في `AndroidManifest.xml` مع إدارة `MulticastLock` بأمان عبر `DisposableEffect`.
@@ -20,7 +20,7 @@
   - **الإعدادات المبوبة والبحث (`SettingsHubScreen`):** شريط بحث حي، 7 تبويبات (`All`, `Appearance`, `Audio`, `Devices`, `Plugins`, `Language`, `Diagnostics`)، اختيار **12 لغة** (بما فيها العربية RTL مع إعادة تطبيق `attachBaseContext`)، وفحص PlayPlay v5، وعارض **تقارير الأعطال (`CrashReporter`)** مع إخفاء التوكنات تلقائياً (`[REDACTED]`).
   - **الترجمة متعددة اللغات:** تحديث `values/strings.xml` و`values-ar/strings.xml` وإنشاء 10 حزم لغة إضافية (`es, fr, de, pt, it, ru, ja, ko, zh, tr`).
   - **الاختبارات:** إضافة `Phase8ModelsTest.kt` واختبارات Rust في `cast_connect_bridge.rs`.
-- **أين توقفنا:** جاهزون لرفع `v0.8.0-alpha.1` والتحقق من CI وRelease على GitHub Actions لإتمام جميع مراحل Alpha بالكامل.
+- **أين توقفنا:** اكتملت جميع مراحل **Alpha** (`v0.1.0-alpha.1` → `v0.8.0-alpha.1`) ونُشر الإصدار النهائي للـ Alpha على GitHub، والنسخة المحلية متزامنة 100% مع `origin/main`.
 - **الخطوة القادمة:** **المرحلة 9 (`v0.9.0-beta.1`) — Beta**: اختبار حقيقي على أجهزة Android، تحسين شيدرات AGSL Liquid Glass، قياس الأداء والبطارية، وإضافات Android الأصلية.
 
 ---
