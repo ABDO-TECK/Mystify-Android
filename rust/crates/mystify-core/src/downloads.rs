@@ -16,6 +16,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+fn is_downloadable_track(t: &Track) -> bool {
+    t.playable
+        && !t.uri.is_empty()
+        && t.uri.starts_with("spotify:")
+        && !crate::local_files::is_local_uri(&t.uri)
+}
+
 pub fn canonical_uri(uri: &str) -> String {
     if uri == LIKED_SONGS_URI || uri == LIKED_SONGS_PLAYLIST_ID {
         COLLECTION_TRACKS_URI.to_string()
@@ -84,11 +91,7 @@ impl OfflinePlaylist {
         let mut seen = HashSet::new();
         let mut out = Vec::new();
         for t in &self.tracks {
-            if !t.playable
-                || t.uri.is_empty()
-                || !t.uri.starts_with("spotify:")
-                || crate::local_files::is_local_uri(&t.uri)
-            {
+            if !is_downloadable_track(t) {
                 continue;
             }
             if seen.insert(t.uri.clone()) {
