@@ -130,8 +130,8 @@ class LyricsCanvasModelsTest {
             "春が来た",
             listOf(
                 LyricRuby(0, 1, "はる"),
+                LyricRuby(0, 2, "bad-overlap"),
                 LyricRuby(2, 3, "き"),
-                LyricRuby(1, 2, "bad-overlap"),
                 LyricRuby(10, 20, "out-of-bounds"),
             ),
         )
