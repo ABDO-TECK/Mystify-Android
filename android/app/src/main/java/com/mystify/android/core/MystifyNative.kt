@@ -77,6 +77,48 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeGetAudioQuality(): Int
 
+    @JvmStatic
+    private external fun nativeLoadHome(facet: String, useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativeSearch(query: String): String
+
+    @JvmStatic
+    private external fun nativeLoadLibrary(useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativeLoadAlbum(uri: String, useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativeLoadPlaylist(uri: String, useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativeLoadArtist(uri: String, useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativeLoadShow(uri: String, offset: Int, limit: Int, useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativePlayContext(contextUri: String, label: String, index: Int): String
+
+    @JvmStatic
+    private external fun nativeQueueTrack(uri: String, playNext: Boolean): String
+
+    @JvmStatic
+    private external fun nativeAreInLibrary(urisJson: String): String
+
+    @JvmStatic
+    private external fun nativeSetSaved(urisJson: String, saved: Boolean): String
+
+    @JvmStatic
+    private external fun nativeAddToPlaylist(playlistUri: String, trackUrisJson: String): String
+
+    @JvmStatic
+    private external fun nativeRemoveFromPlaylist(playlistUri: String, uidsJson: String): String
+
+    @JvmStatic
+    private external fun nativeCreatePlaylist(name: String): String
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -193,5 +235,94 @@ object MystifyNative {
     suspend fun getAudioQuality(): AudioQualityOption = withContext(Dispatchers.IO) {
         if (!isLoaded) return@withContext AudioQualityOption.AUTO
         runCatching { AudioQualityOption.fromIndex(nativeGetAudioQuality()) }.getOrDefault(AudioQualityOption.AUTO)
+    }
+
+    suspend fun loadHome(facet: String = "", useCache: Boolean = false): HomePageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext HomePageData(ok = false, error = "Rust core not loaded")
+        runCatching { HomePageData.parse(nativeLoadHome(facet, useCache)) }
+            .getOrElse { HomePageData(ok = false, error = it.message ?: "Failed loading home") }
+    }
+
+    suspend fun search(query: String): SearchPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SearchPageData(ok = false, error = "Rust core not loaded")
+        runCatching { SearchPageData.parse(nativeSearch(query)) }
+            .getOrElse { SearchPageData(ok = false, error = it.message ?: "Search failed") }
+    }
+
+    suspend fun loadLibrary(useCache: Boolean = false): LibraryPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext LibraryPageData(ok = false, error = "Rust core not loaded")
+        runCatching { LibraryPageData.parse(nativeLoadLibrary(useCache)) }
+            .getOrElse { LibraryPageData(ok = false, error = it.message ?: "Failed loading library") }
+    }
+
+    suspend fun loadAlbum(uri: String, useCache: Boolean = false): AlbumPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext AlbumPageData(ok = false, error = "Rust core not loaded")
+        runCatching { AlbumPageData.parse(nativeLoadAlbum(uri, useCache)) }
+            .getOrElse { AlbumPageData(ok = false, error = it.message ?: "Failed loading album") }
+    }
+
+    suspend fun loadPlaylist(uri: String, useCache: Boolean = false): PlaylistPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext PlaylistPageData(ok = false, error = "Rust core not loaded")
+        runCatching { PlaylistPageData.parse(nativeLoadPlaylist(uri, useCache)) }
+            .getOrElse { PlaylistPageData(ok = false, error = it.message ?: "Failed loading playlist") }
+    }
+
+    suspend fun loadArtist(uri: String, useCache: Boolean = false): ArtistPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext ArtistPageData(ok = false, error = "Rust core not loaded")
+        runCatching { ArtistPageData.parse(nativeLoadArtist(uri, useCache)) }
+            .getOrElse { ArtistPageData(ok = false, error = it.message ?: "Failed loading artist") }
+    }
+
+    suspend fun loadShow(
+        uri: String,
+        offset: Int = 0,
+        limit: Int = 40,
+        useCache: Boolean = false,
+    ): ShowPageData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext ShowPageData(ok = false, error = "Rust core not loaded")
+        runCatching { ShowPageData.parse(nativeLoadShow(uri, offset, limit, useCache)) }
+            .getOrElse { ShowPageData(ok = false, error = it.message ?: "Failed loading show") }
+    }
+
+    suspend fun playContext(contextUri: String, label: String, index: Int): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativePlayContext(contextUri, label, index)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Playback failed") }
+    }
+
+    suspend fun queueTrack(uri: String, playNext: Boolean): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeQueueTrack(uri, playNext)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Queue failed") }
+    }
+
+    suspend fun areInLibrary(uris: List<String>): SavedMapResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SavedMapResult(ok = false, error = "Rust core not loaded")
+        runCatching { SavedMapResult.parse(nativeAreInLibrary(urisToJsonArray(uris))) }
+            .getOrElse { SavedMapResult(ok = false, error = it.message ?: "Library lookup failed") }
+    }
+
+    suspend fun setSaved(uris: List<String>, saved: Boolean): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeSetSaved(urisToJsonArray(uris), saved)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed updating library") }
+    }
+
+    suspend fun addToPlaylist(playlistUri: String, trackUris: List<String>): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeAddToPlaylist(playlistUri, urisToJsonArray(trackUris))) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed adding to playlist") }
+    }
+
+    suspend fun removeFromPlaylist(playlistUri: String, uids: List<String>): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeRemoveFromPlaylist(playlistUri, urisToJsonArray(uids))) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed removing from playlist") }
+    }
+
+    suspend fun createPlaylist(name: String): CreatePlaylistResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext CreatePlaylistResult(ok = false, error = "Rust core not loaded")
+        runCatching { CreatePlaylistResult.parse(nativeCreatePlaylist(name)) }
+            .getOrElse { CreatePlaylistResult(ok = false, error = it.message ?: "Failed creating playlist") }
     }
 }

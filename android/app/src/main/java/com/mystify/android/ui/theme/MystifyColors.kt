@@ -131,6 +131,67 @@ data class MystifyPreset(
 fun Color.perceivedLuma(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
 /**
+ * Derives a readable UI accent from a raw 24-bit cover RGB integer (`0xRRGGBB`) using pure
+ * Kotlin RGB-HSL math so both Android runtime and host JVM unit tests produce identical output.
+ */
+fun deriveReadableAccent(rawRgb: Int, background: Color): Color {
+    val r = ((rawRgb shr 16) and 0xFF) / 255f
+    val g = ((rawRgb shr 8) and 0xFF) / 255f
+    val b = (rawRgb and 0xFF) / 255f
+
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val delta = max - min
+    var l = (max + min) * 0.5f
+    var s = if (delta == 0f) 0f else delta / (1f - kotlin.math.abs(2f * l - 1f))
+    val h = when {
+        delta == 0f -> 0f
+        max == r -> ((g - b) / delta + (if (g < b) 6f else 0f)) / 6f
+        max == g -> ((b - r) / delta + 2f) / 6f
+        else -> ((r - g) / delta + 4f) / 6f
+    }
+
+    // Keep neutral covers soft; enrich colorful covers for Liquid Glass readability.
+    s = if (s < 0.08f) s else s.coerceIn(0.45f, 0.85f)
+    l = if (background.perceivedLuma() > 0.5f) {
+        l.coerceIn(0.28f, 0.44f)
+    } else {
+        l.coerceIn(0.62f, 0.78f)
+    }
+
+    return hslToColor(h, s, l)
+}
+
+private fun hslToColor(h: Float, s: Float, l: Float): Color {
+    if (s == 0f) return Color(l, l, l, 1f)
+    val q = if (l < 0.5f) l * (1f + s) else l + s - l * s
+    val p = 2f * l - q
+    fun hue2rgb(tRaw: Float): Float {
+        var t = tRaw
+        if (t < 0f) t += 1f
+        if (t > 1f) t -= 1f
+        return when {
+            t < 1f / 6f -> p + (q - p) * 6f * t
+            t < 1f / 2f -> q
+            t < 2f / 3f -> p + (q - p) * (2f / 3f - t) * 6f
+            else -> p
+        }
+    }
+    return Color(
+        red = hue2rgb(h + 1f / 3f).coerceIn(0f, 1f),
+        green = hue2rgb(h).coerceIn(0f, 1f),
+        blue = hue2rgb(h - 1f / 3f).coerceIn(0f, 1f),
+        alpha = 1f,
+    )
+}
+
+/**
+ * Computes contrasting foreground ink (`dark` or `white`) for a solid accent button.
+ */
+fun contrastingInk(fill: Color, fallbackDark: Color = MystifyBrandColors.Ink): Color =
+    if (fill.perceivedLuma() > 0.55f) fallbackDark else MystifyBrandColors.White
+
+/**
  * Resolved color palette for the active skin + preset.
  */
 @Immutable
@@ -164,7 +225,29 @@ data class MystifyPalette(
     }
 
     companion object {
-        fun resolve(skin: MystifySkin, preset: MystifyPreset?): MystifyPalette {
+        fun resolve(
+            skin: MystifySkin,
+            preset: MystifyPreset?,
+            dynamicAccentColor: Int? = null,
+        ): MystifyPalette {
+            val base = resolveBase(skin, preset)
+            if (dynamicAccentColor == null) return base
+            val accent = deriveReadableAccent(dynamicAccentColor, base.bgTop)
+            val ink = contrastingInk(accent, base.ink)
+            val glow = if (skin == MystifySkin.LIQUID_GLASS) {
+                accent.copy(alpha = if (preset == null) 0.42f else 0.26f)
+            } else {
+                Color.Transparent
+            }
+            return base.copy(
+                accent = accent,
+                playBg = accent,
+                playColor = ink,
+                bgGlow = glow,
+            )
+        }
+
+        private fun resolveBase(skin: MystifySkin, preset: MystifyPreset?): MystifyPalette {
             if (preset == null) {
                 return when (skin) {
                     MystifySkin.LIQUID_GLASS -> MystifyPalette(

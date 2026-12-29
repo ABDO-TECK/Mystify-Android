@@ -9,7 +9,7 @@
 An independent native Android port of **Mystify** (Spotify client), combining a shared **Rust core** compiled via `cargo-ndk`/JNI with a **Kotlin + Jetpack Compose** interface faithful to Mystify's Liquid Glass and Mystify Flat visual identities.
 
 [![Channel](https://img.shields.io/badge/channel-alpha-c0adff?style=flat-square)](#release-lifecycle)
-[![Version](https://img.shields.io/badge/version-v0.3.0--alpha.1-9670ff?style=flat-square)](#release-lifecycle)
+[![Version](https://img.shields.io/badge/version-v0.4.0--alpha.1-9670ff?style=flat-square)](#release-lifecycle)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3ddc84?style=flat-square)](#architecture)
 [![Rust Core](https://img.shields.io/badge/core-Rust%20%2B%20JNI-dea584?style=flat-square)](#architecture)
 [![License: MIT](https://img.shields.io/badge/license-MIT-48c6a9?style=flat-square)](LICENSE)
@@ -25,11 +25,12 @@ Mystify_app/
 ├── android/                  # Native Kotlin + Jetpack Compose app (API 26–35)
 │   └── app/src/main/
 │       ├── java/com/mystify/android/
-│       │   ├── core/         # MystifyNative JNI bridge, KeystoreManager, CoreModels
+│       │   ├── core/         # MystifyNative JNI bridge, KeystoreManager, Core & Catalog Models
 │       │   ├── playback/     # MystifyPlaybackService (MediaSession, AudioFocus, Notif)
-│       │   ├── ui/theme/     # Extracted Colors, 15 Presets, Look, Typography, Springs
-│       │   ├── ui/components/# LiquidGlass surface, MystifyBackground, Equalizer, MiniPlayer
-│       │   ├── ui/screens/   # LoginScreen, AccountHubScreen (Liked Quick-Play), StageScreen
+│       │   ├── ui/theme/     # Extracted Colors, 15 Presets, Dynamic Cover Accent, Springs
+│       │   ├── ui/components/# LiquidGlass, BottomBar, UndoBanner, ActionSheets, MiniPlayer
+│       │   ├── ui/screens/   # Login, Home, Search, Library, Detail Pages, AccountHub, Stage
+│       │   ├── MystifyApplication.kt # Coil 100 MiB disk cache & 25% memory cache
 │       │   └── MainActivity.kt
 │       └── res/              # Bundled Spotify Mix UI fonts, logo, EN/AR strings
 ├── rust/                     # Shared Rust workspace compiled with cargo-ndk
@@ -38,7 +39,7 @@ Mystify_app/
 │   │   ├── mystify-audio/    # Codecs, DSP, EQ, loudness, mix, spectrum & Android AAudio
 │   │   ├── mystify-core/     # Auth, SpClient, PlayPlay v5, Lyrics, Cast/UPnP, Android crypto
 │   │   ├── mystify-player/   # Queue, shuffle modes, repeat, autoplay, A-B repeat, preload
-│   │   └── mystify-android/  # cdylib JNI bridge (arm64-v8a, armeabi-v7a, x86_64)
+│   │   └── mystify-android/  # cdylib JNI bridge + 24 MiB JSON page cache + catalog DTOs
 │   └── vendor/
 │       └── symphonia-codec-vorbis/ # Patched Vorbis decoder without peak clamping
 ├── docs/

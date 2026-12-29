@@ -1,27 +1,41 @@
 //! JNI bridge between the native Kotlin/Compose Android app and the shared Mystify Rust core.
 //!
-//! Phase 3 exposes:
+//! Phase 4 exposes:
 //! - Core initialization with Android `filesDir`, Keystore-wrapped AES-256-GCM key, timezone & locale
 //! - OAuth 2.0 Device Authorization login flow (start, poll, restore, logout)
 //! - Proxy configuration (Auto / Off / HTTP / SOCKS4 / SOCKS5)
 //! - PlayPlay v5 decryption self-test
 //! - Shared `mystify-player` engine backed by Android AAudio (`libaaudio.so`)
-//! - Liked Songs loader + playback, Track URI playback, Queue & transport commands, AudioQuality
+//! - Account-scoped JSON page cache (24 MiB LRU) + full Home, Search, Library, Album, Playlist, Artist, Show browsing
+//! - Context playback, queueing, library save/like/follow, playlist creation & editing
 
+mod catalog_bridge;
+mod page_cache;
+
+use catalog_bridge::{
+    AlbumPageJson, ArtistPageJson, HomeJson, LibraryJson, PlaylistPageJson, SearchJson,
+    ShowPageJson, TrackJson,
+};
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jint, jlong, jstring};
+use jni::sys::{jboolean, jint, jlong, jstring};
 use jni::JNIEnv;
 use mystify_core::{
-    actions, auth,
-    catalog::{self, Track, COLLECTION_TRACKS_URI},
+    actions::{self, PlaylistPosition, RootlistPosition},
+    auth,
+    catalog::{
+        self, AlbumPage, ArtistPage, HomeData, LibraryV3, PlaylistPage, Track,
+        COLLECTION_TRACKS_URI, LIKED_SONGS_URI,
+    },
     client, login,
     playplay::PlayPlayEngine,
+    podcast::{self, ShowPage},
     proxy::{self, ProxySettings},
     spclient::{self, AudioQuality},
     time_zone, user_data, ApiClient, AuthSession, Pathfinder, SpClient, SpotifyError,
 };
 use mystify_player::{Player, PlayerCommand, PlayerState, RepeatMode, UpcomingSource};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{LazyLock, OnceLock, RwLock};
 
@@ -55,34 +69,7 @@ impl From<&actions::UserProfile> for ProfileJson {
             } else {
                 p.display_name.clone()
             },
-            avatar_url: p.avatar.pick(300).or_else(|| p.avatar.best_url()),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-struct TrackJson {
-    uri: String,
-    title: String,
-    artists: String,
-    album: String,
-    album_uri: String,
-    duration_ms: u64,
-    art_url: Option<String>,
-    playable: bool,
-}
-
-impl From<&Track> for TrackJson {
-    fn from(t: &Track) -> Self {
-        Self {
-            uri: t.uri.clone(),
-            title: t.title.clone(),
-            artists: t.artist_names.clone(),
-            album: t.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
-            album_uri: t.album.as_ref().map(|a| a.uri.clone()).unwrap_or_default(),
-            duration_ms: t.duration_ms,
-            art_url: t.art.pick(640).or_else(|| t.art.best_url()),
-            playable: t.playable,
+            avatar_url: catalog_bridge::pick_art(&p.avatar, 300),
         }
     }
 }
@@ -179,6 +166,87 @@ struct ActiveAuth {
     _country: String,
     player: Player,
     liked_cache: Vec<Track>,
+    context_tracks: HashMap<String, Vec<Track>>,
+    track_index: HashMap<String, Track>,
+}
+
+const MAX_CONTEXT_CACHE: usize = 24;
+const MAX_TRACK_INDEX: usize = 4000;
+
+fn auth_snapshot() -> Option<(ApiClient, String, Player)> {
+    ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| {
+            slot.as_ref()
+                .map(|a| (a.api.clone(), a.profile.username.clone(), a.player.clone()))
+        })
+}
+
+fn remember_tracks_in(auth: &mut ActiveAuth, tracks: &[Track]) {
+    if auth.track_index.len() + tracks.len() > MAX_TRACK_INDEX {
+        auth.track_index.clear();
+    }
+    for t in tracks {
+        if !t.uri.is_empty() {
+            auth.track_index.insert(t.uri.clone(), t.clone());
+        }
+    }
+}
+
+fn remember_context_in(auth: &mut ActiveAuth, context_uri: &str, tracks: &[Track]) {
+    if context_tracks_key_is_liked(context_uri) {
+        auth.liked_cache = tracks.to_vec();
+    }
+    if auth.context_tracks.len() >= MAX_CONTEXT_CACHE && !auth.context_tracks.contains_key(context_uri) {
+        if let Some(evict) = auth.context_tracks.keys().next().cloned() {
+            auth.context_tracks.remove(&evict);
+        }
+    }
+    auth.context_tracks
+        .insert(context_uri.to_string(), tracks.to_vec());
+    remember_tracks_in(auth, tracks);
+}
+
+fn context_tracks_key_is_liked(uri: &str) -> bool {
+    uri == COLLECTION_TRACKS_URI || uri == LIKED_SONGS_URI || uri == "liked"
+}
+
+fn remember_context(context_uri: &str, tracks: &[Track]) {
+    if let Ok(mut slot) = ACTIVE_AUTH.write() {
+        if let Some(auth) = slot.as_mut() {
+            remember_context_in(auth, context_uri, tracks);
+        }
+    }
+}
+
+fn remember_tracks(tracks: &[Track]) {
+    if let Ok(mut slot) = ACTIVE_AUTH.write() {
+        if let Some(auth) = slot.as_mut() {
+            remember_tracks_in(auth, tracks);
+        }
+    }
+}
+
+fn remember_home_tracks(home: &HomeData) {
+    let tracks: Vec<Track> = home
+        .sections
+        .iter()
+        .flat_map(|s| s.cards.iter().filter_map(|c| c.track.clone()))
+        .collect();
+    if !tracks.is_empty() {
+        remember_tracks(&tracks);
+    }
+}
+
+fn parse_string_list(raw: &str) -> Result<Vec<String>, String> {
+    serde_json::from_str::<Vec<String>>(raw).map_err(|e| format!("invalid JSON string array: {e}"))
+}
+
+fn is_track_like_uri(uri: &str) -> bool {
+    uri.starts_with("spotify:track:")
+        || uri.starts_with("spotify:episode:")
+        || mystify_core::local_files::is_local_uri(uri)
 }
 
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
@@ -200,7 +268,7 @@ fn lookup_android_tz() -> Option<String> {
     ANDROID_TZ.read().ok()?.clone()
 }
 
-/// Returns the crate version string (`0.3.0-alpha.1` in Phase 3).
+/// Returns the crate version string (`0.4.0-alpha.1` in Phase 4).
 pub fn core_version() -> &'static str {
     CORE_VERSION
 }
@@ -235,6 +303,9 @@ pub fn engine_info() -> EngineInfo {
             "oauth-device-flow".to_string(),
             "android-keystore".to_string(),
             "proxy".to_string(),
+            "page-cache".to_string(),
+            "catalog-browse".to_string(),
+            "library-actions".to_string(),
         ],
     }
 }
@@ -342,6 +413,8 @@ fn build_active_auth_payload(
             _country: country.clone(),
             player,
             liked_cache: Vec::new(),
+            context_tracks: HashMap::new(),
+            track_index: HashMap::new(),
         });
     }
     serde_json::json!({
@@ -587,11 +660,17 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLogout(
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
+    let mut prev_user = None;
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
         if let Some(prev) = slot.take() {
+            prev_user = Some(prev.profile.username);
             prev.player.stop();
         }
     }
+    if let Some(user) = prev_user {
+        page_cache::clear_account(&user);
+    }
+    page_cache::clear_all();
     spclient::reset_format_access();
     let out = match login::logout() {
         Ok(()) => serde_json::json!({ "ok": true }).to_string(),
@@ -871,6 +950,605 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeGetAudi
     spclient::audio_quality().index() as jint
 }
 
+// ---------------------------------------------------------------------------
+// Phase 4 Catalog Browsing, Disk Cache, Context Playback & Account Actions
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadHome(
+    mut env: JNIEnv,
+    _class: JClass,
+    facet: JString,
+    use_cache: jboolean,
+) -> jstring {
+    let facet = get_string(&mut env, &facet).unwrap_or_default();
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let cache_key = format!("home:{facet}");
+    if use_cache != 0 {
+        if let Some(cached) = page_cache::load::<HomeData>(&username, &cache_key) {
+            remember_home_tracks(&cached);
+            let dto = HomeJson::from_data(&cached, true);
+            let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+            return to_jstring(&env, &out);
+        }
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": false, "cache_miss": true }).to_string(),
+        );
+    }
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        match catalog::load_home(&pf, &facet).await {
+            Ok(data) => {
+                page_cache::save(&username, &cache_key, &data);
+                remember_home_tracks(&data);
+                let dto = HomeJson::from_data(&data, false);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSearch(
+    mut env: JNIEnv,
+    _class: JClass,
+    query: JString,
+) -> jstring {
+    let query = match get_string(&mut env, &query) {
+        Ok(q) => q.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if query.is_empty() {
+        return to_jstring(&env, &json_err("Empty search query"));
+    }
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        match catalog::load_search(&pf, &query).await {
+            Ok(data) => {
+                remember_tracks(&data.tracks);
+                if let Some(catalog::TopResult::Track(ref t)) = data.top {
+                    remember_tracks(std::slice::from_ref(t));
+                }
+                let dto = SearchJson::from(&data);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadLibrary(
+    env: JNIEnv,
+    _class: JClass,
+    use_cache: jboolean,
+) -> jstring {
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let cache_key = "library:v3";
+    if use_cache != 0 {
+        if let Some(cached) = page_cache::load::<LibraryV3>(&username, cache_key) {
+            let dto = LibraryJson::from_data(&cached, true);
+            let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+            return to_jstring(&env, &out);
+        }
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": false, "cache_miss": true }).to_string(),
+        );
+    }
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        let viewer = (!username.is_empty()).then_some(username.as_str());
+        match catalog::load_library_v3(&pf, viewer).await {
+            Ok(data) => {
+                page_cache::save(&username, cache_key, &data);
+                let dto = LibraryJson::from_data(&data, false);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadAlbum(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri: JString,
+    use_cache: jboolean,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let cache_key = format!("album:{uri}");
+    if use_cache != 0 {
+        if let Some(cached) = page_cache::load::<AlbumPage>(&username, &cache_key) {
+            remember_context(&cached.uri, &cached.tracks);
+            let dto = AlbumPageJson::from_page(&cached, true);
+            let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+            return to_jstring(&env, &out);
+        }
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": false, "cache_miss": true }).to_string(),
+        );
+    }
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        match catalog::load_album(&pf, &uri).await {
+            Ok(page) => {
+                page_cache::save(&username, &cache_key, &page);
+                remember_context(&page.uri, &page.tracks);
+                let dto = AlbumPageJson::from_page(&page, false);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadPlaylist(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri: JString,
+    use_cache: jboolean,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let is_liked = context_tracks_key_is_liked(&uri);
+    let cache_key = if is_liked {
+        "playlist:liked".to_string()
+    } else {
+        format!("playlist:{uri}")
+    };
+    let context_key = if is_liked {
+        COLLECTION_TRACKS_URI.to_string()
+    } else {
+        uri.clone()
+    };
+
+    if use_cache != 0 {
+        if let Some(cached) = page_cache::load::<PlaylistPage>(&username, &cache_key) {
+            remember_context(&context_key, &cached.tracks);
+            let dto = PlaylistPageJson::from_page(&cached, &username, true);
+            let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+            return to_jstring(&env, &out);
+        }
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": false, "cache_miss": true }).to_string(),
+        );
+    }
+
+    let out = runtime().block_on(async {
+        let sp = SpClient::new(api.clone());
+        let viewer = (!username.is_empty()).then_some(username.as_str());
+        let res = if is_liked {
+            catalog::load_liked_songs_for(&sp, &api, viewer).await
+        } else {
+            catalog::load_playlist_for(&sp, &api, &uri, viewer).await
+        };
+        match res {
+            Ok(page) => {
+                page_cache::save(&username, &cache_key, &page);
+                remember_context(&context_key, &page.tracks);
+                let dto = PlaylistPageJson::from_page(&page, &username, false);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadArtist(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri: JString,
+    use_cache: jboolean,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let cache_key = format!("artist:{uri}");
+    if use_cache != 0 {
+        if let Some(cached) = page_cache::load::<ArtistPage>(&username, &cache_key) {
+            remember_context(&cached.uri, &cached.top_tracks);
+            let dto = ArtistPageJson::from_page(&cached, true);
+            let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+            return to_jstring(&env, &out);
+        }
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": false, "cache_miss": true }).to_string(),
+        );
+    }
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        match catalog::load_artist(&pf, &uri).await {
+            Ok(page) => {
+                page_cache::save(&username, &cache_key, &page);
+                remember_context(&page.uri, &page.top_tracks);
+                let dto = ArtistPageJson::from_page(&page, false);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadShow(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri: JString,
+    offset: jint,
+    limit: jint,
+    use_cache: jboolean,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let off = offset.max(0) as u64;
+    let lim = if limit <= 0 { 40u64 } else { limit as u64 };
+    let cache_key = format!("show:{uri}:{off}:{lim}");
+    if use_cache != 0 {
+        if let Some(cached) = page_cache::load::<ShowPage>(&username, &cache_key) {
+            let tracks: Vec<Track> = cached.episodes.iter().map(|e| e.as_track()).collect();
+            remember_context(&cached.show.uri, &tracks);
+            let dto = ShowPageJson::from_page(&cached, true);
+            let out = serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()));
+            return to_jstring(&env, &out);
+        }
+        return to_jstring(
+            &env,
+            &serde_json::json!({ "ok": false, "cache_miss": true }).to_string(),
+        );
+    }
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        match podcast::load_show(&pf, &uri, off, lim).await {
+            Ok(page) => {
+                if off == 0 {
+                    page_cache::save(&username, &cache_key, &page);
+                }
+                let tracks: Vec<Track> = page.episodes.iter().map(|e| e.as_track()).collect();
+                remember_context(&page.show.uri, &tracks);
+                let dto = ShowPageJson::from_page(&page, false);
+                serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayContext(
+    mut env: JNIEnv,
+    _class: JClass,
+    context_uri: JString,
+    label: JString,
+    index: jint,
+) -> jstring {
+    let uri = match get_string(&mut env, &context_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let label = get_string(&mut env, &label).unwrap_or_default();
+    let key = if context_tracks_key_is_liked(&uri) {
+        COLLECTION_TRACKS_URI.to_string()
+    } else {
+        uri.clone()
+    };
+
+    let out = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| {
+            let auth = slot.as_ref()?;
+            let tracks = auth
+                .context_tracks
+                .get(&key)
+                .or_else(|| {
+                    if context_tracks_key_is_liked(&key) {
+                        Some(&auth.liked_cache)
+                    } else {
+                        None
+                    }
+                })?;
+            if tracks.is_empty() {
+                return Some(json_err("Context has no playable tracks"));
+            }
+            let idx = (index.max(0) as usize).min(tracks.len() - 1);
+            let ctx_label = if label.is_empty() {
+                key.clone()
+            } else {
+                label
+            };
+            auth.player
+                .play_context(ctx_label, key, tracks.clone(), idx);
+            Some(serde_json::json!({ "ok": true }).to_string())
+        })
+        .unwrap_or_else(|| json_err("Context not loaded"));
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeQueueTrack(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri: JString,
+    play_next: jboolean,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if uri.is_empty() {
+        return to_jstring(&env, &json_err("Empty track URI"));
+    }
+    let cached_track = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref()?.track_index.get(&uri).cloned());
+    let Some((api, _, player)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = if let Some(track) = cached_track {
+        if play_next != 0 {
+            player.play_next(track);
+        } else {
+            player.add_to_queue(track);
+        }
+        serde_json::json!({ "ok": true }).to_string()
+    } else {
+        runtime().block_on(async {
+            let pf = Pathfinder::new(api);
+            match catalog::load_track(&pf, &uri).await {
+                Ok(track) => {
+                    remember_tracks(std::slice::from_ref(&track));
+                    if play_next != 0 {
+                        player.play_next(track);
+                    } else {
+                        player.add_to_queue(track);
+                    }
+                    serde_json::json!({ "ok": true }).to_string()
+                }
+                Err(err) => json_err(format_error(&err)),
+            }
+        })
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeAreInLibrary(
+    mut env: JNIEnv,
+    _class: JClass,
+    uris_json: JString,
+) -> jstring {
+    let uris = match get_string(&mut env, &uris_json).and_then(|s| parse_string_list(&s)) {
+        Ok(list) => list,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let out = runtime().block_on(async {
+        match actions::are_in_library(&api, &uris).await {
+            Ok(pairs) => {
+                let mut map = serde_json::Map::new();
+                for (u, saved) in pairs {
+                    map.insert(u, serde_json::Value::Bool(saved));
+                }
+                serde_json::json!({ "ok": true, "saved": map }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSetSaved(
+    mut env: JNIEnv,
+    _class: JClass,
+    uris_json: JString,
+    saved: jboolean,
+) -> jstring {
+    let uris = match get_string(&mut env, &uris_json).and_then(|s| parse_string_list(&s)) {
+        Ok(list) => list,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let want_saved = saved != 0;
+
+    let out = runtime().block_on(async {
+        let (track_uris, library_uris): (Vec<String>, Vec<String>) =
+            uris.into_iter().partition(|u| is_track_like_uri(u));
+        let mut res = Ok(());
+        if !track_uris.is_empty() {
+            res = if want_saved {
+                actions::like_tracks(&api, &track_uris).await
+            } else {
+                actions::unlike_tracks(&api, &track_uris).await
+            };
+        }
+        if res.is_ok() && !library_uris.is_empty() {
+            res = if want_saved {
+                actions::add_to_library(&api, &library_uris, None).await
+            } else {
+                actions::remove_from_library(&api, &library_uris).await
+            };
+        }
+        match res {
+            Ok(()) => {
+                page_cache::remove(&username, "library:v3");
+                if !track_uris.is_empty() {
+                    page_cache::remove(&username, "playlist:liked");
+                }
+                serde_json::json!({ "ok": true, "saved": want_saved }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeAddToPlaylist(
+    mut env: JNIEnv,
+    _class: JClass,
+    playlist_uri: JString,
+    track_uris_json: JString,
+) -> jstring {
+    let playlist_uri = match get_string(&mut env, &playlist_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let track_uris =
+        match get_string(&mut env, &track_uris_json).and_then(|s| parse_string_list(&s)) {
+            Ok(list) => list,
+            Err(e) => return to_jstring(&env, &json_err(e)),
+        };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let target_uri = if context_tracks_key_is_liked(&playlist_uri) {
+        LIKED_SONGS_URI.to_string()
+    } else {
+        playlist_uri.clone()
+    };
+
+    let out = runtime().block_on(async {
+        match actions::add_to_playlist(
+            &api,
+            &target_uri,
+            &track_uris,
+            PlaylistPosition::Bottom,
+            None,
+        )
+        .await
+        {
+            Ok(()) => {
+                page_cache::remove(&username, &format!("playlist:{playlist_uri}"));
+                page_cache::remove(&username, &format!("playlist:{target_uri}"));
+                serde_json::json!({ "ok": true }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeRemoveFromPlaylist(
+    mut env: JNIEnv,
+    _class: JClass,
+    playlist_uri: JString,
+    uids_json: JString,
+) -> jstring {
+    let playlist_uri = match get_string(&mut env, &playlist_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let uids = match get_string(&mut env, &uids_json).and_then(|s| parse_string_list(&s)) {
+        Ok(list) => list,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let target_uri = if context_tracks_key_is_liked(&playlist_uri) {
+        LIKED_SONGS_URI.to_string()
+    } else {
+        playlist_uri.clone()
+    };
+
+    let out = runtime().block_on(async {
+        match actions::remove_from_playlist(&api, &target_uri, &uids).await {
+            Ok(()) => {
+                page_cache::remove(&username, &format!("playlist:{playlist_uri}"));
+                page_cache::remove(&username, &format!("playlist:{target_uri}"));
+                serde_json::json!({ "ok": true }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeCreatePlaylist(
+    mut env: JNIEnv,
+    _class: JClass,
+    name: JString,
+) -> jstring {
+    let name = match get_string(&mut env, &name) {
+        Ok(n) => n.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if name.is_empty() {
+        return to_jstring(&env, &json_err("Playlist name cannot be empty"));
+    }
+    let Some((api, username, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        match actions::create_playlist(&api, &username, &name, RootlistPosition::Top).await {
+            Ok(uri) => {
+                page_cache::remove(&username, "library:v3");
+                serde_json::json!({ "ok": true, "uri": uri, "name": name }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -883,7 +1561,7 @@ mod tests {
 
     #[test]
     fn channel_detection_covers_all_release_tiers() {
-        assert_eq!(release_channel("0.3.0-alpha.1"), "alpha");
+        assert_eq!(release_channel("0.4.0-alpha.1"), "alpha");
         assert_eq!(release_channel("0.9.0-beta.2"), "beta");
         assert_eq!(release_channel("1.0.0-rc.1"), "rc");
         assert_eq!(release_channel("1.0.0"), "stable");
@@ -897,6 +1575,8 @@ mod tests {
         assert_eq!(parsed.channel, "alpha");
         assert!(parsed.features.contains(&"aaudio-output".to_string()));
         assert!(parsed.features.contains(&"mystify-player".to_string()));
+        assert!(parsed.features.contains(&"page-cache".to_string()));
+        assert!(parsed.features.contains(&"catalog-browse".to_string()));
     }
 
     #[test]

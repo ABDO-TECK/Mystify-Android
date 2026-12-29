@@ -223,22 +223,30 @@ data class TrackItem(
     val uri: String,
     val title: String,
     val artists: String,
+    val artistUri: String = "",
     val album: String = "",
     val albumUri: String = "",
     val durationMs: Long = 0L,
     val artUrl: String? = null,
+    val color: Int? = null,
     val playable: Boolean = true,
+    val explicit: Boolean = false,
+    val uid: String? = null,
 ) {
     companion object {
         fun fromJson(obj: JSONObject): TrackItem = TrackItem(
             uri = obj.optString("uri", ""),
             title = obj.optString("title", ""),
             artists = obj.optString("artists", ""),
+            artistUri = obj.optString("artist_uri", ""),
             album = obj.optString("album", ""),
             albumUri = obj.optString("album_uri", ""),
             durationMs = obj.optLong("duration_ms", 0L),
             artUrl = if (obj.isNull("art_url")) null else obj.optString("art_url").takeIf { it.isNotEmpty() },
+            color = if (obj.has("color") && !obj.isNull("color")) obj.optInt("color") else null,
             playable = obj.optBoolean("playable", true),
+            explicit = obj.optBoolean("explicit", false),
+            uid = if (obj.has("uid") && !obj.isNull("uid")) obj.optString("uid").takeIf { it.isNotEmpty() } else null,
         )
     }
 }

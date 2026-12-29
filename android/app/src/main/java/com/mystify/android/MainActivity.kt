@@ -3,6 +3,7 @@ package com.mystify.android
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -11,24 +12,58 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.mystify.android.core.AudioQualityOption
+import com.mystify.android.core.COLLECTION_TRACKS_URI
+import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.KeystoreManager
+import com.mystify.android.core.LibraryItemData
+import com.mystify.android.core.LibraryPageData
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
+import com.mystify.android.core.PlaylistPageData
 import com.mystify.android.core.PollStatus
 import com.mystify.android.core.ProxyConfig
 import com.mystify.android.core.TrackItem
 import com.mystify.android.core.UserProfileInfo
 import com.mystify.android.playback.MystifyPlaybackService
+import com.mystify.android.ui.components.AppRoute
+import com.mystify.android.ui.components.CreatePlaylistDialog
+import com.mystify.android.ui.components.MainTab
+import com.mystify.android.ui.components.MiniPlayerBar
+import com.mystify.android.ui.components.MystifyBackground
+import com.mystify.android.ui.components.MystifyBottomBar
+import com.mystify.android.ui.components.PendingUndo
+import com.mystify.android.ui.components.SaveToPlaylistSheet
+import com.mystify.android.ui.components.TrackContextMenuSheet
+import com.mystify.android.ui.components.UndoBanner
 import com.mystify.android.ui.screens.AccountHubScreen
+import com.mystify.android.ui.screens.AlbumDetailScreen
+import com.mystify.android.ui.screens.ArtistDetailScreen
 import com.mystify.android.ui.screens.AuthUiState
+import com.mystify.android.ui.screens.HomeScreen
+import com.mystify.android.ui.screens.LibraryScreen
 import com.mystify.android.ui.screens.LoginScreen
+import com.mystify.android.ui.screens.PlaylistDetailScreen
+import com.mystify.android.ui.screens.SearchScreen
+import com.mystify.android.ui.screens.ShowDetailScreen
 import com.mystify.android.ui.screens.StageScreen
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
@@ -40,6 +75,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.TimeZone
+
+private data class MenuContext(
+    val track: TrackItem,
+    val playlist: PlaylistPageData? = null,
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,11 +96,13 @@ class MainActivity : ComponentActivity() {
             MystifySkin.LIQUID_GLASS
         }
         val initialPreset = prefs.getString("preset_id", null)
+        val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
         val coreVersion = MystifyNative.coreVersion()
 
         setContent {
             var activeSkin by remember { mutableStateOf(initialSkin) }
             var selectedPresetId by remember { mutableStateOf(initialPreset) }
+            var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
             val activePreset = MystifyPreset.find(selectedPresetId)
 
             var authState by remember { mutableStateOf<AuthUiState>(AuthUiState.Checking) }
@@ -68,35 +110,209 @@ class MainActivity : ComponentActivity() {
             var proxyConfig by remember { mutableStateOf(ProxyConfig()) }
             var pairingJob by remember { mutableStateOf<Job?>(null) }
 
+            var activeTab by remember { mutableStateOf(MainTab.HOME) }
+            var navStack by remember { mutableStateOf<List<AppRoute>>(emptyList()) }
+            var libraryData by remember { mutableStateOf<LibraryPageData?>(null) }
+            var libraryLoading by remember { mutableStateOf(false) }
+            var playlistRefreshCounter by remember { mutableIntStateOf(0) }
+
             var snapshot by remember { mutableStateOf(PlayerSnapshot()) }
-            var likedTracks by remember { mutableStateOf<List<TrackItem>>(emptyList()) }
-            var likedLoading by remember { mutableStateOf(false) }
-            var likedError by remember { mutableStateOf<String?>(null) }
             var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
             var stageOpen by remember { mutableStateOf(false) }
             var serviceStarted by remember { mutableStateOf(false) }
 
+            // Context menu, playlist dialogs & optimistic state
+            val savedStates = remember { mutableStateMapOf<String, Boolean>() }
+            val removedPlaylistUids = remember { mutableStateMapOf<String, Set<String>>() }
+            var activeMenu by remember { mutableStateOf<MenuContext?>(null) }
+            var trackForPlaylistSheet by remember { mutableStateOf<TrackItem?>(null) }
+            var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+            var pendingTrackAfterCreate by remember { mutableStateOf<TrackItem?>(null) }
+
+            var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
+            var undoSeq by remember { mutableLongStateOf(0L) }
+            var undoJob by remember { mutableStateOf<Job?>(null) }
+
             val scope = rememberCoroutineScope()
 
-            fun persistAppearance(skin: MystifySkin, presetId: String?) {
+            fun showToast(msg: String) {
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+            }
+
+            fun persistAppearance(skin: MystifySkin, presetId: String?, dynAccent: Boolean) {
                 prefs.edit()
                     .putString("skin", if (skin == MystifySkin.MYSTIFY_FLAT) "flat" else "glass")
                     .putString("preset_id", presetId)
+                    .putBoolean("dynamic_accent", dynAccent)
                     .apply()
             }
 
-            fun loadLiked() {
-                if (likedLoading) return
-                likedLoading = true
-                likedError = null
-                scope.launch {
-                    val res = MystifyNative.loadLikedTracks(50)
-                    if (res.ok) {
-                        likedTracks = res.tracks
-                    } else {
-                        likedError = res.error
+            fun showUndo(message: String, onUndo: () -> Unit) {
+                undoJob?.cancel()
+                val id = ++undoSeq
+                pendingUndo = PendingUndo(
+                    id = id,
+                    message = message,
+                    secondsLeft = 30,
+                    onUndo = {
+                        undoJob?.cancel()
+                        pendingUndo = null
+                        onUndo()
+                    },
+                )
+                undoJob = scope.launch {
+                    for (sec in 29 downTo 1) {
+                        delay(1000L)
+                        val cur = pendingUndo
+                        if (cur == null || cur.id != id) return@launch
+                        pendingUndo = cur.copy(secondsLeft = sec)
                     }
-                    likedLoading = false
+                    delay(1000L)
+                    if (pendingUndo?.id == id) pendingUndo = null
+                }
+            }
+
+            fun loadLibrary(allowCache: Boolean) {
+                scope.launch {
+                    if (allowCache) {
+                        val cached = MystifyNative.loadLibrary(useCache = true)
+                        if (cached.ok) libraryData = cached
+                    }
+                    libraryLoading = true
+                    val fresh = MystifyNative.loadLibrary(useCache = false)
+                    if (fresh.ok || libraryData == null) libraryData = fresh
+                    libraryLoading = false
+                }
+            }
+
+            fun ensureSavedChecked(uri: String) {
+                if (uri.isEmpty() || savedStates.containsKey(uri)) return
+                scope.launch {
+                    val res = MystifyNative.areInLibrary(listOf(uri))
+                    if (res.ok) {
+                        res.saved.forEach { (k, v) -> savedStates[k] = v }
+                    }
+                }
+            }
+
+            fun toggleSaved(uri: String, label: String, wantSaved: Boolean, isArtist: Boolean = false) {
+                val previous = savedStates[uri] ?: !wantSaved
+                savedStates[uri] = wantSaved
+                scope.launch {
+                    val res = MystifyNative.setSaved(listOf(uri), wantSaved)
+                    if (!res.ok) {
+                        savedStates[uri] = previous
+                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                    } else {
+                        loadLibrary(allowCache = false)
+                        if (wantSaved) {
+                            showToast(getString(R.string.toast_saved))
+                        } else {
+                            val msg = if (isArtist) {
+                                getString(R.string.undo_unfollowed, label)
+                            } else {
+                                getString(R.string.undo_unsaved_item, label)
+                            }
+                            showUndo(msg) {
+                                savedStates[uri] = true
+                                scope.launch {
+                                    val undoRes = MystifyNative.setSaved(listOf(uri), true)
+                                    if (undoRes.ok) {
+                                        loadLibrary(allowCache = false)
+                                        showToast(getString(R.string.undo_restored))
+                                    } else {
+                                        savedStates[uri] = false
+                                        showToast(getString(R.string.toast_action_failed, undoRes.error ?: ""))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            fun removeTrackOptimistic(playlist: PlaylistPageData, track: TrackItem) {
+                val uid = track.uid ?: return
+                val curRemoved = removedPlaylistUids[playlist.uri].orEmpty()
+                removedPlaylistUids[playlist.uri] = curRemoved + uid
+                scope.launch {
+                    val res = MystifyNative.removeFromPlaylist(playlist.uri, listOf(uid))
+                    if (!res.ok) {
+                        removedPlaylistUids[playlist.uri] = removedPlaylistUids[playlist.uri].orEmpty() - uid
+                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                    } else {
+                        showUndo(getString(R.string.undo_removed_track, track.title)) {
+                            scope.launch {
+                                val undoRes = MystifyNative.addToPlaylist(playlist.uri, listOf(track.uri))
+                                if (undoRes.ok) {
+                                    removedPlaylistUids[playlist.uri] = removedPlaylistUids[playlist.uri].orEmpty() - uid
+                                    playlistRefreshCounter++
+                                    showToast(getString(R.string.undo_restored))
+                                } else {
+                                    showToast(getString(R.string.toast_action_failed, undoRes.error ?: ""))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            fun openRoute(route: AppRoute) {
+                navStack = navStack + route
+            }
+
+            fun openCard(card: CatalogCard) {
+                when {
+                    card.uri.startsWith("spotify:album:") || card.kind == "album" ->
+                        openRoute(AppRoute.Album(card.uri, card.title))
+                    card.uri.startsWith("spotify:playlist:") || card.kind == "playlist" ->
+                        openRoute(AppRoute.Playlist(card.uri, card.title))
+                    card.uri.startsWith("spotify:artist:") || card.kind == "artist" ->
+                        openRoute(AppRoute.Artist(card.uri, card.title))
+                    card.uri.startsWith("spotify:show:") || card.uri.startsWith("spotify:audiobook:") ->
+                        openRoute(AppRoute.Show(card.uri, card.title))
+                    card.track != null || card.uri.startsWith("spotify:track:") || card.uri.startsWith("spotify:episode:") -> {
+                        scope.launch {
+                            MystifyPlaybackService.startIfNeeded(applicationContext)
+                            serviceStarted = true
+                            MystifyNative.playTrackUri(card.track?.uri ?: card.uri)
+                        }
+                    }
+                }
+            }
+
+            fun openLibraryItem(item: LibraryItemData) {
+                when (item.kind) {
+                    "liked_songs" -> openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
+                    "album" -> openRoute(AppRoute.Album(item.uri, item.name))
+                    "playlist" -> openRoute(AppRoute.Playlist(item.uri, item.name))
+                    "artist" -> openRoute(AppRoute.Artist(item.uri, item.name))
+                    "show", "audiobook" -> openRoute(AppRoute.Show(item.uri, item.name))
+                }
+            }
+
+            fun playContext(uri: String, label: String, index: Int, shuffle: Boolean) {
+                scope.launch {
+                    MystifyPlaybackService.startIfNeeded(applicationContext)
+                    serviceStarted = true
+                    if (shuffle && !snapshot.shuffle) {
+                        MystifyNative.playerCommand("toggle_shuffle", 0L)
+                    }
+                    val res = MystifyNative.playContext(uri, label, index)
+                    if (!res.ok) {
+                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                    }
+                }
+            }
+
+            fun playTrack(track: TrackItem) {
+                scope.launch {
+                    MystifyPlaybackService.startIfNeeded(applicationContext)
+                    serviceStarted = true
+                    val res = MystifyNative.playTrackUri(track.uri)
+                    if (!res.ok) {
+                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                    }
                 }
             }
 
@@ -108,7 +324,7 @@ class MainActivity : ComponentActivity() {
                     if (res.ok && res.profile != null) {
                         signedInProfile = res.profile
                         audioQuality = MystifyNative.getAudioQuality()
-                        loadLiked()
+                        loadLibrary(allowCache = true)
                     } else {
                         signedInProfile = null
                         val message = when {
@@ -158,7 +374,7 @@ class MainActivity : ComponentActivity() {
                                 if (poll.profile != null) {
                                     signedInProfile = poll.profile
                                     audioQuality = MystifyNative.getAudioQuality()
-                                    loadLiked()
+                                    loadLibrary(allowCache = true)
                                 } else {
                                     restoreAccount()
                                 }
@@ -191,6 +407,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(navStack.lastOrNull()) {
+                when (val route = navStack.lastOrNull()) {
+                    is AppRoute.Album -> ensureSavedChecked(route.uri)
+                    is AppRoute.Artist -> ensureSavedChecked(route.uri)
+                    is AppRoute.Show -> ensureSavedChecked(route.uri)
+                    else -> Unit
+                }
+            }
+
             LaunchedEffect(Unit) {
                 if (!MystifyNative.isLoaded) {
                     authState = AuthUiState.Start(getString(R.string.rust_core_fallback))
@@ -215,63 +440,301 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = stageOpen) {
-                stageOpen = false
+            BackHandler(enabled = stageOpen || navStack.isNotEmpty() || activeTab != MainTab.HOME) {
+                when {
+                    stageOpen -> stageOpen = false
+                    navStack.isNotEmpty() -> navStack = navStack.dropLast(1)
+                    activeTab != MainTab.HOME -> activeTab = MainTab.HOME
+                }
             }
 
-            MystifyTheme(skin = activeSkin, preset = activePreset) {
+            val dynamicAccentColor = if (dynamicAccentEnabled) snapshot.nowPlaying?.color else null
+
+            MystifyTheme(
+                skin = activeSkin,
+                preset = activePreset,
+                dynamicAccentColor = dynamicAccentColor,
+            ) {
                 val profile = signedInProfile
                 if (profile != null) {
-                    AccountHubScreen(
-                        profile = profile,
-                        activeSkin = activeSkin,
-                        selectedPresetId = selectedPresetId,
-                        coreVersion = coreVersion,
-                        snapshot = snapshot,
-                        likedTracks = likedTracks,
-                        likedLoading = likedLoading,
-                        likedError = likedError,
-                        onLoadLiked = { loadLiked() },
-                        onPlayLikedAt = { index ->
-                            scope.launch {
-                                MystifyPlaybackService.startIfNeeded(applicationContext)
-                                serviceStarted = true
-                                MystifyNative.playLikedAt(index)
-                            }
-                        },
-                        onPlayUri = { uri ->
-                            scope.launch {
-                                MystifyPlaybackService.startIfNeeded(applicationContext)
-                                serviceStarted = true
-                                MystifyNative.playTrackUri(uri)
-                            }
-                        },
-                        onOpenStage = { stageOpen = true },
-                        onCommand = { action, value ->
-                            scope.launch { MystifyNative.playerCommand(action, value) }
-                        },
-                        onSkinChange = {
-                            activeSkin = it
-                            persistAppearance(it, selectedPresetId)
-                        },
-                        onPresetSelect = {
-                            selectedPresetId = it
-                            persistAppearance(activeSkin, it)
-                        },
-                        onSignOut = {
-                            scope.launch {
-                                stageOpen = false
-                                serviceStarted = false
-                                MystifyPlaybackService.stop(applicationContext)
-                                MystifyNative.logout()
-                                signedInProfile = null
-                                likedTracks = emptyList()
-                                snapshot = PlayerSnapshot()
-                                authState = AuthUiState.Start(getString(R.string.sign_in_prompt))
-                            }
-                        },
-                    )
+                    val bottomSpace = when {
+                        snapshot.hasTrack -> 158.dp
+                        else -> 88.dp
+                    }
 
+                    MystifyBackground {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .safeDrawingPadding(),
+                        ) {
+                            val currentRoute = navStack.lastOrNull()
+                            if (currentRoute != null) {
+                                when (currentRoute) {
+                                    is AppRoute.Album -> AlbumDetailScreen(
+                                        uri = currentRoute.uri,
+                                        titleHint = currentRoute.titleHint,
+                                        snapshot = snapshot,
+                                        isSaved = savedStates[currentRoute.uri],
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayContext = ::playContext,
+                                        onToggleSave = { u, label, want -> toggleSaved(u, label, want) },
+                                        onTrackMore = { t ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t)
+                                        },
+                                        onOpenArtist = { artistUri -> openRoute(AppRoute.Artist(artistUri)) },
+                                    )
+                                    is AppRoute.Playlist -> PlaylistDetailScreen(
+                                        uri = currentRoute.uri,
+                                        titleHint = currentRoute.titleHint,
+                                        snapshot = snapshot,
+                                        removedUids = removedPlaylistUids[currentRoute.uri].orEmpty(),
+                                        refreshSignal = playlistRefreshCounter,
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayContext = ::playContext,
+                                        onTrackMore = { t, pl ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t, pl)
+                                        },
+                                    )
+                                    is AppRoute.Artist -> ArtistDetailScreen(
+                                        uri = currentRoute.uri,
+                                        titleHint = currentRoute.titleHint,
+                                        snapshot = snapshot,
+                                        isFollowing = savedStates[currentRoute.uri],
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayContext = ::playContext,
+                                        onToggleFollow = { u, label, want -> toggleSaved(u, label, want, isArtist = true) },
+                                        onTrackMore = { t ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t)
+                                        },
+                                        onOpenCard = ::openCard,
+                                    )
+                                    is AppRoute.Show -> ShowDetailScreen(
+                                        uri = currentRoute.uri,
+                                        titleHint = currentRoute.titleHint,
+                                        snapshot = snapshot,
+                                        isSaved = savedStates[currentRoute.uri],
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onPlayContext = ::playContext,
+                                        onToggleSave = { u, label, want -> toggleSaved(u, label, want) },
+                                        onTrackMore = { t ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t)
+                                        },
+                                    )
+                                }
+                            } else {
+                                when (activeTab) {
+                                    MainTab.HOME -> HomeScreen(
+                                        bottomPadding = bottomSpace,
+                                        onOpenCard = ::openCard,
+                                    )
+                                    MainTab.SEARCH -> SearchScreen(
+                                        snapshot = snapshot,
+                                        bottomPadding = bottomSpace,
+                                        onPlayTrack = ::playTrack,
+                                        onTrackMore = { t ->
+                                            ensureSavedChecked(t.uri)
+                                            activeMenu = MenuContext(t)
+                                        },
+                                        onOpenCard = ::openCard,
+                                    )
+                                    MainTab.LIBRARY -> LibraryScreen(
+                                        library = libraryData,
+                                        loading = libraryLoading,
+                                        bottomPadding = bottomSpace,
+                                        onRefresh = { loadLibrary(allowCache = false) },
+                                        onNewPlaylist = {
+                                            pendingTrackAfterCreate = null
+                                            showCreatePlaylistDialog = true
+                                        },
+                                        onOpenItem = ::openLibraryItem,
+                                        onOpenLikedSongs = {
+                                            openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
+                                        },
+                                    )
+                                    MainTab.ACCOUNT -> AccountHubScreen(
+                                        profile = profile,
+                                        activeSkin = activeSkin,
+                                        selectedPresetId = selectedPresetId,
+                                        dynamicAccentEnabled = dynamicAccentEnabled,
+                                        coreVersion = coreVersion,
+                                        bottomPadding = bottomSpace,
+                                        onOpenLikedSongs = {
+                                            openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
+                                        },
+                                        onDynamicAccentChange = {
+                                            dynamicAccentEnabled = it
+                                            persistAppearance(activeSkin, selectedPresetId, it)
+                                        },
+                                        onSkinChange = {
+                                            activeSkin = it
+                                            persistAppearance(it, selectedPresetId, dynamicAccentEnabled)
+                                        },
+                                        onPresetSelect = {
+                                            selectedPresetId = it
+                                            persistAppearance(activeSkin, it, dynamicAccentEnabled)
+                                        },
+                                        onSignOut = {
+                                            scope.launch {
+                                                undoJob?.cancel()
+                                                pendingUndo = null
+                                                stageOpen = false
+                                                navStack = emptyList()
+                                                activeTab = MainTab.HOME
+                                                libraryData = null
+                                                savedStates.clear()
+                                                removedPlaylistUids.clear()
+                                                serviceStarted = false
+                                                MystifyPlaybackService.stop(applicationContext)
+                                                MystifyNative.logout()
+                                                signedInProfile = null
+                                                snapshot = PlayerSnapshot()
+                                                authState = AuthUiState.Start(getString(R.string.sign_in_prompt))
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+
+                            // Bottom chrome: UndoBanner + MiniPlayerBar + MystifyBottomBar
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                UndoBanner(pending = pendingUndo)
+                                if (snapshot.hasTrack) {
+                                    MiniPlayerBar(
+                                        snapshot = snapshot,
+                                        onOpenStage = { stageOpen = true },
+                                        onTogglePlay = { scope.launch { MystifyNative.playerCommand("toggle", 0L) } },
+                                        onNext = { scope.launch { MystifyNative.playerCommand("next", 0L) } },
+                                    )
+                                }
+                                MystifyBottomBar(
+                                    activeTab = activeTab,
+                                    onSelectTab = { tab ->
+                                        activeTab = tab
+                                        navStack = emptyList()
+                                        if (tab == MainTab.LIBRARY && libraryData == null && !libraryLoading) {
+                                            loadLibrary(allowCache = true)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    // Track Context Menu Sheet
+                    activeMenu?.let { ctx ->
+                        val t = ctx.track
+                        val pl = ctx.playlist
+                        val canRemove = pl != null && pl.isOwned && !t.uid.isNullOrEmpty()
+                        TrackContextMenuSheet(
+                            track = t,
+                            isSaved = savedStates[t.uri],
+                            canRemoveFromPlaylist = canRemove,
+                            onDismiss = { activeMenu = null },
+                            onPlayNext = {
+                                scope.launch {
+                                    val res = MystifyNative.queueTrack(t.uri, playNext = true)
+                                    if (res.ok) showToast(getString(R.string.toast_added_next))
+                                    else showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                }
+                            },
+                            onAddToQueue = {
+                                scope.launch {
+                                    val res = MystifyNative.queueTrack(t.uri, playNext = false)
+                                    if (res.ok) showToast(getString(R.string.toast_added_queue))
+                                    else showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                }
+                            },
+                            onToggleSave = {
+                                val nextSaved = !(savedStates[t.uri] ?: false)
+                                toggleSaved(t.uri, t.title, nextSaved)
+                            },
+                            onAddToPlaylist = {
+                                if (libraryData == null) loadLibrary(allowCache = true)
+                                trackForPlaylistSheet = t
+                            },
+                            onRemoveFromPlaylist = if (canRemove && pl != null) {
+                                { removeTrackOptimistic(pl, t) }
+                            } else null,
+                            onGoToAlbum = if (t.albumUri.isNotEmpty()) {
+                                { openRoute(AppRoute.Album(t.albumUri, t.album)) }
+                            } else null,
+                            onGoToArtist = if (t.artistUri.isNotEmpty()) {
+                                { openRoute(AppRoute.Artist(t.artistUri, t.artists)) }
+                            } else null,
+                        )
+                    }
+
+                    // Save to Playlist Sheet
+                    trackForPlaylistSheet?.let { track ->
+                        val playlists = libraryData?.items.orEmpty().filter {
+                            it.kind == "playlist"
+                        }
+                        SaveToPlaylistSheet(
+                            playlists = playlists,
+                            loading = libraryLoading && playlists.isEmpty(),
+                            onDismiss = { trackForPlaylistSheet = null },
+                            onSelectPlaylist = { pl ->
+                                scope.launch {
+                                    val res = MystifyNative.addToPlaylist(pl.uri, listOf(track.uri))
+                                    if (res.ok) {
+                                        playlistRefreshCounter++
+                                        showToast(getString(R.string.toast_added_playlist, pl.name))
+                                    } else {
+                                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                    }
+                                }
+                            },
+                            onCreateNew = {
+                                pendingTrackAfterCreate = track
+                                showCreatePlaylistDialog = true
+                            },
+                        )
+                    }
+
+                    // Create Playlist Dialog
+                    if (showCreatePlaylistDialog) {
+                        CreatePlaylistDialog(
+                            onDismiss = {
+                                showCreatePlaylistDialog = false
+                                pendingTrackAfterCreate = null
+                            },
+                            onCreate = { name ->
+                                val pendingTrack = pendingTrackAfterCreate
+                                showCreatePlaylistDialog = false
+                                pendingTrackAfterCreate = null
+                                scope.launch {
+                                    val created = MystifyNative.createPlaylist(name)
+                                    if (created.ok) {
+                                        if (pendingTrack != null) {
+                                            MystifyNative.addToPlaylist(created.uri, listOf(pendingTrack.uri))
+                                            showToast(getString(R.string.toast_added_playlist, name))
+                                        } else {
+                                            showToast(getString(R.string.toast_created_playlist, name))
+                                        }
+                                        loadLibrary(allowCache = false)
+                                    } else {
+                                        showToast(getString(R.string.toast_action_failed, created.error ?: ""))
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    // Full-screen Now Playing Stage overlay
                     AnimatedVisibility(
                         visible = stageOpen && snapshot.hasTrack,
                         enter = slideInVertically(

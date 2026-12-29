@@ -20,9 +20,10 @@ val LocalMystifySkin = staticCompositionLocalOf { MystifySkin.LIQUID_GLASS }
 fun MystifyTheme(
     skin: MystifySkin = MystifySkin.LIQUID_GLASS,
     preset: MystifyPreset? = null,
+    dynamicAccentColor: Int? = null,
     content: @Composable () -> Unit,
 ) {
-    val target = MystifyPalette.resolve(skin, preset)
+    val target = MystifyPalette.resolve(skin, preset, dynamicAccentColor)
     val look = MystifyLook.of(skin)
     val snap = MystifySprings.snap<androidx.compose.ui.graphics.Color>()
 
