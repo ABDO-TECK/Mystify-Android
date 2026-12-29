@@ -242,6 +242,41 @@ impl OfflineManifest {
             .or_else(|| self.playlists.get(uri))
     }
 
+    /// Returns newly added downloadable track URIs not yet captured in the saved offline snapshot.
+    pub fn missing_download_uris(&self, page: &PlaylistPage) -> Vec<String> {
+        let Some(saved) = self.get(&page.uri) else {
+            return Vec::new();
+        };
+        let saved_uris: HashSet<&str> = saved
+            .tracks
+            .iter()
+            .filter(|t| is_downloadable_track(t))
+            .map(|t| t.uri.as_str())
+            .collect();
+        let mut seen = HashSet::new();
+        page.tracks
+            .iter()
+            .filter(|t| is_downloadable_track(t))
+            .filter(|t| seen.insert(t.uri.as_str()) && !saved_uris.contains(t.uri.as_str()))
+            .map(|t| t.uri.clone())
+            .collect()
+    }
+
+    /// Whether the online `page` differs from its saved offline snapshot (title, count, or order).
+    pub fn snapshot_differs(&self, page: &PlaylistPage) -> bool {
+        let Some(saved) = self.get(&page.uri) else {
+            return false;
+        };
+        if saved.title != page.title || saved.tracks.len() != page.tracks.len() {
+            return true;
+        }
+        saved
+            .tracks
+            .iter()
+            .zip(page.tracks.iter())
+            .any(|(a, b)| a.uri != b.uri)
+    }
+
     pub fn insert(&mut self, mut playlist: OfflinePlaylist) {
         playlist.uri = canonical_uri(&playlist.uri);
         self.playlists.insert(playlist.uri.clone(), playlist);
@@ -409,6 +444,30 @@ mod tests {
         assert_eq!(library.items[0].kind, LibraryKind::Playlist);
         assert!(library.items[0].pinned);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn incremental_sync_detects_only_new_tracks_and_snapshot_diffs() {
+        let mut manifest = OfflineManifest::default();
+        let initial = page("spotify:playlist:sync", "Mix", vec![track("a", "A"), track("b", "B")]);
+        manifest.insert(OfflinePlaylist::from(&initial));
+        assert!(!manifest.snapshot_differs(&initial));
+        assert!(manifest.missing_download_uris(&initial).is_empty());
+
+        let updated = page(
+            "spotify:playlist:sync",
+            "Mix",
+            vec![track("a", "A"), track("b", "B"), track("c", "C"), track("c", "C dup")],
+        );
+        assert!(manifest.snapshot_differs(&updated));
+        assert_eq!(
+            manifest.missing_download_uris(&updated),
+            vec!["spotify:track:c".to_string()]
+        );
+
+        let reordered = page("spotify:playlist:sync", "Mix", vec![track("b", "B"), track("a", "A")]);
+        assert!(manifest.snapshot_differs(&reordered));
+        assert!(manifest.missing_download_uris(&reordered).is_empty());
     }
 
     #[test]

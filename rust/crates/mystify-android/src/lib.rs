@@ -12,6 +12,7 @@ mod canvas_bridge;
 mod cast_connect_bridge;
 mod catalog_bridge;
 mod delta_updater;
+mod jam_bridge;
 mod lyrics_bridge;
 mod offline_bridge;
 mod page_cache;
@@ -361,6 +362,11 @@ pub fn engine_info() -> EngineInfo {
             "quick-settings-tile".to_string(),
             "adaptive-tablet".to_string(),
             "android-auto".to_string(),
+            "wsola-pitch-shifter".to_string(),
+            "spotify-jam".to_string(),
+            "lyrics-sung-motion".to_string(),
+            "liked-songs-menu".to_string(),
+            "incremental-offline-sync".to_string(),
         ],
     }
 }
@@ -2032,9 +2038,17 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSaveOff
             }
         };
         let download_uris = offline.download_uris();
+        let cache = offline_bridge::audio_cache();
+        let missing_uris: Vec<String> = download_uris
+            .iter()
+            .filter(|u| !cache.is_pinned(u))
+            .cloned()
+            .collect();
+        let already_pinned = download_uris.len().saturating_sub(missing_uris.len());
         let title = offline.title.clone();
         let mut manifest = OfflineManifest::load_default();
         manifest.insert(offline);
+        let _ = manifest.cleanup_orphans(&cache);
         if let Err(err) = manifest.save_default() {
             return json_err(format_error(&err));
         }
@@ -2042,7 +2056,9 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSaveOff
             "ok": true,
             "uri": canonical,
             "title": title,
-            "download_uris": download_uris,
+            "download_uris": if missing_uris.is_empty() { download_uris.clone() } else { missing_uris.clone() },
+            "missing_uris": missing_uris,
+            "already_pinned": already_pinned,
         })
         .to_string()
     });

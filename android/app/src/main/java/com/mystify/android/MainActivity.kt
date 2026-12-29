@@ -4,15 +4,23 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -170,6 +178,7 @@ class MainActivity : ComponentActivity() {
         val initialEq = EqSettings.parse(prefs.getString(initialEqKey, prefs.getString("eq_default", null)))
         val initialFurigana = prefs.getBoolean("lyrics_furigana", true)
         val initialRomanization = prefs.getBoolean("lyrics_romanization", true)
+        val initialLibraryGrid = prefs.getBoolean("library_grid_mode", false)
         val coreVersion = MystifyNative.coreVersion()
 
         setContent {
@@ -192,6 +201,9 @@ class MainActivity : ComponentActivity() {
             var sleepTimer by remember { mutableStateOf<SleepTimerMode>(SleepTimerMode.Off) }
             var showFurigana by remember { mutableStateOf(initialFurigana) }
             var showRomanization by remember { mutableStateOf(initialRomanization) }
+            var libraryGridMode by remember { mutableStateOf(initialLibraryGrid) }
+            val powerManager = remember { getSystemService(Context.POWER_SERVICE) as? PowerManager }
+            val reduceMotion = powerManager?.isPowerSaveMode == true
             val activePreset = MystifyPreset.find(selectedPresetId)
             val activeDeviceFlow = remember { observeActiveOutputDevice(applicationContext) }
             val activeDevice by activeDeviceFlow.collectAsState(initial = initialDevice)
@@ -722,13 +734,28 @@ class MainActivity : ComponentActivity() {
 
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val currentRoute = navStack.lastOrNull()
-                            if (currentRoute != null) {
-                                when (currentRoute) {
+                            val navKey: Any = currentRoute ?: activeTab
+                            AnimatedContent(
+                                targetState = navKey,
+                                transitionSpec = {
+                                    if (reduceMotion) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else {
+                                        (fadeIn(animationSpec = tween(180)) +
+                                            slideInVertically(animationSpec = tween(180)) { it / 28 }) togetherWith
+                                            fadeOut(animationSpec = tween(120))
+                                    }
+                                },
+                                label = "mainNavTransition",
+                            ) { target ->
+                            if (target is AppRoute) {
+                                val targetRoute = target
+                                when (targetRoute) {
                                     is AppRoute.Album -> AlbumDetailScreen(
-                                        uri = currentRoute.uri,
-                                        titleHint = currentRoute.titleHint,
+                                        uri = targetRoute.uri,
+                                        titleHint = targetRoute.titleHint,
                                         snapshot = snapshot,
-                                        isSaved = savedStates[currentRoute.uri],
+                                        isSaved = savedStates[targetRoute.uri],
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayContext = ::playContext,
@@ -740,10 +767,10 @@ class MainActivity : ComponentActivity() {
                                         onOpenArtist = { artistUri -> openRoute(AppRoute.Artist(artistUri)) },
                                     )
                                     is AppRoute.Playlist -> PlaylistDetailScreen(
-                                        uri = currentRoute.uri,
-                                        titleHint = currentRoute.titleHint,
+                                        uri = targetRoute.uri,
+                                        titleHint = targetRoute.titleHint,
                                         snapshot = snapshot,
-                                        removedUids = removedPlaylistUids[currentRoute.uri].orEmpty(),
+                                        removedUids = removedPlaylistUids[targetRoute.uri].orEmpty(),
                                         refreshSignal = playlistRefreshCounter,
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
@@ -764,6 +791,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                         },
+                                        onQuickDiscoverSeed = { seed -> openRoute(AppRoute.QuickDiscover(seed)) },
                                         onTrackMore = { t, pl ->
                                             ensureSavedChecked(t.uri)
                                             activeMenu = MenuContext(t, pl)
@@ -796,6 +824,7 @@ class MainActivity : ComponentActivity() {
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.QuickDiscover -> QuickDiscoverScreen(
+                                        seedUri = targetRoute.seedUri,
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayTrack = ::playTrack,
@@ -836,6 +865,7 @@ class MainActivity : ComponentActivity() {
                                     is AppRoute.ListeningStats -> ListeningStatsScreen(
                                         username = profile.username,
                                         stats = remember(historyEvents) { computeListeningStats(historyEvents) },
+                                        allEvents = historyEvents,
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayTrackUri = { u ->
@@ -853,6 +883,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     is AppRoute.CastConnect -> CastConnectScreen(
                                         bottomPadding = bottomSpace,
+                                        initialJamLink = targetRoute.initialJamLink,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onShowMessage = ::showToast,
                                     )
@@ -921,7 +952,7 @@ class MainActivity : ComponentActivity() {
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onOpenThemeStudio = { openRoute(AppRoute.ThemeStudio) },
-                                        onOpenCast = { openRoute(AppRoute.CastConnect) },
+                                        onOpenCast = { openRoute(AppRoute.CastConnect()) },
                                         onOpenPlugins = { openRoute(AppRoute.Plugins) },
                                         onDynamicAccentChange = {
                                             dynamicAccentEnabled = it
@@ -965,10 +996,10 @@ class MainActivity : ComponentActivity() {
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.Artist -> ArtistDetailScreen(
-                                        uri = currentRoute.uri,
-                                        titleHint = currentRoute.titleHint,
+                                        uri = targetRoute.uri,
+                                        titleHint = targetRoute.titleHint,
                                         snapshot = snapshot,
-                                        isFollowing = savedStates[currentRoute.uri],
+                                        isFollowing = savedStates[targetRoute.uri],
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayContext = ::playContext,
@@ -980,10 +1011,10 @@ class MainActivity : ComponentActivity() {
                                         onOpenCard = ::openCard,
                                     )
                                     is AppRoute.Show -> ShowDetailScreen(
-                                        uri = currentRoute.uri,
-                                        titleHint = currentRoute.titleHint,
+                                        uri = targetRoute.uri,
+                                        titleHint = targetRoute.titleHint,
                                         snapshot = snapshot,
-                                        isSaved = savedStates[currentRoute.uri],
+                                        isSaved = savedStates[targetRoute.uri],
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayContext = ::playContext,
@@ -995,7 +1026,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             } else {
-                                when (activeTab) {
+                                when (target as MainTab) {
                                     MainTab.HOME -> HomeScreen(
                                         bottomPadding = bottomSpace,
                                         onOpenCard = ::openCard,
@@ -1010,11 +1041,17 @@ class MainActivity : ComponentActivity() {
                                             activeMenu = MenuContext(t)
                                         },
                                         onOpenCard = ::openCard,
+                                        onOpenJamLink = { link -> openRoute(AppRoute.CastConnect(link)) },
                                     )
                                     MainTab.LIBRARY -> LibraryScreen(
                                         library = libraryData,
                                         loading = libraryLoading,
                                         bottomPadding = bottomSpace,
+                                        initialGridMode = libraryGridMode,
+                                        onGridModeChange = { next ->
+                                            libraryGridMode = next
+                                            prefs.edit().putBoolean("library_grid_mode", next).apply()
+                                        },
                                         onRefresh = { loadLibrary(allowCache = false) },
                                         onNewPlaylist = {
                                             pendingTrackAfterCreate = null
@@ -1040,7 +1077,7 @@ class MainActivity : ComponentActivity() {
                                             openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
                                         },
                                         onOpenSettings = { openRoute(AppRoute.Settings) },
-                                        onOpenCast = { openRoute(AppRoute.CastConnect) },
+                                        onOpenCast = { openRoute(AppRoute.CastConnect()) },
                                         onOpenThemeStudio = { openRoute(AppRoute.ThemeStudio) },
                                         onOpenPlugins = { openRoute(AppRoute.Plugins) },
                                         onDynamicAccentChange = {
@@ -1083,6 +1120,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                 }
+                            }
                             }
 
                             // Bottom chrome: UndoBanner + MiniPlayerBar + adaptive navigation bar
@@ -1321,7 +1359,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { stageOpen = false },
                             onOpenCast = {
                                 stageOpen = false
-                                openRoute(AppRoute.CastConnect)
+                                openRoute(AppRoute.CastConnect())
                             },
                             onCommand = { action, value ->
                                 scope.launch { MystifyNative.playerCommand(action, value) }

@@ -34,9 +34,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -45,14 +50,18 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TrendingDown
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,17 +88,27 @@ import com.mystify.android.core.AiDjResult
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.FriendActivityItem
 import com.mystify.android.core.ListeningStatsSummary
+import com.mystify.android.core.LocalAlbumGroup
+import com.mystify.android.core.LocalArtistGroup
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.OfflineDownloadsList
 import com.mystify.android.core.OfflinePlaylistSummary
+import com.mystify.android.core.PlayHistoryEvent
 import com.mystify.android.core.PlayerSnapshot
+import com.mystify.android.core.StatsRankDelta
 import com.mystify.android.core.TrackItem
+import com.mystify.android.core.buildLocalMusicLibrary
+import com.mystify.android.core.computeWeeklyRecap
 import com.mystify.android.core.formatBytesReadable
 import com.mystify.android.core.formatDurationMs
+import com.mystify.android.playback.OfflineDownloadProgress
+import com.mystify.android.playback.OfflineDownloadState
 import com.mystify.android.playback.OfflineDownloadWorker
 import com.mystify.android.playback.StatsCardRenderer
 import com.mystify.android.ui.components.CatalogCardTile
+import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.TrackRowItem
 import com.mystify.android.ui.theme.LocalMystifyColors
 import kotlinx.coroutines.Dispatchers
@@ -214,6 +233,18 @@ fun OfflineDownloadsScreen(
             }
         } else {
             items(data.playlists, key = { it.uri }) { pl ->
+                val progressFlow = remember(pl.uri) {
+                    OfflineDownloadWorker.observeDownloadProgress(context, pl.uri)
+                }
+                val dlProgress by progressFlow.collectAsState(initial = OfflineDownloadProgress())
+                LaunchedEffect(dlProgress.state) {
+                    if (dlProgress.state == OfflineDownloadState.SUCCEEDED ||
+                        dlProgress.state == OfflineDownloadState.CANCELLED ||
+                        dlProgress.state == OfflineDownloadState.FAILED
+                    ) {
+                        reload()
+                    }
+                }
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -221,72 +252,124 @@ fun OfflineDownloadsScreen(
                         .clickable { onPlayOfflinePlaylist(pl) },
                     padding = 12.dp,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(54.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.raised),
-                            contentAlignment = Alignment.Center,
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            if (!pl.artUrl.isNullOrEmpty()) {
-                                AsyncImage(model = pl.artUrl, contentDescription = pl.title, contentScale = ContentScale.Crop, modifier = Modifier.size(54.dp))
-                            } else {
-                                Icon(Icons.Rounded.DownloadDone, contentDescription = null, tint = colors.accent)
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(SquircleShape(10.dp))
+                                    .background(colors.raised),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (!pl.artUrl.isNullOrEmpty()) {
+                                    AsyncImage(model = pl.artUrl, contentDescription = pl.title, contentScale = ContentScale.Crop, modifier = Modifier.size(54.dp))
+                                } else {
+                                    Icon(Icons.Rounded.DownloadDone, contentDescription = null, tint = colors.accent)
+                                }
                             }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(pl.title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "${pl.pinnedTracks}/${pl.totalTracks} tracks" + if (pl.isComplete) " · Ready" else " · Incomplete",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (pl.isComplete) Color(0xFF1ED760) else colors.muted,
-                            )
-                        }
-                        if (!pl.isComplete) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(pl.title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val statusText = when {
+                                    dlProgress.isActive && dlProgress.total > 0 ->
+                                        stringResource(R.string.p91_downloading_progress, dlProgress.done, dlProgress.total)
+                                    dlProgress.isActive ->
+                                        stringResource(R.string.p91_downloading_preparing)
+                                    else ->
+                                        "${pl.pinnedTracks}/${pl.totalTracks} tracks" + if (pl.isComplete) " · Ready" else " · Incomplete"
+                                }
+                                Text(
+                                    statusText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = when {
+                                        dlProgress.isActive -> colors.accent
+                                        pl.isComplete -> Color(0xFF1ED760)
+                                        else -> colors.muted
+                                    },
+                                )
+                            }
+                            if (dlProgress.isActive) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFFF83AC).copy(alpha = 0.20f))
+                                        .clickable {
+                                            OfflineDownloadWorker.cancel(context, pl.uri)
+                                            onShowMessage(context.getString(R.string.p91_download_canceled))
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Cancel,
+                                        contentDescription = stringResource(R.string.p91_cancel_download),
+                                        tint = Color(0xFFFF83AC),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            } else if (!pl.isComplete) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accent.copy(alpha = 0.2f))
+                                        .clickable {
+                                            scope.launch {
+                                                val saved = MystifyNative.saveOfflinePlaylist(pl.uri)
+                                                if (saved.ok && saved.downloadUris.isNotEmpty()) {
+                                                    OfflineDownloadWorker.enqueue(context, saved.uri, saved.title, saved.downloadUris)
+                                                    onShowMessage(context.getString(R.string.p7_download_started, saved.title))
+                                                }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Rounded.Refresh, contentDescription = "Sync", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                }
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(colors.accent.copy(alpha = 0.2f))
+                                    .background(Color(0xFFFF83AC).copy(alpha = 0.16f))
                                     .clickable {
                                         scope.launch {
-                                            val saved = MystifyNative.saveOfflinePlaylist(pl.uri)
-                                            if (saved.ok && saved.downloadUris.isNotEmpty()) {
-                                                OfflineDownloadWorker.enqueue(context, saved.uri, saved.title, saved.downloadUris)
-                                                onShowMessage(context.getString(R.string.p7_download_started, saved.title))
-                                            }
+                                            OfflineDownloadWorker.cancel(context, pl.uri)
+                                            MystifyNative.removeOfflinePlaylist(pl.uri)
+                                            reload()
                                         }
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = "Sync", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = Color(0xFFFF83AC), modifier = Modifier.size(18.dp))
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFFF83AC).copy(alpha = 0.16f))
-                                .clickable {
-                                    scope.launch {
-                                        MystifyNative.removeOfflinePlaylist(pl.uri)
-                                        reload()
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = Color(0xFFFF83AC), modifier = Modifier.size(18.dp))
+                        if (dlProgress.isActive) {
+                            LinearProgressIndicator(
+                                progress = { if (dlProgress.total > 0) dlProgress.fraction else 0f },
+                                color = colors.accent,
+                                trackColor = colors.tone(0.14f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(CircleShape),
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
+
+private enum class LocalMusicTab(val labelRes: Int) {
+    OVERVIEW(R.string.p91_local_tab_overview),
+    SONGS(R.string.filter_songs),
+    ALBUMS(R.string.filter_albums),
+    ARTISTS(R.string.filter_artists),
 }
 
 @Composable
@@ -305,6 +388,12 @@ fun LocalFilesScreen(
 
     var tracks by remember { mutableStateOf<List<TrackItem>>(emptyList()) }
     var scanning by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(LocalMusicTab.OVERVIEW) }
+    var foldersExpanded by remember { mutableStateOf(false) }
+    var selectedAlbum by remember { mutableStateOf<LocalAlbumGroup?>(null) }
+    var selectedArtist by remember { mutableStateOf<LocalArtistGroup?>(null) }
+
+    val library = remember(tracks) { buildLocalMusicLibrary(tracks) }
 
     fun scan() {
         scope.launch {
@@ -383,73 +472,318 @@ fun LocalFilesScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            P7HeaderBar(title = stringResource(R.string.p7_local_files), onBack = onBack)
-        }
-        item {
+    val trackIndexMap = remember(library.songs) {
+        library.songs.mapIndexed { idx, t -> t.uri to idx }.toMap()
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        P7HeaderBar(
+            title = when {
+                selectedAlbum != null -> selectedAlbum!!.name
+                selectedArtist != null -> selectedArtist!!.name
+                else -> stringResource(R.string.p7_local_files)
+            },
+            onBack = {
+                when {
+                    selectedAlbum != null -> selectedAlbum = null
+                    selectedArtist != null -> selectedArtist = null
+                    else -> onBack()
+                }
+            },
+            trailing = {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colors.tone(0.08f))
+                        .clickable(enabled = !scanning, onClick = ::scan),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = colors.text, modifier = Modifier.size(18.dp))
+                }
+            },
+        )
+
+        if (selectedAlbum == null && selectedArtist == null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.accent)
-                        .clickable(enabled = !scanning) { importFolderLauncher.launch(null) }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = colors.ink, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.p7_import_folder), style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.tone(0.10f))
-                        .border(1.dp, colors.tone(0.16f), RoundedCornerShape(14.dp))
-                        .clickable(enabled = !scanning) { importFilesLauncher.launch(arrayOf("audio/*")) }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = colors.text, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.p7_import_files), style = MaterialTheme.typography.labelLarge, color = colors.text)
-                    }
+                LocalMusicTab.entries.forEach { tab ->
+                    FacetPill(
+                        label = stringResource(tab.labelRes),
+                        selected = activeTab == tab,
+                        onClick = { activeTab = tab },
+                    )
                 }
             }
         }
 
-        if (scanning) {
-            item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) } }
-        } else if (tracks.isEmpty()) {
-            item {
-                Text(
-                    text = stringResource(R.string.p7_local_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.muted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
-                )
+        if (scanning && tracks.isEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = colors.accent)
+            }
+        } else if (selectedAlbum != null) {
+            val album = selectedAlbum!!
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item {
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = 14.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(album.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                            Text(
+                                "${album.artist} · ${album.tracks.size} · ${formatDurationMs(album.totalDurationMs)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.muted,
+                            )
+                        }
+                    }
+                }
+                items(album.tracks, key = { "alb_t:${it.uri}" }) { track ->
+                    val idx = trackIndexMap[track.uri] ?: 0
+                    TrackRowItem(
+                        track = track,
+                        isCurrent = snapshot.nowPlaying?.uri == track.uri,
+                        onClick = { onPlayContext("mystify:local:files", album.name, idx, false) },
+                        onMoreClick = { onTrackMore(track) },
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                }
+            }
+        } else if (selectedArtist != null) {
+            val artist = selectedArtist!!
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item {
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), padding = 14.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(artist.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
+                            Text(
+                                "${artist.tracks.size} songs · ${artist.albumCount} albums",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.muted,
+                            )
+                        }
+                    }
+                }
+                items(artist.tracks, key = { "art_t:${it.uri}" }) { track ->
+                    val idx = trackIndexMap[track.uri] ?: 0
+                    TrackRowItem(
+                        track = track,
+                        isCurrent = snapshot.nowPlaying?.uri == track.uri,
+                        onClick = { onPlayContext("mystify:local:files", artist.name, idx, false) },
+                        onMoreClick = { onTrackMore(track) },
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                }
             }
         } else {
-            itemsIndexed(tracks, key = { idx, t -> "${t.uri}:$idx" }) { index, track ->
-                TrackRowItem(
-                    track = track,
-                    isCurrent = snapshot.nowPlaying?.uri == track.uri,
-                    onClick = { onPlayContext("mystify:local:files", "Local Files", index, false) },
-                    onMoreClick = { onTrackMore(track) },
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                )
+            when (activeTab) {
+                LocalMusicTab.ALBUMS -> {
+                    if (library.albums.isEmpty()) {
+                        Text(stringResource(R.string.p7_local_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(library.albums, key = { "loc_alb:${it.key}" }) { album ->
+                                LiquidGlassSurface(
+                                    modifier = Modifier.fillMaxWidth().clickable { selectedAlbum = album },
+                                    material = GlassMaterialPreset.CLEAR,
+                                    cornerRadius = 16.dp,
+                                    padding = 10.dp,
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(SquircleShape(12.dp)).background(colors.raised),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (!album.artUrl.isNullOrEmpty()) {
+                                                AsyncImage(model = album.artUrl, contentDescription = album.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                            } else {
+                                                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(36.dp))
+                                            }
+                                        }
+                                        Text(album.name, style = MaterialTheme.typography.bodyMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${album.artist} · ${album.tracks.size}", style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                LocalMusicTab.ARTISTS -> {
+                    if (library.artists.isEmpty()) {
+                        Text(stringResource(R.string.p7_local_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(library.artists, key = { "loc_art:${it.key}" }) { artist ->
+                                LiquidGlassSurface(
+                                    modifier = Modifier.fillMaxWidth().clickable { selectedArtist = artist },
+                                    material = GlassMaterialPreset.CLEAR,
+                                    cornerRadius = 16.dp,
+                                    padding = 12.dp,
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth(0.78f).aspectRatio(1f).clip(CircleShape).background(colors.raised),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (!artist.artUrl.isNullOrEmpty()) {
+                                                AsyncImage(model = artist.artUrl, contentDescription = artist.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                            } else {
+                                                Text(artist.name.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium, color = colors.accent)
+                                            }
+                                        }
+                                        Text(artist.name, style = MaterialTheme.typography.bodyMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                        Text("${artist.tracks.size} · ${artist.albumCount} albums", style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                LocalMusicTab.SONGS -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 6.dp, bottom = bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (library.songs.isEmpty()) {
+                            item {
+                                Text(stringResource(R.string.p7_local_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
+                            }
+                        } else {
+                            itemsIndexed(library.songs, key = { idx, t -> "loc_s:${t.uri}:$idx" }) { index, track ->
+                                TrackRowItem(
+                                    track = track,
+                                    isCurrent = snapshot.nowPlaying?.uri == track.uri,
+                                    onClick = { onPlayContext("mystify:local:files", "Local Files", index, false) },
+                                    onMoreClick = { onTrackMore(track) },
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                LocalMusicTab.OVERVIEW -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Stats summary strip
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                StatTile("${library.songs.size}", stringResource(R.string.filter_songs), Modifier.weight(1f))
+                                StatTile("${library.albums.size}", stringResource(R.string.filter_albums), Modifier.weight(1f))
+                                StatTile("${library.artists.size}", stringResource(R.string.filter_artists), Modifier.weight(1f))
+                            }
+                        }
+                        // Collapsible Folders manager
+                        item {
+                            LiquidGlassSurface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                padding = 12.dp,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().clickable { foldersExpanded = !foldersExpanded },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                                            Text(stringResource(R.string.p91_local_folders), style = MaterialTheme.typography.titleSmall, color = colors.text)
+                                        }
+                                        Icon(
+                                            if (foldersExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            contentDescription = null,
+                                            tint = colors.muted,
+                                        )
+                                    }
+                                    if (foldersExpanded || library.songs.isEmpty()) {
+                                        Text(localDir.name, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(SquircleShape(12.dp))
+                                                    .background(colors.accent)
+                                                    .clickable(enabled = !scanning) { importFolderLauncher.launch(null) }
+                                                    .padding(vertical = 10.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = colors.ink, modifier = Modifier.size(16.dp))
+                                                    Text(stringResource(R.string.p7_import_folder), style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                                                }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(SquircleShape(12.dp))
+                                                    .background(colors.tone(0.10f))
+                                                    .border(1.dp, colors.tone(0.16f), SquircleShape(12.dp))
+                                                    .clickable(enabled = !scanning) { importFilesLauncher.launch(arrayOf("audio/*")) }
+                                                    .padding(vertical = 10.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = colors.text, modifier = Modifier.size(16.dp))
+                                                    Text(stringResource(R.string.p7_import_files), style = MaterialTheme.typography.labelLarge, color = colors.text)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (library.songs.isEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.p7_local_empty),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.muted,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                                )
+                            }
+                        } else {
+                            itemsIndexed(library.songs.take(30), key = { idx, t -> "loc_ov:${t.uri}:$idx" }) { index, track ->
+                                TrackRowItem(
+                                    track = track,
+                                    isCurrent = snapshot.nowPlaying?.uri == track.uri,
+                                    onClick = { onPlayContext("mystify:local:files", "Local Files", index, false) },
+                                    onMoreClick = { onTrackMore(track) },
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -457,6 +791,7 @@ fun LocalFilesScreen(
 
 @Composable
 fun QuickDiscoverScreen(
+    seedUri: String = "",
     bottomPadding: Dp,
     onBack: () -> Unit,
     onPlayTrack: (TrackItem) -> Unit,
@@ -474,7 +809,7 @@ fun QuickDiscoverScreen(
         scope.launch {
             loading = true
             error = null
-            val res = MystifyNative.loadQuickDiscover("")
+            val res = MystifyNative.loadQuickDiscover(seedUri)
             if (res.ok) {
                 title = res.title
                 deck = deck + res.tracks.filter { cand -> deck.none { it.uri == cand.uri } }
@@ -934,6 +1269,7 @@ fun WhatsNewScreen(
 fun ListeningStatsScreen(
     username: String,
     stats: ListeningStatsSummary,
+    allEvents: List<PlayHistoryEvent> = emptyList(),
     bottomPadding: Dp,
     onBack: () -> Unit,
     onPlayTrackUri: (String) -> Unit,
@@ -944,6 +1280,13 @@ fun ListeningStatsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
+    var weeklyMode by remember { mutableStateOf(allEvents.isNotEmpty()) }
+    var weekOffset by remember { mutableIntStateOf(0) }
+
+    val recap = remember(allEvents, weekOffset) {
+        computeWeeklyRecap(allEvents, weekOffset = weekOffset)
+    }
+    val activeSummary = if (weeklyMode && allEvents.isNotEmpty()) recap.toSummary() else stats
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -955,7 +1298,7 @@ fun ListeningStatsScreen(
                 title = stringResource(R.string.p7_stats),
                 onBack = onBack,
                 trailing = {
-                    if (stats.totalPlays > 0) {
+                    if (activeSummary.totalPlays > 0) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -964,7 +1307,7 @@ fun ListeningStatsScreen(
                                 .clickable(enabled = !sharing) {
                                     sharing = true
                                     scope.launch {
-                                        val uri = StatsCardRenderer.renderAndGetUri(context, username, stats)
+                                        val uri = StatsCardRenderer.renderAndGetUri(context, username, activeSummary)
                                         if (uri != null) {
                                             StatsCardRenderer.shareFileUri(context, uri, "image/png", context.getString(R.string.p7_share_stats))
                                         } else {
@@ -982,6 +1325,58 @@ fun ListeningStatsScreen(
             )
         }
 
+        // Mode & week selector (Weekly Recaps vs All Time)
+        if (allEvents.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FacetPill(
+                        label = stringResource(R.string.p91_stats_weekly),
+                        selected = weeklyMode,
+                        onClick = { weeklyMode = true },
+                    )
+                    FacetPill(
+                        label = stringResource(R.string.p91_stats_all_time),
+                        selected = !weeklyMode,
+                        onClick = { weeklyMode = false },
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (weeklyMode) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(if (recap.hasOlderWeek) colors.tone(0.10f) else colors.tone(0.03f))
+                                .clickable(enabled = recap.hasOlderWeek) { weekOffset++ },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = null, tint = if (recap.hasOlderWeek) colors.text else colors.faint, modifier = Modifier.size(18.dp))
+                        }
+                        Text(
+                            text = if (weekOffset == 0) stringResource(R.string.p91_stats_this_week) else stringResource(R.string.p91_stats_weeks_ago, weekOffset),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(if (weekOffset > 0) colors.tone(0.10f) else colors.tone(0.03f))
+                                .clickable(enabled = weekOffset > 0) { weekOffset = (weekOffset - 1).coerceAtLeast(0) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = if (weekOffset > 0) colors.text else colors.faint, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Row(
                 modifier = Modifier
@@ -989,28 +1384,46 @@ fun ListeningStatsScreen(
                     .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StatTile("${stats.totalPlays}", stringResource(R.string.p7_stat_plays), Modifier.weight(1f))
-                StatTile("${stats.totalMinutes}m", stringResource(R.string.p7_stat_minutes), Modifier.weight(1f))
-                StatTile("${stats.uniqueArtists}", stringResource(R.string.p7_stat_artists), Modifier.weight(1f))
+                StatTile(
+                    value = "${activeSummary.totalPlays}",
+                    label = stringResource(R.string.p7_stat_plays),
+                    deltaPct = if (weeklyMode && allEvents.isNotEmpty()) recap.playsDeltaPct else null,
+                    modifier = Modifier.weight(1f),
+                )
+                StatTile(
+                    value = "${activeSummary.totalMinutes}m",
+                    label = stringResource(R.string.p7_stat_minutes),
+                    deltaPct = if (weeklyMode && allEvents.isNotEmpty()) recap.minutesDeltaPct else null,
+                    modifier = Modifier.weight(1f),
+                )
+                StatTile(
+                    value = "${activeSummary.uniqueArtists}",
+                    label = stringResource(R.string.p7_stat_artists),
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
-        if (stats.topTracks.isNotEmpty()) {
+        // Weekly Insights cards
+        if (weeklyMode && allEvents.isNotEmpty() && recap.insights.isNotEmpty()) {
             item {
-                LiquidGlassSurface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    padding = 16.dp,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.p7_top_tracks), style = MaterialTheme.typography.titleMedium, color = colors.text)
-                        stats.topTracks.forEachIndexed { idx, entry ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("${idx + 1}", style = MaterialTheme.typography.titleMedium, color = colors.accent)
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(entry.subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                Text("${entry.playCount}×", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    recap.insights.forEach { insight ->
+                        LiquidGlassSurface(
+                            material = GlassMaterialPreset.CLEAR,
+                            cornerRadius = 14.dp,
+                            padding = 12.dp,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(insight.label, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                Text(insight.value, style = MaterialTheme.typography.titleSmall, color = colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(insight.detail, style = MaterialTheme.typography.labelSmall, color = colors.faint, maxLines = 1)
                             }
                         }
                     }
@@ -1018,7 +1431,82 @@ fun ListeningStatsScreen(
             }
         }
 
-        if (stats.recentEvents.isNotEmpty()) {
+        if (activeSummary.topTracks.isNotEmpty()) {
+            item {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    padding = 16.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.p7_top_tracks), style = MaterialTheme.typography.titleMedium, color = colors.text)
+                        if (weeklyMode && allEvents.isNotEmpty()) {
+                            recap.topTracks.forEach { entry ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("${entry.rank}", style = MaterialTheme.typography.titleMedium, color = colors.accent)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(entry.subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    RankDeltaBadge(entry.deltaKind, entry.deltaSteps)
+                                    Text("${entry.playCount}×", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                }
+                            }
+                        } else {
+                            activeSummary.topTracks.forEachIndexed { idx, entry ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("${idx + 1}", style = MaterialTheme.typography.titleMedium, color = colors.accent)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(entry.subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Text("${entry.playCount}×", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Past weeks summaries
+        if (weeklyMode && allEvents.isNotEmpty() && recap.pastWeeks.size > 1) {
+            item {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    padding = 14.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.p91_stats_past_weeks), style = MaterialTheme.typography.titleSmall, color = colors.text)
+                        recap.pastWeeks.forEach { bucket ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (bucket.weekOffset == weekOffset) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+                                    .clickable { weekOffset = bucket.weekOffset }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (bucket.weekOffset == 0) stringResource(R.string.p91_stats_this_week) else stringResource(R.string.p91_stats_weeks_ago, bucket.weekOffset),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.text,
+                                    )
+                                    if (bucket.topTrack.isNotEmpty()) {
+                                        Text(bucket.topTrack, style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Text("${bucket.plays} · ${bucket.minutes}m", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activeSummary.recentEvents.isNotEmpty()) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -1034,7 +1522,7 @@ fun ListeningStatsScreen(
                     )
                 }
             }
-            items(stats.recentEvents, key = { "${it.trackUri}:${it.playedAtMs}" }) { ev ->
+            items(activeSummary.recentEvents, key = { "${it.trackUri}:${it.playedAtMs}" }) { ev ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1059,12 +1547,42 @@ fun ListeningStatsScreen(
 }
 
 @Composable
-private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
+private fun RankDeltaBadge(kind: StatsRankDelta, steps: Int) {
+    when (kind) {
+        StatsRankDelta.NEW -> Text("NEW", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1ED760))
+        StatsRankDelta.UP -> Text("+$steps", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1ED760))
+        StatsRankDelta.DOWN -> Text("-$steps", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF83AC))
+        StatsRankDelta.SAME -> Unit
+    }
+}
+
+@Composable
+private fun StatTile(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    deltaPct: Int? = null,
+) {
     val colors = LocalMystifyColors.current
-    LiquidGlassSurface(modifier = modifier, padding = 14.dp) {
+    LiquidGlassSurface(modifier = modifier, padding = 12.dp) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text(value, style = MaterialTheme.typography.headlineMedium, color = colors.accent)
             Text(label, style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1)
+            if (deltaPct != null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Icon(
+                        imageVector = if (deltaPct >= 0) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
+                        contentDescription = null,
+                        tint = if (deltaPct >= 0) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = "${if (deltaPct > 0) "+" else ""}$deltaPct%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (deltaPct >= 0) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                    )
+                }
+            }
         }
     }
 }

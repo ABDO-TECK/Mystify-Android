@@ -17,13 +17,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,12 +59,20 @@ import com.mystify.android.core.LibraryItemData
 import com.mystify.android.core.LibraryPageData
 import com.mystify.android.ui.theme.LocalMystifyColors
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.LaunchedEffect
+import com.mystify.android.core.MystifyNative
+import com.mystify.android.ui.components.GlassMaterialPreset
+import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.SquircleShape
+
 private enum class LibraryFilter(val labelRes: Int) {
     ALL(R.string.filter_all),
     PLAYLISTS(R.string.filter_playlists),
     ARTISTS(R.string.filter_artists),
     ALBUMS(R.string.filter_albums),
     SHOWS(R.string.filter_shows),
+    DOWNLOADED(R.string.p91_filter_downloaded),
 }
 
 @Composable
@@ -66,6 +80,8 @@ fun LibraryScreen(
     library: LibraryPageData?,
     loading: Boolean,
     bottomPadding: Dp,
+    initialGridMode: Boolean = false,
+    onGridModeChange: (Boolean) -> Unit = {},
     onRefresh: () -> Unit,
     onNewPlaylist: () -> Unit,
     onOpenItem: (LibraryItemData) -> Unit,
@@ -73,8 +89,17 @@ fun LibraryScreen(
 ) {
     val colors = LocalMystifyColors.current
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
+    var gridMode by remember(initialGridMode) { mutableStateOf(initialGridMode) }
+    var downloadedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    val filteredItems = remember(library, filter) {
+    LaunchedEffect(library) {
+        val dl = MystifyNative.listOfflineDownloads()
+        if (dl.ok) {
+            downloadedUris = dl.playlists.filter { it.isComplete }.map { it.uri }.toSet()
+        }
+    }
+
+    val filteredItems = remember(library, filter, downloadedUris) {
         val raw = library?.items.orEmpty()
         when (filter) {
             LibraryFilter.ALL -> raw
@@ -82,124 +107,288 @@ fun LibraryScreen(
             LibraryFilter.ARTISTS -> raw.filter { it.kind == "artist" }
             LibraryFilter.ALBUMS -> raw.filter { it.kind == "album" }
             LibraryFilter.SHOWS -> raw.filter { it.kind == "show" || it.kind == "audiobook" }
+            LibraryFilter.DOWNLOADED -> raw.filter { it.uri in downloadedUris }
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 14.dp, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.nav_library),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.text,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent)
-                                .clickable(onClick = onNewPlaylist),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(R.string.new_playlist),
-                                tint = colors.ink,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(colors.tone(0.08f))
-                                .border(1.dp, colors.tone(0.14f), CircleShape)
-                                .clickable(enabled = !loading, onClick = onRefresh),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (loading && library != null) {
-                                CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                            } else {
-                                Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = colors.text, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-                if (library?.cached == true) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.cached_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.faint,
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    LibraryFilter.entries.forEach { f ->
-                        FacetPill(
-                            label = stringResource(f.labelRes),
-                            selected = filter == f,
-                            onClick = { filter = f },
+    val hasLikedEntry = filteredItems.any { it.kind == "liked_songs" || it.uri == COLLECTION_TRACKS_URI }
+    val showQuickLiked = !hasLikedEntry && (
+        filter == LibraryFilter.ALL ||
+            filter == LibraryFilter.PLAYLISTS ||
+            (filter == LibraryFilter.DOWNLOADED && COLLECTION_TRACKS_URI in downloadedUris)
+        )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Header + filters (shared between List and Grid views)
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.nav_library),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.text,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.tone(0.08f))
+                            .border(1.dp, colors.tone(0.14f), CircleShape)
+                            .clickable {
+                                val next = !gridMode
+                                gridMode = next
+                                onGridModeChange(next)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (gridMode) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                            contentDescription = stringResource(
+                                if (gridMode) R.string.p91_view_list else R.string.p91_view_grid
+                            ),
+                            tint = colors.text,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent)
+                            .clickable(onClick = onNewPlaylist),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.new_playlist),
+                            tint = colors.ink,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.tone(0.08f))
+                            .border(1.dp, colors.tone(0.14f), CircleShape)
+                            .clickable(enabled = !loading, onClick = onRefresh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (loading && library != null) {
+                            CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        } else {
+                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = colors.text, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
             }
-        }
-
-        val hasLikedEntry = filteredItems.any { it.kind == "liked_songs" || it.uri == COLLECTION_TRACKS_URI }
-        if (!hasLikedEntry && (filter == LibraryFilter.ALL || filter == LibraryFilter.PLAYLISTS)) {
-            item(key = "quick_liked") {
-                LikedSongsShortcutRow(onClick = onOpenLikedSongs)
+            if (library?.cached == true) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.cached_badge),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.faint,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LibraryFilter.entries.forEach { f ->
+                    FacetPill(
+                        label = stringResource(f.labelRes),
+                        selected = filter == f,
+                        onClick = { filter = f },
+                    )
+                }
             }
         }
 
         if (loading && library == null) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 64.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = colors.accent)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 64.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = colors.accent)
+            }
+        } else if (filteredItems.isEmpty() && !showQuickLiked) {
+            Text(
+                text = library?.error ?: stringResource(R.string.library_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (library?.error != null) Color(0xFFFF83AC) else colors.muted,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
+            )
+        } else if (gridMode) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = bottomPadding),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showQuickLiked) {
+                    item(key = "quick_liked_grid") {
+                        LibraryGridTile(
+                            name = stringResource(R.string.liked_songs_title),
+                            subtitle = stringResource(R.string.filter_playlists),
+                            artUrl = null,
+                            isArtist = false,
+                            isLiked = true,
+                            pinned = false,
+                            isDownloaded = COLLECTION_TRACKS_URI in downloadedUris,
+                            onClick = onOpenLikedSongs,
+                        )
+                    }
+                }
+                gridItems(filteredItems, key = { "g:${it.kind}:${it.uri}:${it.name}" }) { item ->
+                    val isLiked = item.kind == "liked_songs" || item.uri == COLLECTION_TRACKS_URI
+                    LibraryGridTile(
+                        name = item.name,
+                        subtitle = item.subtitle.ifEmpty { item.kind.replaceFirstChar { c -> c.uppercase() } },
+                        artUrl = item.artUrl,
+                        isArtist = item.kind == "artist",
+                        isLiked = isLiked,
+                        pinned = item.pinned,
+                        isDownloaded = item.uri in downloadedUris,
+                        onClick = { if (isLiked) onOpenLikedSongs() else onOpenItem(item) },
+                    )
                 }
             }
-        } else if (filteredItems.isEmpty()) {
-            item {
-                Text(
-                    text = library?.error ?: stringResource(R.string.library_empty),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (library?.error != null) Color(0xFFFF83AC) else colors.muted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
-                )
-            }
         } else {
-            items(filteredItems, key = { "${it.kind}:${it.uri}:${it.name}" }) { item ->
-                LibraryRow(
-                    item = item,
-                    onClick = {
-                        if (item.kind == "liked_songs" || item.uri == COLLECTION_TRACKS_URI) {
-                            onOpenLikedSongs()
-                        } else {
-                            onOpenItem(item)
-                        }
-                    },
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (showQuickLiked) {
+                    item(key = "quick_liked") {
+                        LikedSongsShortcutRow(
+                            isDownloaded = COLLECTION_TRACKS_URI in downloadedUris,
+                            onClick = onOpenLikedSongs,
+                        )
+                    }
+                }
+                items(filteredItems, key = { "${it.kind}:${it.uri}:${it.name}" }) { item ->
+                    LibraryRow(
+                        item = item,
+                        isDownloaded = item.uri in downloadedUris,
+                        onClick = {
+                            if (item.kind == "liked_songs" || item.uri == COLLECTION_TRACKS_URI) {
+                                onOpenLikedSongs()
+                            } else {
+                                onOpenItem(item)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryGridTile(
+    name: String,
+    subtitle: String,
+    artUrl: String?,
+    isArtist: Boolean,
+    isLiked: Boolean,
+    pinned: Boolean,
+    isDownloaded: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    LiquidGlassSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        material = GlassMaterialPreset.CLEAR,
+        cornerRadius = 16.dp,
+        padding = 10.dp,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(if (isArtist) CircleShape else SquircleShape(12.dp))
+                    .background(
+                        if (isLiked) Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))
+                        else Brush.linearGradient(listOf(colors.raised, colors.raised))
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isLiked) {
+                    Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
+                } else if (!artUrl.isNullOrEmpty()) {
+                    AsyncImage(
+                        model = artUrl,
+                        contentDescription = name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.mystify_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
+                if (isDownloaded) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0A0F14).copy(alpha = 0.82f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DownloadDone,
+                            contentDescription = stringResource(R.string.p91_filter_downloaded),
+                            tint = Color(0xFF1ED760),
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (pinned) {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = stringResource(R.string.pinned),
+                            tint = colors.accent,
+                            modifier = Modifier.size(12.dp),
+                        )
+                    }
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -207,7 +396,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LikedSongsShortcutRow(onClick: () -> Unit) {
+private fun LikedSongsShortcutRow(
+    isDownloaded: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = LocalMystifyColors.current
     Row(
         modifier = Modifier
@@ -230,7 +422,17 @@ private fun LikedSongsShortcutRow(onClick: () -> Unit) {
             Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.liked_songs_title), style = MaterialTheme.typography.bodyLarge, color = colors.text)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.liked_songs_title), style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                if (isDownloaded) {
+                    Icon(
+                        imageVector = Icons.Rounded.DownloadDone,
+                        contentDescription = stringResource(R.string.p91_filter_downloaded),
+                        tint = Color(0xFF1ED760),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
             Text(stringResource(R.string.filter_playlists), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
         }
     }
@@ -239,6 +441,7 @@ private fun LikedSongsShortcutRow(onClick: () -> Unit) {
 @Composable
 private fun LibraryRow(
     item: LibraryItemData,
+    isDownloaded: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -292,6 +495,14 @@ private fun LibraryRow(
                         imageVector = Icons.Rounded.PushPin,
                         contentDescription = stringResource(R.string.pinned),
                         tint = colors.accent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                if (isDownloaded) {
+                    Icon(
+                        imageVector = Icons.Rounded.DownloadDone,
+                        contentDescription = stringResource(R.string.p91_filter_downloaded),
+                        tint = Color(0xFF1ED760),
                         modifier = Modifier.size(14.dp),
                     )
                 }

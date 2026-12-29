@@ -244,4 +244,78 @@
     <string name="p9_update_install">تثبيت التحديث</string>
     <string name="p9_install_perm_needed">اسمح بتثبيت التحديثات من Mystify ثم اضغط تثبيت مجدداً.</string>
     <string name="p9_update_banner">إصدار Beta %1$s متاح · اضغط للعرض</string>
+
+    <!-- Phase 9.1 (v0.9.1-beta.1): Authentic Glass, Lyrics, Liked Songs Menu & Mystify v0.9.9 -->
+    <string name="p91_find_in_lyrics">البحث في الكلمات</string>
+    <string name="p91_no_lyric_matches">لا توجد أسطر مطابقة</string>
+    <string name="p91_copied_line">تم نسخ السطر</string>
+    <string name="p91_copied_lyrics">تم نسخ الكلمات كاملة</string>
+    <string name="p91_copy_lyrics">نسخ الكلمات</string>
+    <string name="p91_offset_short">التوقيت</string>
+    <string name="p91_song_offset_title">ضبط توقيت الكلمات</string>
+    <string name="p91_reset">إعادة ضبط</string>
+    <string name="p91_done">تم</string>
+    <string name="p91_add_all_to_queue">إضافة الكل للطابور</string>
+    <string name="p91_find_in_list">بحث داخل القائمة</string>
+    <string name="p91_sort_order">ترتيب القائمة</string>
+    <string name="p91_sort_custom">الترتيب الأصلي</string>
+    <string name="p91_sort_title">العنوان</string>
+    <string name="p91_sort_artist">الفنان</string>
+    <string name="p91_sort_album">الألبوم</string>
+    <string name="p91_sort_duration">المدة</string>
+    <string name="p91_cancel_download">إلغاء التحميل</string>
+    <string name="p91_sync_new_tracks">مزامنة الأغاني الجديدة</string>
+    <string name="p91_remove_download">إزالة التحميل</string>
+    <string name="p91_remove_download_confirm">هل تريد إزالة الملفات المحمّلة دون اتصال لهذه القائمة؟</string>
+    <string name="p91_download_removed">تمت إزالة التحميل</string>
+    <string name="p91_download_canceled">تم إلغاء التحميل</string>
+    <string name="p91_download_for_offline">تحميل دون اتصال</string>
+    <string name="p91_downloading_progress">جارٍ التحميل %1$d/%2$d…</string>
+    <string name="p91_downloading_preparing">جارٍ تحضير التحميل…</string>
+    <string name="p91_hide_stats">إخفاء الإحصائيات</string>
+    <string name="p91_show_stats">عرض الإحصائيات</string>
+    <string name="p91_select_tracks">تحديد الأغاني</string>
+    <string name="p91_selected_count">تم تحديد %1$d</string>
+    <string name="p91_queued_count">تمت إضافة %1$d أغاني للطابور</string>
+    <string name="p91_copy_link">نسخ الرابط</string>
+    <string name="p91_link_copied">تم نسخ الرابط</string>
+    <string name="p91_share">مشاركة</string>
+
+    <string name="p91_pitch_title">الطبقة والمقام</string>
+    <string name="p91_pitch_offset">الإزاحة: %1$s</string>
+    <string name="p91_pitch_major">ماجور</string>
+    <string name="p91_pitch_minor">ماينور</string>
+    <string name="p91_pitch_all_tracks">تطبيق على كل الأغاني</string>
+    <string name="p91_pitch_current_only">الأغنية الحالية فقط</string>
+    <string name="p91_pitch_scope_hint">تحويل طبقة ستيريو متزامن بتقنية WSOLA</string>
+
+    <string name="p91_jam_title">جلسة Spotify Jam</string>
+    <string name="p91_jam_subtitle">استمعوا معاً في نفس الوقت</string>
+    <string name="p91_jam_active_count">نشطة · %1$d يستمعون</string>
+    <string name="p91_jam_start">بدء جلسة Jam</string>
+    <string name="p91_jam_join">انضمام إلى Jam</string>
+    <string name="p91_jam_leave">مغادرة الجلسة</string>
+    <string name="p91_jam_end">إنهاء الجلسة للجميع</string>
+    <string name="p91_jam_left">تمت مغادرة الجلسة</string>
+    <string name="p91_jam_ended">تم إنهاء الجلسة</string>
+    <string name="p91_jam_kick">إزالة مشارك</string>
+    <string name="p91_jam_queue_only">السماح للضيوف بالإضافة للطابور فقط</string>
+    <string name="p91_jam_link_hint">الصق رابط أو رمز Spotify Jam</string>
+    <string name="p91_jam_this_device">هذا الجهاز</string>
+    <string name="p91_jam_host_speaker">سماعة المضيف</string>
+    <string name="p91_jam_fallback_control">تم الانضمام عبر سماعة المضيف (تحكم فقط)</string>
+    <string name="p91_jam_detected_title">تم اكتشاف رابط Spotify Jam</string>
+    <string name="p91_jam_detected_desc">اضغط لفتح Cast وJam والانضمام للجلسة</string>
+
+    <string name="p91_local_tab_overview">نظرة عامة</string>
+    <string name="p91_local_folders">المجلدات والاستيراد</string>
+    <string name="p91_filter_downloaded">المحمّلة</string>
+    <string name="p91_view_grid">عرض شبكة</string>
+    <string name="p91_view_list">عرض قائمة</string>
+
+    <string name="p91_stats_weekly">أسبوعي</string>
+    <string name="p91_stats_all_time">كل الوقت</string>
+    <string name="p91_stats_this_week">هذا الأسبوع</string>
+    <string name="p91_stats_weeks_ago">قبل %1$d أ</string>
+    <string name="p91_stats_past_weeks">الأسابيع السابقة</string>
 </resources>

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Piano
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
@@ -85,6 +86,7 @@ import com.mystify.android.ui.components.CanvasBackdrop
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.LyricsPanel
 import com.mystify.android.ui.components.MystifyBackground
+import com.mystify.android.ui.components.PitchKeyPopup
 import com.mystify.android.ui.components.SpectrumVisualizer
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
@@ -137,6 +139,7 @@ fun StageScreen(
     var activeView by remember { mutableStateOf(StageView.COVER) }
     var showQualityDialog by remember { mutableStateOf(false) }
     var showAudioStudio by remember { mutableStateOf(false) }
+    var showPitchPopup by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
     var spectrumBars by remember { mutableStateOf(List(32) { 0f }) }
@@ -151,6 +154,14 @@ fun StageScreen(
             spectrumBars = MystifyNative.sampleSpectrum().bars
             delay(42L)
         }
+    }
+
+    if (showPitchPopup) {
+        PitchKeyPopup(
+            eqSettings = eqSettings,
+            onEqChange = onEqChange,
+            onDismiss = { showPitchPopup = false },
+        )
     }
 
     if (showAudioStudio) {
@@ -339,6 +350,33 @@ fun StageScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val pitchActive = kotlin.math.abs(eqSettings.pitchSemitones) >= 0.05f
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(if (showPitchPopup || pitchActive) colors.accent.copy(alpha = 0.24f) else colors.tone(0.10f))
+                                .clickable { showPitchPopup = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Piano,
+                                contentDescription = stringResource(R.string.p91_pitch_title),
+                                tint = if (pitchActive) colors.accent else colors.text,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            if (pitchActive) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(6.dp)
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accent),
+                                )
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .size(36.dp)

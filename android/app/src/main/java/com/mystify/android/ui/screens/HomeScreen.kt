@@ -176,7 +176,7 @@ fun HomeScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FacetPill(label = stringResource(R.string.p7_quick_discover), selected = false) { onOpenRoute(AppRoute.QuickDiscover) }
+                    FacetPill(label = stringResource(R.string.p7_quick_discover), selected = false) { onOpenRoute(AppRoute.QuickDiscover()) }
                     FacetPill(label = stringResource(R.string.p7_ai_dj), selected = false) { onOpenRoute(AppRoute.AiDj) }
                     FacetPill(label = stringResource(R.string.p7_whats_new), selected = false) { onOpenRoute(AppRoute.WhatsNew) }
                     FacetPill(label = stringResource(R.string.p7_friends), selected = false) { onOpenRoute(AppRoute.Friends) }

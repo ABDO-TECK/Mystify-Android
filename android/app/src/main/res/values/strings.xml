@@ -244,4 +244,78 @@
     <string name="p9_update_install">Install update</string>
     <string name="p9_install_perm_needed">Allow installing updates from Mystify, then tap Install again.</string>
     <string name="p9_update_banner">Beta %1$s available · Tap to view</string>
+
+    <!-- Phase 9.1 (v0.9.1-beta.1): Authentic Glass, Lyrics, Liked Songs Menu & Mystify v0.9.9 -->
+    <string name="p91_find_in_lyrics">Find in lyrics</string>
+    <string name="p91_no_lyric_matches">No matching lines</string>
+    <string name="p91_copied_line">Copied line</string>
+    <string name="p91_copied_lyrics">Copied full lyrics</string>
+    <string name="p91_copy_lyrics">Copy lyrics</string>
+    <string name="p91_offset_short">Timing</string>
+    <string name="p91_song_offset_title">Lyrics timing offset</string>
+    <string name="p91_reset">Reset</string>
+    <string name="p91_done">Done</string>
+    <string name="p91_add_all_to_queue">Add all to queue</string>
+    <string name="p91_find_in_list">Find in list</string>
+    <string name="p91_sort_order">Sort order</string>
+    <string name="p91_sort_custom">Custom order</string>
+    <string name="p91_sort_title">Title</string>
+    <string name="p91_sort_artist">Artist</string>
+    <string name="p91_sort_album">Album</string>
+    <string name="p91_sort_duration">Duration</string>
+    <string name="p91_cancel_download">Cancel download</string>
+    <string name="p91_sync_new_tracks">Sync new tracks</string>
+    <string name="p91_remove_download">Remove download</string>
+    <string name="p91_remove_download_confirm">Remove downloaded audio files for this collection?</string>
+    <string name="p91_download_removed">Offline download removed</string>
+    <string name="p91_download_canceled">Download canceled</string>
+    <string name="p91_download_for_offline">Download for offline</string>
+    <string name="p91_downloading_progress">Downloading %1$d/%2$d…</string>
+    <string name="p91_downloading_preparing">Preparing download…</string>
+    <string name="p91_hide_stats">Hide stats</string>
+    <string name="p91_show_stats">Show stats</string>
+    <string name="p91_select_tracks">Select tracks</string>
+    <string name="p91_selected_count">%1$d selected</string>
+    <string name="p91_queued_count">Added %1$d tracks to queue</string>
+    <string name="p91_copy_link">Copy link</string>
+    <string name="p91_link_copied">Link copied</string>
+    <string name="p91_share">Share</string>
+
+    <string name="p91_pitch_title">Pitch &amp; Key</string>
+    <string name="p91_pitch_offset">Offset: %1$s</string>
+    <string name="p91_pitch_major">Major</string>
+    <string name="p91_pitch_minor">Minor</string>
+    <string name="p91_pitch_all_tracks">Apply to all tracks</string>
+    <string name="p91_pitch_current_only">Current track only</string>
+    <string name="p91_pitch_scope_hint">WSOLA stereo-linked pitch shifting</string>
+
+    <string name="p91_jam_title">Spotify Jam</string>
+    <string name="p91_jam_subtitle">Listen together in real time</string>
+    <string name="p91_jam_active_count">Active · %1$d listening</string>
+    <string name="p91_jam_start">Start a Jam</string>
+    <string name="p91_jam_join">Join Jam</string>
+    <string name="p91_jam_leave">Leave Jam</string>
+    <string name="p91_jam_end">End Jam for all</string>
+    <string name="p91_jam_left">Left the Jam</string>
+    <string name="p91_jam_ended">Jam ended</string>
+    <string name="p91_jam_kick">Remove participant</string>
+    <string name="p91_jam_queue_only">Guests can only queue tracks</string>
+    <string name="p91_jam_link_hint">Paste Spotify Jam link or token</string>
+    <string name="p91_jam_this_device">This device</string>
+    <string name="p91_jam_host_speaker">Host\'s speaker</string>
+    <string name="p91_jam_fallback_control">Joined on host\'s speaker (Control only)</string>
+    <string name="p91_jam_detected_title">Spotify Jam link detected</string>
+    <string name="p91_jam_detected_desc">Tap to open Cast &amp; Jam and join this session</string>
+
+    <string name="p91_local_tab_overview">Overview</string>
+    <string name="p91_local_folders">Folders &amp; import</string>
+    <string name="p91_filter_downloaded">Downloaded</string>
+    <string name="p91_view_grid">Grid view</string>
+    <string name="p91_view_list">List view</string>
+
+    <string name="p91_stats_weekly">Weekly</string>
+    <string name="p91_stats_all_time">All time</string>
+    <string name="p91_stats_this_week">This week</string>
+    <string name="p91_stats_weeks_ago">%1$dw ago</string>
+    <string name="p91_stats_past_weeks">Past weeks</string>
 </resources>

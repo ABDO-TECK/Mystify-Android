@@ -37,10 +37,12 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
@@ -84,8 +86,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,6 +104,7 @@ import com.mystify.android.core.CastSpeaker
 import com.mystify.android.core.ConnectDevice
 import com.mystify.android.core.CrashReportEntry
 import com.mystify.android.core.CrashReporter
+import com.mystify.android.core.JamSessionInfo
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.MystifyPlugin
 import com.mystify.android.core.UpnpDeviceInfo
@@ -177,11 +182,13 @@ private fun Phase8TopBar(
 @Composable
 fun CastConnectScreen(
     bottomPadding: Dp,
+    initialJamLink: String = "",
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
     var connectDevices by remember { mutableStateOf<List<ConnectDevice>>(emptyList()) }
@@ -194,6 +201,12 @@ fun CastConnectScreen(
     var lanError by remember { mutableStateOf<String?>(null) }
     var upnpPaused by remember { mutableStateOf(false) }
     var upnpVolume by remember { mutableFloatStateOf(1f) }
+
+    // Spotify Jam state (upstream v0.9.9)
+    var jamSession by remember { mutableStateOf<JamSessionInfo?>(null) }
+    var jamBusy by remember { mutableStateOf(false) }
+    var jamInput by remember(initialJamLink) { mutableStateOf(initialJamLink) }
+    var jamListenOnHost by remember { mutableStateOf(false) }
 
     // Safely acquire/release Wi-Fi multicast lock while this screen is active.
     DisposableEffect(context) {
@@ -234,6 +247,10 @@ fun CastConnectScreen(
             upnpVolume = (st.volumePercent / 100f).coerceIn(0f, 1f)
             scanningLan = false
         }
+        scope.launch {
+            val jr = MystifyNative.jamState()
+            if (jr.ok) jamSession = jr.session
+        }
     }
 
     LaunchedEffect(Unit) { scanAll() }
@@ -266,6 +283,271 @@ fun CastConnectScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Native Spotify Jam Card (upstream v0.9.9)
+            item(key = "spotify_jam") {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    padding = 16.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Rounded.Groups, contentDescription = null, tint = colors.accent)
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.p91_jam_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.text,
+                                    )
+                                    Text(
+                                        text = jamSession?.let {
+                                            stringResource(R.string.p91_jam_active_count, it.memberCount.coerceAtLeast(1))
+                                        } ?: stringResource(R.string.p91_jam_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (jamSession != null) Color(0xFF1ED760) else colors.muted,
+                                    )
+                                }
+                            }
+                            if (jamBusy) {
+                                CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        val activeJam = jamSession
+                        if (activeJam != null) {
+                            if (activeJam.shareUrl.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.tone(0.06f))
+                                        .clickable {
+                                            clipboard.setText(AnnotatedString(activeJam.shareUrl))
+                                            onShowMessage(context.getString(R.string.p91_link_copied))
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = activeJam.shareUrl,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = stringResource(R.string.p91_copy_link), tint = colors.accent, modifier = Modifier.size(16.dp))
+                                }
+                            }
+
+                            if (activeJam.members.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    activeJam.members.forEach { member ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(30.dp).clip(CircleShape).background(colors.tone(0.12f)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(member.displayName.take(1).uppercase(), style = MaterialTheme.typography.labelLarge, color = colors.text)
+                                            }
+                                            Text(
+                                                text = member.displayName + if (member.isHost) " · Host" else "",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = if (member.isHost) colors.accent else colors.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (activeJam.isHost && !member.isHost && !member.isMe) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = stringResource(R.string.p91_jam_kick),
+                                                    tint = Color(0xFFFF83AC),
+                                                    modifier = Modifier
+                                                        .size(18.dp)
+                                                        .clickable(enabled = !jamBusy) {
+                                                            scope.launch {
+                                                                jamBusy = true
+                                                                val r = MystifyNative.jamKick(activeJam.sessionId, member.id)
+                                                                if (r.ok) {
+                                                                    val st = MystifyNative.jamState()
+                                                                    if (st.ok) jamSession = st.session
+                                                                } else {
+                                                                    onShowMessage(r.error ?: "Kick failed")
+                                                                }
+                                                                jamBusy = false
+                                                            }
+                                                        },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (activeJam.isHost) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.p91_jam_queue_only), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                                    Switch(
+                                        checked = activeJam.queueOnlyMode,
+                                        onCheckedChange = { qo ->
+                                            scope.launch {
+                                                jamBusy = true
+                                                val r = MystifyNative.jamSetQueueOnly(activeJam.sessionId, qo)
+                                                if (r.ok) {
+                                                    jamSession = activeJam.copy(queueOnlyMode = qo)
+                                                } else {
+                                                    onShowMessage(r.error ?: "Update failed")
+                                                }
+                                                jamBusy = false
+                                            }
+                                        },
+                                        colors = SwitchDefaults.colors(checkedThumbColor = colors.ink, checkedTrackColor = colors.accent),
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF83AC).copy(alpha = 0.18f))
+                                    .clickable(enabled = !jamBusy) {
+                                        scope.launch {
+                                            jamBusy = true
+                                            val r = MystifyNative.jamLeave(activeJam.sessionId, endForAll = activeJam.isHost)
+                                            if (r.ok) {
+                                                jamSession = null
+                                                onShowMessage(
+                                                    context.getString(
+                                                        if (activeJam.isHost) R.string.p91_jam_ended else R.string.p91_jam_left
+                                                    )
+                                                )
+                                            } else {
+                                                onShowMessage(r.error ?: "Leave failed")
+                                            }
+                                            jamBusy = false
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(if (activeJam.isHost) R.string.p91_jam_end else R.string.p91_jam_leave),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color(0xFFFF83AC),
+                                )
+                            }
+                        } else {
+                            // Start or join Jam
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(colors.accent)
+                                    .clickable(enabled = !jamBusy) {
+                                        scope.launch {
+                                            jamBusy = true
+                                            val r = MystifyNative.jamStart()
+                                            if (r.ok && r.session != null) {
+                                                jamSession = r.session
+                                            } else {
+                                                onShowMessage(r.error ?: "Could not start Jam")
+                                            }
+                                            jamBusy = false
+                                        }
+                                    }
+                                    .padding(vertical = 11.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(stringResource(R.string.p91_jam_start), style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                            }
+
+                            OutlinedTextField(
+                                value = jamInput,
+                                onValueChange = { jamInput = it },
+                                placeholder = { Text(stringResource(R.string.p91_jam_link_hint)) },
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = colors.accent,
+                                    unfocusedBorderColor = colors.tone(0.16f),
+                                    focusedTextColor = colors.text,
+                                    unfocusedTextColor = colors.text,
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                listOf(false to R.string.p91_jam_this_device, true to R.string.p91_jam_host_speaker).forEach { (remote, labelRes) ->
+                                    val sel = jamListenOnHost == remote
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(CircleShape)
+                                            .background(if (sel) colors.accent.copy(alpha = 0.22f) else colors.tone(0.06f))
+                                            .border(1.dp, if (sel) colors.accent else colors.tone(0.12f), CircleShape)
+                                            .clickable { jamListenOnHost = remote }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = if (sel) colors.accent else colors.muted, maxLines = 1)
+                                    }
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(if (jamInput.isNotBlank()) colors.tone(0.14f) else colors.tone(0.06f))
+                                    .clickable(enabled = !jamBusy && jamInput.isNotBlank()) {
+                                        scope.launch {
+                                            jamBusy = true
+                                            val r = MystifyNative.jamJoin(jamInput.trim(), listenOnHost = jamListenOnHost)
+                                            if (r.ok && r.session != null) {
+                                                jamSession = r.session
+                                                jamInput = ""
+                                                if (r.fellBackToControl) {
+                                                    onShowMessage(context.getString(R.string.p91_jam_fallback_control))
+                                                }
+                                            } else {
+                                                onShowMessage(r.error ?: "Could not join Jam")
+                                            }
+                                            jamBusy = false
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(stringResource(R.string.p91_jam_join), style = MaterialTheme.typography.labelLarge, color = if (jamInput.isNotBlank()) colors.text else colors.faint)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Active UPnP / Sonos Banner
             if (castStatus.active) {
                 item(key = "active_cast") {

@@ -1,9 +1,11 @@
 package com.mystify.android.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +33,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,7 +46,8 @@ import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
 
 /**
- * Floating Mini-Player bar styled for both Liquid Glass and Mystify Flat.
+ * Floating Mini-Player bar reproducing Mystify's Liquid Glass `REGULAR` squircle bar
+ * with subtle cover-color ambient bleed and spring press feedback.
  */
 @Composable
 fun MiniPlayerBar(
@@ -55,29 +60,73 @@ fun MiniPlayerBar(
     val track = snapshot.nowPlaying ?: return
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
-    val radius = if (skin == MystifySkin.LIQUID_GLASS) 22.dp else 10.dp
-    val shape = RoundedCornerShape(radius)
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val shape = remember(isGlass) {
+        if (isGlass) SquircleShape(24.dp) else RoundedCornerShape(10.dp)
+    }
+    val density = LocalDensity.current
+    val barInteraction = remember { MutableInteractionSource() }
 
-    val containerBg = if (skin == MystifySkin.LIQUID_GLASS) {
-        Brush.verticalGradient(
-            listOf(
-                colors.popup.copy(alpha = 0.86f),
-                colors.bgBottom.copy(alpha = 0.90f),
-            )
-        )
-    } else {
-        Brush.verticalGradient(listOf(colors.raised, colors.raised))
+    val coverTint = remember(track.color, colors.accent) {
+        val raw = track.color
+        if (raw != null) Color(0xFF000000.toInt() or (raw and 0xFFFFFF)) else colors.accent
     }
 
-    Box(
-        modifier = modifier
+    val containerModifier = if (isGlass) {
+        val base = modifier
             .fillMaxWidth()
-            .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.45f))
+            .liquidPressFeedback(interactionSource = barInteraction)
+            .shadow(
+                elevation = 18.dp,
+                shape = shape,
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = coverTint.copy(alpha = 0.30f),
+            )
             .clip(shape)
-            .background(containerBg, shape)
-            .border(1.dp, colors.tone(if (skin == MystifySkin.LIQUID_GLASS) 0.22f else 0.10f), shape)
-            .clickable(onClick = onOpenStage),
-    ) {
+
+        val painted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            base.agslLiquidGlassSurface(
+                cornerRadiusPx = with(density) { 24.dp.toPx() },
+                panelColor = coverTint.copy(alpha = 0.16f).let {
+                    androidx.compose.ui.graphics.lerp(colors.popup, it, 0.28f)
+                },
+                accentColor = coverTint,
+                rimColor = colors.tone(0.95f),
+                opacity = 0.78f,
+                refractionStrength = 0.42f,
+                rimIntensity = GlassMaterialPreset.REGULAR.rim,
+                preset = GlassMaterialPreset.REGULAR,
+                isLight = colors.isLight,
+            )
+        } else {
+            base.background(
+                Brush.horizontalGradient(
+                    listOf(
+                        coverTint.copy(alpha = 0.20f),
+                        colors.popup.copy(alpha = 0.88f),
+                        colors.bgBottom.copy(alpha = 0.92f),
+                    )
+                ),
+                shape,
+            )
+        }
+        painted
+            .border(
+                width = 0.9.dp,
+                brush = Brush.verticalGradient(listOf(colors.tone(0.32f), colors.tone(0.10f), coverTint.copy(alpha = 0.22f))),
+                shape = shape,
+            )
+            .clickable(interactionSource = barInteraction, indication = null, onClick = onOpenStage)
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.raised, shape)
+            .border(1.dp, colors.tone(0.10f), shape)
+            .clickable(onClick = onOpenStage)
+    }
+
+    Box(modifier = containerModifier) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -89,7 +138,7 @@ fun MiniPlayerBar(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(if (isGlass) SquircleShape(10.dp) else RoundedCornerShape(6.dp))
                         .background(colors.raised),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -131,7 +180,7 @@ fun MiniPlayerBar(
                         .size(38.dp)
                         .clip(CircleShape)
                         .background(colors.playBg)
-                        .clickable(onClick = onTogglePlay),
+                        .liquidPressFeedback(onClick = onTogglePlay),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (snapshot.audioLoading) {
@@ -154,8 +203,8 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(colors.tone(0.08f))
-                        .clickable(onClick = onNext),
+                        .background(colors.tone(0.10f))
+                        .liquidPressFeedback(onClick = onNext),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -178,7 +227,9 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .fillMaxWidth(snapshot.progressFraction)
                         .height(2.5.dp)
-                        .background(colors.accent),
+                        .background(
+                            Brush.horizontalGradient(listOf(colors.accent.copy(alpha = 0.78f), colors.accent))
+                        ),
                 )
             }
         }

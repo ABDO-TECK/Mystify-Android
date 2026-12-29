@@ -45,7 +45,10 @@ Every change, fix, or feature MUST pass permanent automated performance & stress
    - Concurrent updater URL validation, semver ordering, manifest parsing, and delta savings calculations.
    - CSS theme engine parser stress tests (large/malformed stylesheets, adversarial inputs, latency budget).
    - Adaptive layout breakpoint logic, crash log secret redaction stress tests, and plugin merging tests.
-3. **Failure Policy:** Any panic, deadlock, OOM, unbounded allocation, or latency regression blocks merging/releasing until fixed.
+3. **Failure Policy & Zero-Regression Compatibility Rule:**
+   - Any panic, deadlock, OOM, unbounded allocation, or latency regression blocks merging/releasing until fixed.
+   - Every fix, visual polish, or new feature MUST pass full Rust workspace + Binary Delta + Stress + Android/JVM Unit & Zero-Regression suites + Lint/Security gates proving **zero existing functionality across Phases 1–9 breaks**.
+   - Every bug fix MUST add a dedicated regression test covering the failure mode.
 
 ---
 
@@ -84,10 +87,13 @@ Every change, fix, or feature MUST pass permanent automated security gates on **
 
 ---
 
-## 5. Synchronization, Evidence & Release Closure
+## 5. Synchronization, Dual-Artifact Release & Evidence Closure
 
 1. **All builds, tests, stress suites, security audits, and releases run on GitHub Actions** when local toolchains are absent.
-2. **100% Green CI & Release:** Never claim completion on a red or skipped gate.
-3. **Update `docs/PROGRESS.md`** with exact run IDs, release URLs, artifact names/sizes, and delta metrics.
-4. **Keep `HEAD == origin/main`** with a clean working tree after every completed phase/milestone.
-5. **Communicate final summaries in Arabic** with clickable `file://` links for referenced local files.
+2. **Dual-Artifact Release Rule (Mandatory for Every Release):** Every published release MUST automatically build, verify, and upload **BOTH**:
+   - Verified **Binary Delta patch(es)** (`.delta`) against the previous release APK (with byte-for-byte `mystify-delta patch` round-trip verification inside CI) whenever a compatible prior release exists, **AND**
+   - Complete **Full APK** assets (`*-release-unsigned.apk` and `*-debug.apk`), plus `update-manifest.json` and `SHA256SUMS.txt`.
+3. **100% Green CI & Release:** Never claim completion on a red or skipped gate.
+4. **Update `docs/PROGRESS.md`** with exact run IDs, release URLs, artifact names/sizes, and delta metrics.
+5. **Keep `HEAD == origin/main`** with a clean working tree after every completed phase/milestone.
+6. **Communicate final summaries in Arabic** with clickable `file://` links for referenced local files.

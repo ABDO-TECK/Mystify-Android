@@ -194,7 +194,7 @@ jobs:
               tag: $tag,
               version: $version,
               channel: $channel,
-              releaseNotes: ("Mystify Android " + $tag + " (" + $channel + " channel) with Binary Delta updates, AGSL Liquid Glass shader, Widget, Quick Settings Tile, Adaptive Tablet layout, and Android Auto readiness."),
+              releaseNotes: ("Mystify Android " + $tag + " (" + $channel + " channel) — Dual-Artifact release (verified Binary Delta + Full APKs)."),
               apks: {
                 debug: {
                   name: $dbgName,
@@ -213,6 +213,20 @@ jobs:
             }' > dist/update-manifest.json
 
           (cd dist && sha256sum *.apk *.delta update-manifest.json 2>/dev/null > SHA256SUMS.txt || sha256sum *.apk update-manifest.json > SHA256SUMS.txt)
+
+          # Constitution Dual-Artifact Gate: Full APKs + manifest + checksums (+ verified delta when prior APK exists)
+          test -s "dist/${DBG_NAME}"
+          test -s "dist/${REL_NAME}"
+          test -s "dist/update-manifest.json"
+          test -s "dist/SHA256SUMS.txt"
+          if [ -n "$PREV_TAG" ] && [ -f "prev/Mystify-Android-${PREV_TAG#v}-release-unsigned.apk" ]; then
+            DELTA_COUNT=$(echo "$DELTAS_JSON" | jq 'length')
+            if [ "$DELTA_COUNT" -eq 0 ]; then
+              echo "WARNING: No worthwhile delta patch kept (check diff reports above)."
+            else
+              echo "Dual-Artifact gate verified: $DELTA_COUNT verified .delta patch(es) + 2 full APKs."
+            fi
+          fi
           ls -lh dist/
           cat dist/update-manifest.json
           cat dist/SHA256SUMS.txt
@@ -236,3 +250,9 @@ jobs:
               --generate-notes \
               "${FLAGS[@]}"
           fi
+          echo "Verifying published release assets..."
+          gh release view "$TAG" --json assets --jq '.assets[].name'
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "debug.apk"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "release-unsigned.apk"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "update-manifest.json"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "SHA256SUMS.txt"

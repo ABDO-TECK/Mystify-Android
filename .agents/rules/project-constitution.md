@@ -16,9 +16,10 @@ Read and obey [docs/CONSTITUTION.md](../../docs/CONSTITUTION.md) on **every** ta
    - Stress & performance test plan
    - Security checklist
    Reference `#<issue>` in commits and close the issue only after green CI/Release evidence is posted.
-3. **Permanent Stress & Performance CI Gates:** Every change must pass automated concurrency, cache/JNI/DSP/Delta Patcher stress tests and Android/JVM latency/parsing benchmarks on GitHub Actions (`.github/workflows/ci.yml`).
+3. **Permanent Stress, Performance & Zero-Regression CI Gates:** Every change must pass automated concurrency, cache/JNI/DSP/Delta Patcher stress tests, Android/JVM latency/parsing benchmarks, and zero-regression checks proving existing Phases 1–9 features never break on GitHub Actions (`.github/workflows/ci.yml`). Add a regression test for every bug fix.
 4. **Permanent Security & Vulnerability CI Gates:** Every change must pass `cargo-audit`, `cargo-deny` (`rust/deny.toml`), secret-leak scanning, Android Lint Security, JNI panic-safety (`catch_unwind`), `AndroidManifest.xml`, HTTPS, and updater hardening checks. **Fix every discovered vulnerability before shipping.**
-5. **Environment & Hygiene:**
+5. **Dual-Artifact Release Rule:** Every release MUST publish **BOTH** verified Binary Delta patch(es) (`.delta` vs the prior release APK, byte-for-byte verified in CI) **AND** complete Full APKs (`release-unsigned` + `debug`) along with `update-manifest.json` and `SHA256SUMS.txt`.
+6. **Environment & Hygiene:**
    - Windows PowerShell 5.1 locally (no `&&`, `||`, or POSIX commands).
    - No local `rustc`/`cargo`/`java`/`gradle` assumed — run builds, tests, audits, and releases on GitHub Actions.
    - Save files as UTF-8 **without BOM**.

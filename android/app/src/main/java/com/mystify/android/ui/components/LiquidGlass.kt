@@ -79,20 +79,31 @@ fun MystifyBackground(
                 val glowBrush = if (colors.bgGlow.alpha > 0.001f) {
                     Brush.radialGradient(
                         0.0f to colors.bgGlow,
-                        0.35f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.42f),
-                        0.72f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.08f),
+                        0.28f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.52f),
+                        0.58f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.16f),
+                        0.82f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.03f),
                         1.0f to Color.Transparent,
                         center = Offset(w * 0.68f, h * 0.04f),
-                        radius = maxOf(w, h) * 1.15f,
+                        radius = maxOf(w, h) * 1.25f,
+                    )
+                } else {
+                    null
+                }
+                val secondaryGlow = if (colors.bgGlow.alpha > 0.001f) {
+                    Brush.radialGradient(
+                        0.0f to colors.accent.copy(alpha = colors.bgGlow.alpha * 0.18f),
+                        0.5f to colors.accent.copy(alpha = colors.bgGlow.alpha * 0.05f),
+                        1.0f to Color.Transparent,
+                        center = Offset(w * 0.12f, h * 0.88f),
+                        radius = maxOf(w, h) * 0.85f,
                     )
                 } else {
                     null
                 }
                 onDrawBehind {
                     drawRect(brush = bgBrush)
-                    if (glowBrush != null) {
-                        drawRect(brush = glowBrush)
-                    }
+                    if (glowBrush != null) drawRect(brush = glowBrush)
+                    if (secondaryGlow != null) drawRect(brush = secondaryGlow)
                 }
             },
         content = content,
@@ -100,13 +111,13 @@ fun MystifyBackground(
 }
 
 /**
- * Adaptive surface matching `rust-glass`'s `THICK`/`REGULAR` panels in Liquid Glass mode
+ * Adaptive surface faithfully reproducing upstream `vendor/rust-glass` panels in Liquid Glass mode
  * and flat opaque panels in Mystify Flat mode.
  *
  * Tiering:
- * - Android 13+ (API 33+): Hardware AGSL `RuntimeShader` with optical bevel refraction & specular rim.
- * - Android 12 (API 31–32): Layered frosted tint gradient + crisp dual-tone rim.
- * - Android 8–11 (API 26–30): Lightweight translucent glass fallback.
+ * - Android 13+ (API 33+): Continuous `SquircleShape` + hardware AGSL `RuntimeShader` optical bevel/rim.
+ * - Android 12 (API 31–32): Continuous `SquircleShape` + multi-stop frosted fill & directional specular rim.
+ * - Android 8–11 (API 26–30): Lightweight translucent glass fallback preserving the squircle silhouette.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -115,56 +126,78 @@ fun LiquidGlassSurface(
     padding: Dp = 20.dp,
     borderColor: Color? = null,
     useShader: Boolean = true,
+    material: GlassMaterialPreset = GlassMaterialPreset.THICK,
+    isCapsule: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val look = LocalMystifyLook.current
     val skin = LocalMystifySkin.current
     val radius = cornerRadius ?: look.panelRadius
-    val shape = RoundedCornerShape(radius)
     val density = LocalDensity.current
     val tier = remember { resolveGlassRenderTier(Build.VERSION.SDK_INT) }
 
     val surfaceModifier = if (skin == MystifySkin.LIQUID_GLASS) {
-        val rimBrush = Brush.verticalGradient(
+        val shape = remember(radius, isCapsule) { SquircleShape(radius, isCapsule = isCapsule) }
+        val rimBrush = Brush.linearGradient(
             colors = listOf(
-                borderColor ?: colors.tone(0.28f),
-                borderColor?.copy(alpha = 0.35f) ?: colors.tone(0.08f),
-                borderColor?.copy(alpha = 0.45f) ?: colors.tone(0.16f),
-            )
+                borderColor ?: colors.tone(0.36f * material.rim.coerceAtLeast(0.6f)),
+                borderColor?.copy(alpha = 0.28f) ?: colors.tone(0.08f),
+                borderColor?.copy(alpha = 0.34f) ?: colors.tone(0.18f),
+                borderColor?.copy(alpha = 0.42f) ?: colors.accent.copy(alpha = 0.16f),
+            ),
+            start = Offset.Zero,
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
         )
         val radiusPx = with(density) { radius.toPx() }
+        val elevationDp = (material.shadowY.dp).coerceIn(4.dp, 18.dp)
         val baseModifier = modifier
             .shadow(
-                elevation = if (tier == GlassRenderTier.LEGACY_TRANSLUCENT) 10.dp else 14.dp,
+                elevation = if (tier == GlassRenderTier.LEGACY_TRANSLUCENT) (elevationDp * 0.7f) else elevationDp,
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.35f),
-                spotColor = colors.accent.copy(alpha = 0.14f),
+                ambientColor = Color.Black.copy(alpha = (material.shadow + 0.12f).coerceAtMost(0.45f)),
+                spotColor = colors.accent.copy(alpha = 0.18f),
             )
             .clip(shape)
 
-        val paintedModifier = if (useShader && tier == GlassRenderTier.AGSL_SHADER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.14f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
+            .coerceIn(0.10f, 0.86f)
+
+        val paintedModifier = if (
+            useShader &&
+            tier == GlassRenderTier.AGSL_SHADER &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
             baseModifier.agslLiquidGlassSurface(
                 cornerRadiusPx = radiusPx,
                 panelColor = colors.panel,
                 accentColor = colors.accent,
                 rimColor = borderColor ?: colors.tone(0.95f),
-                opacity = colors.panel.alpha.coerceIn(0.12f, 0.88f),
+                opacity = effectiveOpacity,
+                refractionStrength = (material.refraction / 40f).coerceIn(0.12f, 0.9f),
+                rimIntensity = material.rim,
+                preset = material,
+                isCapsule = isCapsule,
+                isLight = colors.isLight,
             )
         } else {
             val fillBrush = Brush.verticalGradient(
                 colors = listOf(
-                    colors.panel.copy(alpha = (colors.panel.alpha + 0.07f).coerceAtMost(0.88f)),
-                    colors.panel.copy(alpha = (colors.panel.alpha - 0.02f).coerceAtLeast(0.06f)),
+                    colors.tone(if (colors.isLight) 0.65f else 0.15f).copy(
+                        alpha = (effectiveOpacity + 0.08f).coerceAtMost(0.88f)
+                    ),
+                    colors.panel.copy(alpha = effectiveOpacity),
+                    colors.accent.copy(alpha = (effectiveOpacity * 0.22f).coerceAtMost(0.14f)),
                 )
             )
             baseModifier.background(brush = fillBrush, shape = shape)
         }
 
         paintedModifier
-            .border(width = 1.dp, brush = rimBrush, shape = shape)
+            .border(width = 0.9.dp, brush = rimBrush, shape = shape)
             .padding(padding)
     } else {
+        val shape = RoundedCornerShape(radius)
         modifier
             .clip(shape)
             .background(color = colors.panel, shape = shape)

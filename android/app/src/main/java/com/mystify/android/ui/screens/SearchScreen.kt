@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
+import com.mystify.android.core.JamLinkParser
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.SearchPageData
@@ -76,6 +78,7 @@ fun SearchScreen(
     onPlayTrack: (TrackItem) -> Unit,
     onTrackMore: (TrackItem) -> Unit,
     onOpenCard: (CatalogCard) -> Unit,
+    onOpenJamLink: (String) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     var query by remember { mutableStateOf("") }
@@ -84,9 +87,11 @@ fun SearchScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val detectedJamLink = remember(query) { JamLinkParser.extract(query) }
+
     LaunchedEffect(query) {
         val q = query.trim()
-        if (q.isEmpty()) {
+        if (q.isEmpty() || detectedJamLink != null) {
             results = null
             error = null
             loading = false
@@ -163,7 +168,59 @@ fun SearchScreen(
             }
         }
 
-        if (query.isBlank()) {
+        if (detectedJamLink != null) {
+            item(key = "jam_link_banner") {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clickable { onOpenJamLink(detectedJamLink) },
+                    padding = 16.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Groups, contentDescription = null, tint = colors.accent)
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.p91_jam_detected_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.text,
+                            )
+                            Text(
+                                text = stringResource(R.string.p91_jam_detected_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.p91_jam_join),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.ink,
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (query.isBlank()) {
             item {
                 Text(
                     text = stringResource(R.string.search_empty_prompt),
@@ -292,6 +349,7 @@ private fun TopResultCard(
     topCard: CatalogCard?,
     onPlayTrack: (TrackItem) -> Unit,
     onOpenCard: (CatalogCard) -> Unit,
+    onOpenJamLink: (String) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     val title = topTrack?.title ?: topCard?.title.orEmpty()
@@ -372,6 +430,7 @@ private fun SearchCardShelf(
     title: String,
     cards: List<CatalogCard>,
     onOpenCard: (CatalogCard) -> Unit,
+    onOpenJamLink: (String) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

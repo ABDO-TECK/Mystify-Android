@@ -204,6 +204,27 @@ object MystifyNative {
     private external fun nativeGetCastStatus(): String
 
     @JvmStatic
+    private external fun nativeJamResolveLink(rawLink: String): String
+
+    @JvmStatic
+    private external fun nativeJamState(): String
+
+    @JvmStatic
+    private external fun nativeJamStart(): String
+
+    @JvmStatic
+    private external fun nativeJamJoin(linkOrToken: String, listenOnHost: Boolean): String
+
+    @JvmStatic
+    private external fun nativeJamLeave(sessionId: String, endForAll: Boolean): String
+
+    @JvmStatic
+    private external fun nativeJamSetQueueOnly(sessionId: String, queueOnly: Boolean): String
+
+    @JvmStatic
+    private external fun nativeJamKick(sessionId: String, memberId: String): String
+
+    @JvmStatic
     private external fun nativeSha256File(path: String): String
 
     @JvmStatic
@@ -584,6 +605,48 @@ object MystifyNative {
     suspend fun getCastStatus(): CastSessionStatus = withContext(Dispatchers.IO) {
         if (!isLoaded) return@withContext CastSessionStatus()
         runCatching { CastSessionStatus.parse(nativeGetCastStatus()) }.getOrDefault(CastSessionStatus())
+    }
+
+    suspend fun jamResolveLink(rawLink: String): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamResolveLink(rawLink)) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Invalid Jam link") }
+    }
+
+    suspend fun jamState(): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamState()) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed checking Jam") }
+    }
+
+    suspend fun jamStart(): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamStart()) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed starting Jam") }
+    }
+
+    suspend fun jamJoin(linkOrToken: String, listenOnHost: Boolean): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamJoin(linkOrToken, listenOnHost)) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed joining Jam") }
+    }
+
+    suspend fun jamLeave(sessionId: String, endForAll: Boolean): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamLeave(sessionId, endForAll)) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed leaving Jam") }
+    }
+
+    suspend fun jamSetQueueOnly(sessionId: String, queueOnly: Boolean): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamSetQueueOnly(sessionId, queueOnly)) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed updating Jam permissions") }
+    }
+
+    suspend fun jamKick(sessionId: String, memberId: String): JamStateResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
+        runCatching { JamStateResult.parse(nativeJamKick(sessionId, memberId)) }
+            .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed removing member") }
     }
 
     suspend fun sha256File(path: String): String? = withContext(Dispatchers.IO) {
