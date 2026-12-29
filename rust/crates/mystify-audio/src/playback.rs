@@ -1,9 +1,12 @@
 use crate::eq::{EqRuntime, EqShared};
 use crate::loudness::{self, Loudness};
 use crate::mix::{Blend, Blender, Phrase, Tempo};
+#[cfg(target_os = "android")]
+use crate::android_aaudio;
 #[cfg(target_os = "linux")]
 use crate::pulse;
 use crate::StreamDecoder;
+#[cfg(not(target_os = "android"))]
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 #[cfg(target_os = "linux")]
 use std::collections::HashSet;
@@ -676,6 +679,7 @@ fn run_stream_producer(
 
 /// Errors after which the callback is never run again. The others (a short
 /// underrun, an automatic reroute, no realtime priority) leave the stream alive.
+#[cfg(not(target_os = "android"))]
 fn ends_stream(kind: cpal::ErrorKind) -> bool {
     use cpal::ErrorKind::*;
     matches!(
@@ -684,6 +688,7 @@ fn ends_stream(kind: cpal::ErrorKind) -> bool {
     )
 }
 
+#[cfg(not(target_os = "android"))]
 fn on_stream_error(lost: &Arc<AtomicBool>) -> impl FnMut(cpal::Error) + Send + 'static {
     let lost = lost.clone();
     move |err| {
@@ -704,8 +709,11 @@ fn silent() -> bool {
 enum Output {
     #[cfg(any(test, feature = "lab"))]
     Silent,
+    #[cfg(target_os = "android")]
+    Android,
     #[cfg(target_os = "linux")]
     Server(pulseaudio::Client, Option<String>),
+    #[cfg(not(target_os = "android"))]
     Device(cpal::Device, cpal::StreamConfig),
 }
 
@@ -713,8 +721,11 @@ enum Output {
 enum Stream {
     #[cfg(any(test, feature = "lab"))]
     Silent { _stream: Arc<()> },
+    #[cfg(target_os = "android")]
+    Android(android_aaudio::Stream),
     #[cfg(target_os = "linux")]
     Server(pulse::Stream),
+    #[cfg(not(target_os = "android"))]
     Device {
         _stream: cpal::Stream,
         _device: cpal::Device,
@@ -723,10 +734,14 @@ enum Stream {
 
 impl Stream {
     /// A sound server stream is corked while the music is paused, so the device can sleep.
-    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(unused_variables))]
     fn set_paused(&self, paused: bool) {
         #[cfg(target_os = "linux")]
         if let Self::Server(stream) = self {
+            stream.set_paused(paused);
+        }
+        #[cfg(target_os = "android")]
+        if let Self::Android(stream) = self {
             stream.set_paused(paused);
         }
     }
@@ -740,37 +755,44 @@ impl Output {
         if silent() {
             return Ok(Self::Silent);
         }
-        #[cfg(target_os = "linux")]
-        if id.is_none_or(|id| id.starts_with(pulse::SCHEME)) {
-            if let Some(server) = pulse::connect() {
-                let sink = id.and_then(|id| id.strip_prefix(pulse::SCHEME));
-                return Ok(Self::Server(server, sink.map(str::to_owned)));
-            }
-        }
-        let host = cpal::default_host();
-        // Only fall back when the user has allowed a different output.
-        let device = id
-            .and_then(|raw| raw.parse().ok())
-            .and_then(|id| host.device_by_id(&id))
-            .or_else(|| {
-                if id.is_some() && PROTECT_OUTPUT.load(Ordering::Relaxed) {
-                    None
-                } else {
-                    host.default_output_device()
-                }
-            })
-            .ok_or("audio output device unavailable")?;
-        let mut config = device
-            .default_output_config()
-            .map_err(|e| format!("default output config: {e}"))?
-            .config();
-        #[cfg(target_os = "windows")]
+        #[cfg(target_os = "android")]
         {
-            // Shared-mode WASAPI otherwise queues only one device period (~10 ms). Extra
-            // slack keeps late callbacks from reaching the speakers while the PC is busy.
-            config.buffer_size = cpal::BufferSize::Fixed(((config.sample_rate as u64 * 80 / 1000) as u32).max(1));
+            return Ok(Self::Android);
         }
-        Ok(Self::Device(device, config))
+        #[cfg(not(target_os = "android"))]
+        {
+            #[cfg(target_os = "linux")]
+            if id.is_none_or(|id| id.starts_with(pulse::SCHEME)) {
+                if let Some(server) = pulse::connect() {
+                    let sink = id.and_then(|id| id.strip_prefix(pulse::SCHEME));
+                    return Ok(Self::Server(server, sink.map(str::to_owned)));
+                }
+            }
+            let host = cpal::default_host();
+            // Only fall back when the user has allowed a different output.
+            let device = id
+                .and_then(|raw| raw.parse().ok())
+                .and_then(|id| host.device_by_id(&id))
+                .or_else(|| {
+                    if id.is_some() && PROTECT_OUTPUT.load(Ordering::Relaxed) {
+                        None
+                    } else {
+                        host.default_output_device()
+                    }
+                })
+                .ok_or("audio output device unavailable")?;
+            let mut config = device
+                .default_output_config()
+                .map_err(|e| format!("default output config: {e}"))?
+                .config();
+            #[cfg(target_os = "windows")]
+            {
+                // Shared-mode WASAPI otherwise queues only one device period (~10 ms). Extra
+                // slack keeps late callbacks from reaching the speakers while the PC is busy.
+                config.buffer_size = cpal::BufferSize::Fixed(((config.sample_rate as u64 * 80 / 1000) as u32).max(1));
+            }
+            Ok(Self::Device(device, config))
+        }
     }
 
     /// Sample rate and channels to play music of `rate` in.
@@ -778,9 +800,12 @@ impl Output {
         match self {
             #[cfg(any(test, feature = "lab"))]
             Self::Silent => (rate.max(44_100), 2),
+            #[cfg(target_os = "android")]
+            Self::Android => (android_aaudio::SAMPLE_RATE, android_aaudio::CHANNELS),
             // The equalizer is made for 44.1 kHz and more.
             #[cfg(target_os = "linux")]
             Self::Server(..) => (rate.max(44_100), pulse::CHANNELS),
+            #[cfg(not(target_os = "android"))]
             Self::Device(_, config) => (config.sample_rate, config.channels),
         }
     }
@@ -813,10 +838,13 @@ impl Output {
                 });
                 Ok(Stream::Silent { _stream: stream })
             }
+            #[cfg(target_os = "android")]
+            Self::Android => android_aaudio::play(rate, lost, fill).map(Stream::Android),
             #[cfg(target_os = "linux")]
             Self::Server(server, sink) => {
                 pulse::play(&server, sink.as_deref(), rate, title, fill).map(Stream::Server)
             }
+            #[cfg(not(target_os = "android"))]
             Self::Device(device, config) => {
                 let fill = Arc::new(Mutex::new(fill));
                 let build = |config: cpal::StreamConfig| {
@@ -890,25 +918,32 @@ impl Player {
         if silent() {
             return ["Headphones", "Speakers"].map(|name| (name.into(), name.into())).to_vec();
         }
-        #[cfg(target_os = "linux")]
-        if let Some(server) = pulse::connect() {
-            return pulse::outputs(&server);
+        #[cfg(target_os = "android")]
+        {
+            return android_aaudio::outputs();
         }
-        let host = cpal::default_host();
-        let Ok(devices) = host.output_devices() else {
-            return Vec::new();
-        };
-        let list = devices
-            .filter_map(|d| {
-                Some((
-                    d.id().ok()?.to_string(),
-                    d.description().ok()?.name().to_owned(),
-                ))
-            })
-            .collect();
-        #[cfg(target_os = "linux")]
-        let list = one_way_each(list);
-        list
+        #[cfg(not(target_os = "android"))]
+        {
+            #[cfg(target_os = "linux")]
+            if let Some(server) = pulse::connect() {
+                return pulse::outputs(&server);
+            }
+            let host = cpal::default_host();
+            let Ok(devices) = host.output_devices() else {
+                return Vec::new();
+            };
+            let list = devices
+                .filter_map(|d| {
+                    Some((
+                        d.id().ok()?.to_string(),
+                        d.description().ok()?.name().to_owned(),
+                    ))
+                })
+                .collect();
+            #[cfg(target_os = "linux")]
+            let list = one_way_each(list);
+            list
+        }
     }
 
     pub fn play(samples: &[f32], sample_rate: u32, channels: u16) -> Result<Self, String> {
@@ -1407,8 +1442,11 @@ impl Player {
         match stream {
             #[cfg(any(test, feature = "lab"))]
             Stream::Silent { .. } => "silent lab output",
+            #[cfg(target_os = "android")]
+            Stream::Android(_) => "AAudio",
             #[cfg(target_os = "linux")]
             Stream::Server(_) => "PulseAudio protocol",
+            #[cfg(not(target_os = "android"))]
             Stream::Device { .. } => cpal::default_host().id().name(),
         }
     }
@@ -1663,6 +1701,7 @@ pub(crate) mod clicks {
         listen(Player::play_owned(tone().collect(), RATE, 1, None, Default::default(), 1., "voice").unwrap(), "voice")
     }
 
+    #[cfg(not(target_os = "android"))]
     #[test]
     fn only_errors_that_end_the_stream_count_as_a_lost_device() {
         for (kind, lost) in [

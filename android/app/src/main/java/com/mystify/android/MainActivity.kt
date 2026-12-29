@@ -5,27 +5,38 @@ import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.KeystoreManager
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PollStatus
 import com.mystify.android.core.ProxyConfig
+import com.mystify.android.core.TrackItem
 import com.mystify.android.core.UserProfileInfo
+import com.mystify.android.playback.MystifyPlaybackService
 import com.mystify.android.ui.screens.AccountHubScreen
 import com.mystify.android.ui.screens.AuthUiState
 import com.mystify.android.ui.screens.LoginScreen
+import com.mystify.android.ui.screens.StageScreen
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
+import com.mystify.android.ui.theme.MystifySprings
 import com.mystify.android.ui.theme.MystifyTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.TimeZone
@@ -57,6 +68,14 @@ class MainActivity : ComponentActivity() {
             var proxyConfig by remember { mutableStateOf(ProxyConfig()) }
             var pairingJob by remember { mutableStateOf<Job?>(null) }
 
+            var snapshot by remember { mutableStateOf(PlayerSnapshot()) }
+            var likedTracks by remember { mutableStateOf<List<TrackItem>>(emptyList()) }
+            var likedLoading by remember { mutableStateOf(false) }
+            var likedError by remember { mutableStateOf<String?>(null) }
+            var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
+            var stageOpen by remember { mutableStateOf(false) }
+            var serviceStarted by remember { mutableStateOf(false) }
+
             val scope = rememberCoroutineScope()
 
             fun persistAppearance(skin: MystifySkin, presetId: String?) {
@@ -66,6 +85,21 @@ class MainActivity : ComponentActivity() {
                     .apply()
             }
 
+            fun loadLiked() {
+                if (likedLoading) return
+                likedLoading = true
+                likedError = null
+                scope.launch {
+                    val res = MystifyNative.loadLikedTracks(50)
+                    if (res.ok) {
+                        likedTracks = res.tracks
+                    } else {
+                        likedError = res.error
+                    }
+                    likedLoading = false
+                }
+            }
+
             fun restoreAccount() {
                 pairingJob?.cancel()
                 authState = AuthUiState.Checking
@@ -73,6 +107,8 @@ class MainActivity : ComponentActivity() {
                     val res = MystifyNative.restoreSession()
                     if (res.ok && res.profile != null) {
                         signedInProfile = res.profile
+                        audioQuality = MystifyNative.getAudioQuality()
+                        loadLiked()
                     } else {
                         signedInProfile = null
                         val message = when {
@@ -121,6 +157,8 @@ class MainActivity : ComponentActivity() {
                             PollStatus.APPROVED -> {
                                 if (poll.profile != null) {
                                     signedInProfile = poll.profile
+                                    audioQuality = MystifyNative.getAudioQuality()
+                                    loadLiked()
                                 } else {
                                     restoreAccount()
                                 }
@@ -137,6 +175,19 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     authState = AuthUiState.Start(getString(R.string.error_expired))
+                }
+            }
+
+            LaunchedEffect(signedInProfile != null) {
+                if (signedInProfile == null) return@LaunchedEffect
+                while (isActive) {
+                    val next = MystifyNative.playerSnapshot()
+                    snapshot = next
+                    if (next.hasTrack && !serviceStarted) {
+                        serviceStarted = true
+                        MystifyPlaybackService.startIfNeeded(applicationContext)
+                    }
+                    delay(if (next.playing || next.audioLoading) 400L else 1200L)
                 }
             }
 
@@ -164,6 +215,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            BackHandler(enabled = stageOpen) {
+                stageOpen = false
+            }
+
             MystifyTheme(skin = activeSkin, preset = activePreset) {
                 val profile = signedInProfile
                 if (profile != null) {
@@ -172,6 +227,29 @@ class MainActivity : ComponentActivity() {
                         activeSkin = activeSkin,
                         selectedPresetId = selectedPresetId,
                         coreVersion = coreVersion,
+                        snapshot = snapshot,
+                        likedTracks = likedTracks,
+                        likedLoading = likedLoading,
+                        likedError = likedError,
+                        onLoadLiked = { loadLiked() },
+                        onPlayLikedAt = { index ->
+                            scope.launch {
+                                MystifyPlaybackService.startIfNeeded(applicationContext)
+                                serviceStarted = true
+                                MystifyNative.playLikedAt(index)
+                            }
+                        },
+                        onPlayUri = { uri ->
+                            scope.launch {
+                                MystifyPlaybackService.startIfNeeded(applicationContext)
+                                serviceStarted = true
+                                MystifyNative.playTrackUri(uri)
+                            }
+                        },
+                        onOpenStage = { stageOpen = true },
+                        onCommand = { action, value ->
+                            scope.launch { MystifyNative.playerCommand(action, value) }
+                        },
                         onSkinChange = {
                             activeSkin = it
                             persistAppearance(it, selectedPresetId)
@@ -182,12 +260,42 @@ class MainActivity : ComponentActivity() {
                         },
                         onSignOut = {
                             scope.launch {
+                                stageOpen = false
+                                serviceStarted = false
+                                MystifyPlaybackService.stop(applicationContext)
                                 MystifyNative.logout()
                                 signedInProfile = null
+                                likedTracks = emptyList()
+                                snapshot = PlayerSnapshot()
                                 authState = AuthUiState.Start(getString(R.string.sign_in_prompt))
                             }
                         },
                     )
+
+                    AnimatedVisibility(
+                        visible = stageOpen && snapshot.hasTrack,
+                        enter = slideInVertically(
+                            initialOffsetY = { it },
+                            animationSpec = MystifySprings.smooth(),
+                        ),
+                        exit = slideOutVertically(
+                            targetOffsetY = { it },
+                            animationSpec = MystifySprings.smooth(),
+                        ),
+                    ) {
+                        StageScreen(
+                            snapshot = snapshot,
+                            audioQuality = audioQuality,
+                            onDismiss = { stageOpen = false },
+                            onCommand = { action, value ->
+                                scope.launch { MystifyNative.playerCommand(action, value) }
+                            },
+                            onSelectQuality = { opt ->
+                                audioQuality = opt
+                                scope.launch { MystifyNative.setAudioQuality(opt.index) }
+                            },
+                        )
+                    }
                 } else {
                     LoginScreen(
                         authState = authState,

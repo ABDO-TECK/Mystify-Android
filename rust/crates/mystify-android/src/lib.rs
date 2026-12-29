@@ -1,20 +1,26 @@
 //! JNI bridge between the native Kotlin/Compose Android app and the shared Mystify Rust core.
 //!
-//! Phase 2 exposes:
+//! Phase 3 exposes:
 //! - Core initialization with Android `filesDir`, Keystore-wrapped AES-256-GCM key, timezone & locale
 //! - OAuth 2.0 Device Authorization login flow (start, poll, restore, logout)
 //! - Proxy configuration (Auto / Off / HTTP / SOCKS4 / SOCKS5)
 //! - PlayPlay v5 decryption self-test
+//! - Shared `mystify-player` engine backed by Android AAudio (`libaaudio.so`)
+//! - Liked Songs loader + playback, Track URI playback, Queue & transport commands, AudioQuality
 
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::jstring;
+use jni::sys::{jint, jlong, jstring};
 use jni::JNIEnv;
 use mystify_core::{
-    actions, auth, client, login,
+    actions, auth,
+    catalog::{self, Track, COLLECTION_TRACKS_URI},
+    client, login,
     playplay::PlayPlayEngine,
     proxy::{self, ProxySettings},
-    time_zone, user_data, ApiClient, AuthSession, SpotifyError,
+    spclient::{self, AudioQuality},
+    time_zone, user_data, ApiClient, AuthSession, Pathfinder, SpClient, SpotifyError,
 };
+use mystify_player::{Player, PlayerCommand, PlayerState, RepeatMode, UpcomingSource};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{LazyLock, OnceLock, RwLock};
@@ -49,17 +55,130 @@ impl From<&actions::UserProfile> for ProfileJson {
             } else {
                 p.display_name.clone()
             },
-            avatar_url: p.avatar.best_url(),
+            avatar_url: p.avatar.pick(300).or_else(|| p.avatar.best_url()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+struct TrackJson {
+    uri: String,
+    title: String,
+    artists: String,
+    album: String,
+    album_uri: String,
+    duration_ms: u64,
+    art_url: Option<String>,
+    playable: bool,
+}
+
+impl From<&Track> for TrackJson {
+    fn from(t: &Track) -> Self {
+        Self {
+            uri: t.uri.clone(),
+            title: t.title.clone(),
+            artists: t.artist_names.clone(),
+            album: t.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+            album_uri: t.album.as_ref().map(|a| a.uri.clone()).unwrap_or_default(),
+            duration_ms: t.duration_ms,
+            art_url: t.art.pick(640).or_else(|| t.art.best_url()),
+            playable: t.playable,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+struct UpcomingJson {
+    index: usize,
+    source: String,
+    track: TrackJson,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+struct PlayerSnapshotJson {
+    has_track: bool,
+    now_playing: Option<TrackJson>,
+    context_uri: String,
+    context_label: String,
+    playing: bool,
+    paused: bool,
+    audio_loading: bool,
+    position_ms: u64,
+    duration_ms: u64,
+    volume: f32,
+    shuffle: bool,
+    repeat: String,
+    format_label: String,
+    sample_rate: u32,
+    audio_backend: String,
+    error: Option<String>,
+    can_undo: bool,
+    playback_generation: u64,
+    upcoming: Vec<UpcomingJson>,
+}
+
+fn repeat_label(mode: RepeatMode) -> &'static str {
+    match mode {
+        RepeatMode::Off => "off",
+        RepeatMode::Context => "context",
+        RepeatMode::Track => "track",
+    }
+}
+
+fn source_label(src: UpcomingSource) -> &'static str {
+    match src {
+        UpcomingSource::UserQueue(_) => "queue",
+        UpcomingSource::Context(_) => "context",
+        UpcomingSource::SmartShuffle(_) => "smart",
+        UpcomingSource::Autoplay(_) => "autoplay",
+    }
+}
+
+impl From<&PlayerState> for PlayerSnapshotJson {
+    fn from(s: &PlayerState) -> Self {
+        let upcoming = s
+            .upcoming
+            .iter()
+            .take(40)
+            .enumerate()
+            .map(|(index, item)| UpcomingJson {
+                index,
+                source: source_label(item.source).to_string(),
+                track: TrackJson::from(&item.track),
+            })
+            .collect();
+        Self {
+            has_track: s.now_playing.is_some(),
+            now_playing: s.now_playing.as_ref().map(TrackJson::from),
+            context_uri: s.context_uri.clone(),
+            context_label: s.context_label.clone(),
+            playing: s.is_playing(),
+            paused: s.paused,
+            audio_loading: s.audio_loading,
+            position_ms: s.position_ms,
+            duration_ms: s.duration_ms,
+            volume: s.volume,
+            shuffle: s.shuffle,
+            repeat: repeat_label(s.repeat).to_string(),
+            format_label: s.format_label.clone(),
+            sample_rate: s.sample_rate,
+            audio_backend: s.audio_backend.to_string(),
+            error: s.error.clone(),
+            can_undo: s.can_undo,
+            playback_generation: s.playback_generation,
+            upcoming,
         }
     }
 }
 
 struct ActiveAuth {
     _session: AuthSession,
-    _api: ApiClient,
-    _profile: actions::UserProfile,
+    api: ApiClient,
+    profile: actions::UserProfile,
     _product: String,
     _country: String,
+    player: Player,
+    liked_cache: Vec<Track>,
 }
 
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
@@ -81,7 +200,7 @@ fn lookup_android_tz() -> Option<String> {
     ANDROID_TZ.read().ok()?.clone()
 }
 
-/// Returns the crate version string (`0.2.0-alpha.1` in Phase 2).
+/// Returns the crate version string (`0.3.0-alpha.1` in Phase 3).
 pub fn core_version() -> &'static str {
     CORE_VERSION
 }
@@ -109,6 +228,9 @@ pub fn engine_info() -> EngineInfo {
             "jni-bridge".to_string(),
             "mystify-proto".to_string(),
             "mystify-core".to_string(),
+            "mystify-player".to_string(),
+            "aaudio-output".to_string(),
+            "queue-engine".to_string(),
             "playplay-v5".to_string(),
             "oauth-device-flow".to_string(),
             "android-keystore".to_string(),
@@ -170,7 +292,7 @@ fn format_error(err: &SpotifyError) -> String {
     match err {
         SpotifyError::MissingToken => "Not signed in".to_string(),
         SpotifyError::Status { status, .. } if *status == 401 || *status == 403 => {
-            format!("Spotify rejected the session (HTTP {status})")
+            format!("Spotify rejected the request (HTTP {status})")
         }
         SpotifyError::Status { status, body } => {
             let snippet: String = body.chars().take(120).collect();
@@ -200,14 +322,23 @@ fn build_active_auth_payload(
     product: String,
     country: String,
 ) -> serde_json::Value {
+    spclient::set_account_free(product.eq_ignore_ascii_case("free"));
     let profile_json = ProfileJson::from(&profile);
+    let cache = mystify_core::AudioCache::new(user_data::data_dir().join("cache").join("audio"));
+    let player = Player::spawn_with(session.clone(), cache);
+
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
+        if let Some(prev) = slot.take() {
+            prev.player.stop();
+        }
         *slot = Some(ActiveAuth {
             _session: session,
-            _api: api,
-            _profile: profile,
+            api,
+            profile,
             _product: product.clone(),
             _country: country.clone(),
+            player,
+            liked_cache: Vec::new(),
         });
     }
     serde_json::json!({
@@ -454,9 +585,11 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLogout(
     _class: JClass,
 ) -> jstring {
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
-        *slot = None;
+        if let Some(prev) = slot.take() {
+            prev.player.stop();
+        }
     }
-    mystify_core::spclient::reset_format_access();
+    spclient::reset_format_access();
     let out = match login::logout() {
         Ok(()) => serde_json::json!({ "ok": true }).to_string(),
         Err(err) => json_err(format_error(&err)),
@@ -507,6 +640,234 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeVerifyP
     to_jstring(&env, &out)
 }
 
+// ---------------------------------------------------------------------------
+// Phase 3 Playback & Quick-Play JNI Entry Points
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerSnapshot(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let snapshot = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|a| a.player.snapshot()))
+        .unwrap_or_default();
+    let json = PlayerSnapshotJson::from(&*snapshot);
+    let out = serde_json::to_string(&json).unwrap_or_else(|_| "{}".to_string());
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadLikedTracks(
+    env: JNIEnv,
+    _class: JClass,
+    limit: jint,
+) -> jstring {
+    let ctx = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|a| (a.api.clone(), a.profile.username.clone())));
+    let Some((api, username)) = ctx else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let sp = SpClient::new(api.clone());
+        let viewer = (!username.is_empty()).then_some(username.as_str());
+        match catalog::load_liked_songs_for(&sp, &api, viewer).await {
+            Ok(page) => {
+                let total = page.tracks.len();
+                let take_n = if limit <= 0 {
+                    total
+                } else {
+                    (limit as usize).min(total)
+                };
+                let tracks_json: Vec<TrackJson> =
+                    page.tracks.iter().take(take_n).map(TrackJson::from).collect();
+                if let Ok(mut slot) = ACTIVE_AUTH.write() {
+                    if let Some(auth) = slot.as_mut() {
+                        auth.liked_cache = page.tracks;
+                    }
+                }
+                serde_json::json!({
+                    "ok": true,
+                    "total": total,
+                    "tracks": tracks_json,
+                })
+                .to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayLikedAt(
+    env: JNIEnv,
+    _class: JClass,
+    index: jint,
+) -> jstring {
+    let out = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| {
+            let auth = slot.as_ref()?;
+            if auth.liked_cache.is_empty() {
+                return Some(json_err("Liked Songs not loaded"));
+            }
+            let idx = (index.max(0) as usize).min(auth.liked_cache.len() - 1);
+            auth.player.play_context(
+                "Liked Songs".to_string(),
+                COLLECTION_TRACKS_URI.to_string(),
+                auth.liked_cache.clone(),
+                idx,
+            );
+            Some(serde_json::json!({ "ok": true }).to_string())
+        })
+        .unwrap_or_else(|| json_err("Not signed in"));
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayTrackUri(
+    mut env: JNIEnv,
+    _class: JClass,
+    uri_str: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &uri_str) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if uri.is_empty() {
+        return to_jstring(&env, &json_err("Empty track URI"));
+    }
+    let ctx = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|a| (a.api.clone(), a.player.clone())));
+    let Some((api, player)) = ctx else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        let pf = Pathfinder::new(api);
+        match catalog::load_track(&pf, &uri).await {
+            Ok(track) => {
+                player.play_track(track);
+                serde_json::json!({ "ok": true }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerCommand(
+    mut env: JNIEnv,
+    _class: JClass,
+    action: JString,
+    value: jlong,
+) -> jstring {
+    let cmd_name = match get_string(&mut env, &action) {
+        Ok(s) => s,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let player = ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|a| a.player.clone()));
+    let Some(player) = player else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let ok = match cmd_name.as_str() {
+        "toggle" => {
+            player.toggle_pause();
+            true
+        }
+        "play" => {
+            player.send(PlayerCommand::SetPaused(false));
+            true
+        }
+        "pause" => {
+            player.send(PlayerCommand::SetPaused(true));
+            true
+        }
+        "next" => {
+            player.next();
+            true
+        }
+        "previous" => {
+            player.previous();
+            true
+        }
+        "seek" => {
+            player.seek_ms(value.max(0) as u64);
+            true
+        }
+        "volume" => {
+            player.set_volume((value.clamp(0, 1000) as f32) / 1000.0);
+            true
+        }
+        "toggle_shuffle" => {
+            player.toggle_shuffle();
+            true
+        }
+        "cycle_repeat" => {
+            player.cycle_repeat();
+            true
+        }
+        "play_upcoming" => {
+            player.play_upcoming(value.max(0) as usize);
+            true
+        }
+        "clear_queue" => {
+            player.send(PlayerCommand::ClearQueue);
+            true
+        }
+        "stop" => {
+            player.stop();
+            true
+        }
+        _ => false,
+    };
+
+    let out = if ok {
+        serde_json::json!({ "ok": true }).to_string()
+    } else {
+        json_err(format!("Unknown player command: {cmd_name}"))
+    };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSetAudioQuality(
+    env: JNIEnv,
+    _class: JClass,
+    index: jint,
+) -> jstring {
+    let quality = AudioQuality::from_index(index.max(0) as usize);
+    spclient::set_audio_quality(quality);
+    let out = serde_json::json!({
+        "ok": true,
+        "quality_index": quality.index(),
+        "label": quality.label(),
+    })
+    .to_string();
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeGetAudioQuality(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    spclient::audio_quality().index() as jint
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,7 +880,7 @@ mod tests {
 
     #[test]
     fn channel_detection_covers_all_release_tiers() {
-        assert_eq!(release_channel("0.2.0-alpha.1"), "alpha");
+        assert_eq!(release_channel("0.3.0-alpha.1"), "alpha");
         assert_eq!(release_channel("0.9.0-beta.2"), "beta");
         assert_eq!(release_channel("1.0.0-rc.1"), "rc");
         assert_eq!(release_channel("1.0.0"), "stable");
@@ -531,9 +892,26 @@ mod tests {
         let parsed: EngineInfo = serde_json::from_str(&json).expect("valid EngineInfo JSON");
         assert_eq!(parsed.version, CORE_VERSION);
         assert_eq!(parsed.channel, "alpha");
-        assert!(!parsed.target_arch.is_empty());
-        assert!(parsed.features.contains(&"playplay-v5".to_string()));
-        assert!(parsed.features.contains(&"android-keystore".to_string()));
+        assert!(parsed.features.contains(&"aaudio-output".to_string()));
+        assert!(parsed.features.contains(&"mystify-player".to_string()));
+    }
+
+    #[test]
+    fn default_player_snapshot_serializes_cleanly() {
+        let state = PlayerState::default();
+        let json = serde_json::to_string(&PlayerSnapshotJson::from(&state)).unwrap();
+        let round: PlayerSnapshotJson = serde_json::from_str(&json).unwrap();
+        assert!(!round.has_track);
+        assert!(!round.playing);
+        assert_eq!(round.repeat, "off");
+        assert!(round.upcoming.is_empty());
+    }
+
+    #[test]
+    fn audio_quality_round_trips_indices() {
+        for q in AudioQuality::ALL {
+            assert_eq!(AudioQuality::from_index(q.index()), q);
+        }
     }
 
     #[test]

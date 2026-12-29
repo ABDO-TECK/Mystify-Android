@@ -56,6 +56,27 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeVerifyPlayPlay(): String
 
+    @JvmStatic
+    private external fun nativePlayerSnapshot(): String
+
+    @JvmStatic
+    private external fun nativeLoadLikedTracks(limit: Int): String
+
+    @JvmStatic
+    private external fun nativePlayLikedAt(index: Int): String
+
+    @JvmStatic
+    private external fun nativePlayTrackUri(uri: String): String
+
+    @JvmStatic
+    private external fun nativePlayerCommand(action: String, value: Long): String
+
+    @JvmStatic
+    private external fun nativeSetAudioQuality(index: Int): String
+
+    @JvmStatic
+    private external fun nativeGetAudioQuality(): Int
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -127,5 +148,50 @@ object MystifyNative {
         runCatching {
             SimpleResult.parse(nativeVerifyPlayPlay(), detailKey = "protocol")
         }.getOrElse { SimpleResult(ok = false, error = it.message ?: "PlayPlay check failed") }
+    }
+
+    suspend fun playerSnapshot(): PlayerSnapshot = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext PlayerSnapshot()
+        runCatching { PlayerSnapshot.parse(nativePlayerSnapshot()) }.getOrDefault(PlayerSnapshot())
+    }
+
+    suspend fun loadLikedTracks(limit: Int = 50): LikedTracksResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext LikedTracksResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            LikedTracksResult.parse(nativeLoadLikedTracks(limit))
+        }.getOrElse { LikedTracksResult(ok = false, error = it.message ?: "Failed loading Liked Songs") }
+    }
+
+    suspend fun playLikedAt(index: Int): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            SimpleResult.parse(nativePlayLikedAt(index))
+        }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Playback failed") }
+    }
+
+    suspend fun playTrackUri(uri: String): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            SimpleResult.parse(nativePlayTrackUri(uri))
+        }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Playback failed") }
+    }
+
+    suspend fun playerCommand(action: String, value: Long = 0L): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            SimpleResult.parse(nativePlayerCommand(action, value))
+        }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Command failed") }
+    }
+
+    suspend fun setAudioQuality(index: Int): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            SimpleResult.parse(nativeSetAudioQuality(index), detailKey = "label")
+        }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Quality update failed") }
+    }
+
+    suspend fun getAudioQuality(): AudioQualityOption = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext AudioQualityOption.AUTO
+        runCatching { AudioQualityOption.fromIndex(nativeGetAudioQuality()) }.getOrDefault(AudioQualityOption.AUTO)
     }
 }

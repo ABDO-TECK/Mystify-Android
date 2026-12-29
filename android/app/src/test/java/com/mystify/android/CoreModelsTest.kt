@@ -1,13 +1,17 @@
 package com.mystify.android
 
+import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.DeviceCodeResult
 import com.mystify.android.core.InitResult
+import com.mystify.android.core.LikedTracksResult
+import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PollResult
 import com.mystify.android.core.PollStatus
 import com.mystify.android.core.ProxyConfig
 import com.mystify.android.core.ProxyMode
 import com.mystify.android.core.RestoreResult
 import com.mystify.android.core.SimpleResult
+import com.mystify.android.core.formatDurationMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -89,5 +93,77 @@ class CoreModelsTest {
         val ok = SimpleResult.parse("""{"ok":true,"protocol":"PlayPlay v5"}""", detailKey = "protocol")
         assertTrue(ok.ok)
         assertEquals("PlayPlay v5", ok.detail)
+    }
+
+    @Test
+    fun parsesPlayerSnapshotAndUpcomingQueue() {
+        val json = """
+            {
+              "has_track": true,
+              "context_uri": "spotify:collection:tracks",
+              "context_label": "Liked Songs",
+              "playing": true,
+              "paused": false,
+              "audio_loading": false,
+              "position_ms": 60000,
+              "duration_ms": 180000,
+              "volume": 0.75,
+              "shuffle": true,
+              "repeat": "context",
+              "format_label": "Ogg 320 kbps",
+              "sample_rate": 44100,
+              "audio_backend": "AAudio",
+              "error": null,
+              "can_undo": false,
+              "playback_generation": 4,
+              "now_playing": {
+                "uri": "spotify:track:1",
+                "title": "Midnight Song",
+                "artists": "Artist A",
+                "album": "Night Album",
+                "album_uri": "spotify:album:1",
+                "duration_ms": 180000,
+                "art_url": "https://i.scdn.co/image/abc",
+                "playable": true
+              },
+              "upcoming": [
+                {
+                  "index": 0,
+                  "source": "queue",
+                  "track": {
+                    "uri": "spotify:track:2",
+                    "title": "Next Song",
+                    "artists": "Artist B",
+                    "album": "Album B",
+                    "album_uri": "spotify:album:2",
+                    "duration_ms": 200000,
+                    "art_url": null,
+                    "playable": true
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val snap = PlayerSnapshot.parse(json)
+        assertTrue(snap.hasTrack)
+        assertTrue(snap.playing)
+        assertEquals("AAudio", snap.audioBackend)
+        assertEquals("Midnight Song", snap.nowPlaying?.title)
+        assertEquals(1f / 3f, snap.progressFraction, 0.01f)
+        assertEquals(1, snap.upcoming.size)
+        assertEquals("Next Song", snap.upcoming[0].track.title)
+        assertEquals("1:00", formatDurationMs(60_000L))
+    }
+
+    @Test
+    fun parsesLikedTracksAndAudioQuality() {
+        val liked = LikedTracksResult.parse(
+            """{"ok":true,"total":2,"tracks":[{"uri":"spotify:track:1","title":"One","artists":"A","duration_ms":120000,"playable":true}]}"""
+        )
+        assertTrue(liked.ok)
+        assertEquals(2, liked.total)
+        assertEquals(1, liked.tracks.size)
+        assertEquals(AudioQualityOption.LOSSLESS, AudioQualityOption.fromIndex(5))
+        assertEquals(AudioQualityOption.AUTO, AudioQualityOption.fromIndex(99))
     }
 }

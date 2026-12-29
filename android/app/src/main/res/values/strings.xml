@@ -42,5 +42,22 @@
     <string name="skin_mystify_flat">Mystify Flat</string>
     <string name="presets_section_title">Built-in themes (15)</string>
     <string name="preset_default">Default</string>
-    <string name="next_phase_label">Next: Phase 3 — Audio Playback, Queue &amp; MediaSession</string>
+    <string name="liked_songs_title">Liked Songs</string>
+    <string name="liked_songs_empty">No liked songs loaded yet. Tap refresh to load from Spotify.</string>
+    <string name="refresh">Refresh</string>
+    <string name="now_playing">Now Playing</string>
+    <string name="queue_title">Up Next</string>
+    <string name="queue_empty">Nothing else queued yet.</string>
+    <string name="clear_queue">Clear queue</string>
+    <string name="audio_quality_title">Streaming quality</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="action_repeat">Repeat</string>
+    <string name="notification_channel_name">Playback</string>
+    <string name="notification_channel_desc">Media controls for Mystify playback</string>
+    <string name="notification_ready">Ready to play</string>
+    <string name="next_phase_label">Next: Phase 4 — Home, Search, Library, Albums &amp; Playlists</string>
 </resources>

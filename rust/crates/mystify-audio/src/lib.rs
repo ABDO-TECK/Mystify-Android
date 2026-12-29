@@ -1,5 +1,7 @@
 //! Ogg Vorbis decoding and audio playback for the Rust Spotify engine.
 
+#[cfg(target_os = "android")]
+mod android_aaudio;
 pub mod eq;
 pub mod flac;
 pub mod growing;
@@ -8,7 +10,6 @@ mod loudness;
 mod mix;
 mod mp3;
 pub mod ogg;
-#[cfg(not(target_os = "android"))]
 pub mod playback;
 #[cfg(target_os = "linux")]
 mod pulse;
@@ -24,5 +25,4 @@ pub use loudness::Loudness;
 pub use mix::{Blend, Curve, CurvePoint, EqBlend, FilterBlend, VolumeBlend};
 pub use mp3::Mp3Stream;
 pub use ogg::{decode_ogg_vorbis, vorbis_info, DecodedAudio};
-#[cfg(not(target_os = "android"))]
 pub use playback::Player;

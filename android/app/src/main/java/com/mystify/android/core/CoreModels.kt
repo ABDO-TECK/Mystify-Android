@@ -204,3 +204,156 @@ data class SimpleResult(
         }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Invalid response") }
     }
 }
+
+enum class AudioQualityOption(val index: Int, val label: String, val detail: String) {
+    AUTO(0, "Automatic", "Adapts quality to your connection"),
+    LOW(1, "Low", "24 kbps"),
+    NORMAL(2, "Normal", "96 kbps"),
+    HIGH(3, "High", "160 kbps"),
+    VERY_HIGH(4, "Very High", "320 kbps"),
+    LOSSLESS(5, "Lossless", "Up to 24-bit FLAC");
+
+    companion object {
+        fun fromIndex(index: Int): AudioQualityOption =
+            entries.firstOrNull { it.index == index } ?: AUTO
+    }
+}
+
+data class TrackItem(
+    val uri: String,
+    val title: String,
+    val artists: String,
+    val album: String = "",
+    val albumUri: String = "",
+    val durationMs: Long = 0L,
+    val artUrl: String? = null,
+    val playable: Boolean = true,
+) {
+    companion object {
+        fun fromJson(obj: JSONObject): TrackItem = TrackItem(
+            uri = obj.optString("uri", ""),
+            title = obj.optString("title", ""),
+            artists = obj.optString("artists", ""),
+            album = obj.optString("album", ""),
+            albumUri = obj.optString("album_uri", ""),
+            durationMs = obj.optLong("duration_ms", 0L),
+            artUrl = if (obj.isNull("art_url")) null else obj.optString("art_url").takeIf { it.isNotEmpty() },
+            playable = obj.optBoolean("playable", true),
+        )
+    }
+}
+
+data class UpcomingTrack(
+    val index: Int,
+    val source: String,
+    val track: TrackItem,
+)
+
+data class PlayerSnapshot(
+    val hasTrack: Boolean = false,
+    val nowPlaying: TrackItem? = null,
+    val contextUri: String = "",
+    val contextLabel: String = "",
+    val playing: Boolean = false,
+    val paused: Boolean = false,
+    val audioLoading: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val volume: Float = 0.8f,
+    val shuffle: Boolean = false,
+    val repeat: String = "off",
+    val formatLabel: String = "",
+    val sampleRate: Int = 0,
+    val audioBackend: String = "",
+    val error: String? = null,
+    val canUndo: Boolean = false,
+    val playbackGeneration: Long = 0L,
+    val upcoming: List<UpcomingTrack> = emptyList(),
+) {
+    val progressFraction: Float
+        get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+    companion object {
+        fun parse(raw: String): PlayerSnapshot = runCatching {
+            val obj = JSONObject(raw)
+            val nowObj = obj.optJSONObject("now_playing")
+            val upcomingArr = obj.optJSONArray("upcoming")
+            val upcoming = buildList {
+                if (upcomingArr != null) {
+                    for (i in 0 until upcomingArr.length()) {
+                        val item = upcomingArr.optJSONObject(i) ?: continue
+                        val trackObj = item.optJSONObject("track") ?: continue
+                        add(
+                            UpcomingTrack(
+                                index = item.optInt("index", i),
+                                source = item.optString("source", "context"),
+                                track = TrackItem.fromJson(trackObj),
+                            )
+                        )
+                    }
+                }
+            }
+            PlayerSnapshot(
+                hasTrack = obj.optBoolean("has_track", false) && nowObj != null,
+                nowPlaying = nowObj?.let(TrackItem::fromJson),
+                contextUri = obj.optString("context_uri", ""),
+                contextLabel = obj.optString("context_label", ""),
+                playing = obj.optBoolean("playing", false),
+                paused = obj.optBoolean("paused", false),
+                audioLoading = obj.optBoolean("audio_loading", false),
+                positionMs = obj.optLong("position_ms", 0L),
+                durationMs = obj.optLong("duration_ms", 0L),
+                volume = obj.optDouble("volume", 0.8).toFloat().coerceIn(0f, 1f),
+                shuffle = obj.optBoolean("shuffle", false),
+                repeat = obj.optString("repeat", "off"),
+                formatLabel = obj.optString("format_label", ""),
+                sampleRate = obj.optInt("sample_rate", 0),
+                audioBackend = obj.optString("audio_backend", ""),
+                error = if (obj.isNull("error")) null else obj.optString("error").takeIf { it.isNotEmpty() },
+                canUndo = obj.optBoolean("can_undo", false),
+                playbackGeneration = obj.optLong("playback_generation", 0L),
+                upcoming = upcoming,
+            )
+        }.getOrDefault(PlayerSnapshot())
+    }
+}
+
+data class LikedTracksResult(
+    val ok: Boolean,
+    val total: Int = 0,
+    val tracks: List<TrackItem> = emptyList(),
+    val error: String? = null,
+) {
+    companion object {
+        fun parse(raw: String): LikedTracksResult = runCatching {
+            val obj = JSONObject(raw)
+            if (!obj.optBoolean("ok", false)) {
+                return@runCatching LikedTracksResult(
+                    ok = false,
+                    error = obj.optString("error").ifEmpty { "Failed loading Liked Songs" },
+                )
+            }
+            val arr = obj.optJSONArray("tracks")
+            val tracks = buildList {
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val t = arr.optJSONObject(i) ?: continue
+                        add(TrackItem.fromJson(t))
+                    }
+                }
+            }
+            LikedTracksResult(
+                ok = true,
+                total = obj.optInt("total", tracks.size),
+                tracks = tracks,
+            )
+        }.getOrElse { LikedTracksResult(ok = false, error = it.message ?: "Invalid liked tracks response") }
+    }
+}
+
+fun formatDurationMs(ms: Long): String {
+    val totalSec = (ms.coerceAtLeast(0L)) / 1000L
+    val mins = totalSec / 60L
+    val secs = totalSec % 60L
+    return "%d:%02d".format(mins, secs)
+}

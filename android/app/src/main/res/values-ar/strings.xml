@@ -42,5 +42,22 @@
     <string name="skin_mystify_flat">Mystify Flat</string>
     <string name="presets_section_title">الثيمات المدمجة (15)</string>
     <string name="preset_default">الافتراضي</string>
-    <string name="next_phase_label">التالي: المرحلة 3 — تشغيل الصوت والطابور وMediaSession</string>
+    <string name="liked_songs_title">الأغاني المعجب بها</string>
+    <string name="liked_songs_empty">لم يتم تحميل الأغاني بعد. اضغط تحديث للتحميل من Spotify.</string>
+    <string name="refresh">تحديث</string>
+    <string name="now_playing">يعمل الآن</string>
+    <string name="queue_title">التالي في الطابور</string>
+    <string name="queue_empty">الطابور فارغ حالياً.</string>
+    <string name="clear_queue">مسح الطابور</string>
+    <string name="audio_quality_title">جودة البث الصوتي</string>
+    <string name="action_play">تشغيل</string>
+    <string name="action_pause">إيقاف مؤقت</string>
+    <string name="action_next">التالي</string>
+    <string name="action_previous">السابق</string>
+    <string name="action_shuffle">عشوائي</string>
+    <string name="action_repeat">تكرار</string>
+    <string name="notification_channel_name">التشغيل</string>
+    <string name="notification_channel_desc">أزرار التحكم في تشغيل Mystify</string>
+    <string name="notification_ready">جاهز للتشغيل</string>
+    <string name="next_phase_label">التالي: المرحلة 4 — الرئيسية والبحث والمكتبة والألبومات والقوائم</string>
 </resources>

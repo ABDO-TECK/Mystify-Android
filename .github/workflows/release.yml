@@ -68,7 +68,7 @@ jobs:
           fi
           echo "Using NDK: $NDK_PATH"
           export ANDROID_NDK_HOME="$NDK_PATH"
-          cargo ndk \
+          cargo ndk -p 26 \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \
