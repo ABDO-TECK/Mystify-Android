@@ -324,7 +324,10 @@ fn build_active_auth_payload(
 ) -> serde_json::Value {
     spclient::set_account_free(product.eq_ignore_ascii_case("free"));
     let profile_json = ProfileJson::from(&profile);
-    let cache = mystify_core::AudioCache::new(user_data::data_dir().join("cache").join("audio"));
+    let cache = mystify_core::AudioCache::new(
+        user_data::data_dir().join("cache").join("audio"),
+        512 * 1024 * 1024,
+    );
     let player = Player::spawn_with(session.clone(), cache);
 
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
