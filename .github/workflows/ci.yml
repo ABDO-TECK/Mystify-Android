@@ -44,7 +44,9 @@ jobs:
           workspaces: rust
           key: android-ndk
 
-      - uses: taiki-e/install-action@cargo-ndk
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
 
       - name: Resolve Android NDK & build Rust JNI libraries
         working-directory: rust
