@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mystify</string>
+    <string name="welcome_title">مرحباً بك في Mystify</string>
+    <string name="welcome_subtitle">تحويل أصلي لأندرويد · واجهة Liquid Glass + نواة Rust</string>
+    <string name="phase_badge">المرحلة 1 · أساس Alpha</string>
+    <string name="skin_section_title">نمط الواجهة</string>
+    <string name="skin_liquid_glass">Liquid Glass</string>
+    <string name="skin_mystify_flat">Mystify Flat</string>
+    <string name="presets_section_title">الثيمات المدمجة (15)</string>
+    <string name="preset_default">الافتراضي</string>
+    <string name="rust_core_title">نواة Rust (JNI)</string>
+    <string name="rust_core_loaded">متصلة</string>
+    <string name="rust_core_fallback">غير متاحة</string>
+    <string name="next_phase_label">التالي: المرحلة 2 — تسجيل الدخول وPlayPlay والنواة</string>
+</resources>

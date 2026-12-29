@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mystify</string>
+    <string name="welcome_title">Welcome to Mystify</string>
+    <string name="welcome_subtitle">Native Android port · Liquid Glass UI + Shared Rust Core</string>
+    <string name="phase_badge">Phase 1 · Alpha Foundation</string>
+    <string name="skin_section_title">Interface layout</string>
+    <string name="skin_liquid_glass">Liquid Glass</string>
+    <string name="skin_mystify_flat">Mystify Flat</string>
+    <string name="presets_section_title">Built-in themes (15)</string>
+    <string name="preset_default">Default</string>
+    <string name="rust_core_title">Rust Core (JNI)</string>
+    <string name="rust_core_loaded">Connected</string>
+    <string name="rust_core_fallback">Unavailable</string>
+    <string name="next_phase_label">Next: Phase 2 — Auth, PlayPlay &amp; Core API</string>
+</resources>
