@@ -49,7 +49,7 @@ impl From<&actions::UserProfile> for ProfileJson {
             } else {
                 p.display_name.clone()
             },
-            avatar_url: p.avatar.best_url().map(str::to_string),
+            avatar_url: p.avatar.best_url(),
         }
     }
 }
@@ -292,6 +292,7 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeInit(
         let tz = get_string(&mut env, &time_zone_name).unwrap_or_default();
         let lang = get_string(&mut env, &accept_language).unwrap_or_default();
 
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         user_data::set_data_dir(PathBuf::from(dir));
         login::android_crypto::set_storage_key(key);
