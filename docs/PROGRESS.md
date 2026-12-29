@@ -1,15 +1,17 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة الحالية:** المرحلة 7 (`v0.7.0-alpha.1` — Alpha) ⏳ جارٍ التحقق على GitHub Actions
+- **المرحلة المكتملة:** المرحلة 7 (`v0.7.0-alpha.1` — Alpha) ✅
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 7:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.7.0-alpha.1 (`Pre-release`)
+- **حالة CI:** ✅ أخضر (`Rust Core Tests` 1m52s + `Android NDK + Compose Build & Test` 2m58s — Run `52614328592`)
+- **حالة Release:** ✅ منشور (`Mystify-Android-0.7.0-alpha.1-debug.apk` 80.2 MiB, `Mystify-Android-0.7.0-alpha.1-release-unsigned.apk` 74.1 MiB, `SHA256SUMS.txt` — Run `52614336289`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
 
 ---
 
 ## المرحلة 7 — `v0.7.0-alpha.1` (التنزيلات أوفلاين، الملفات المحلية SAF، Quick Discover، AI DJ، نشاط الأصدقاء، What's New والإحصائيات)
-- **الحالة:** ⏳ قيد البناء والاختبار على GitHub Actions
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (من المحاولة الأولى)
 - **ما تم تنفيذه:**
   - إنشاء `offline_bridge.rs` في `mystify-android`: ملخّص التنزيلات الأوفلاين وحساب حجم `pinned/`، تصدير الصوت المفكك التشفير (`.ogg`/`.flac`)، تحويل نشاط الأصدقاء، وحساب تواريخ UTC لـ What's New.
   - إضافة **12 دالة JNI جديدة** في `lib.rs` (التنزيلات، تثبيت المقاطع، الحذف، التشغيل أوفلاين، التصدير، فحص الملفات المحلية، الاستكشاف السريع، AI DJ والمجموعة التالية، نشاط الأصدقاء، وجديد الفنانين) مع دعم قراءة القوائم من `OfflineManifest` تلقائياً عند انقطاع الإنترنت.
@@ -17,6 +19,8 @@
   - إنشاء `Phase7Models.kt` (نماذج التحليل + محرّك سجل الاستماع المحلي `HistoryStore` حتى 1500 عملية تشغيل وحساب `ListeningStatsSummary`).
   - بناء جميع شاشات المرحلة 7 في `Phase7Screens.kt` (التنزيلات، الملفات المحلية، Quick Discover، AI DJ، الأصدقاء، What's New، والإحصائيات) وربطها في شريط الوصول السريع بـ `HomeScreen.kt` وزر التنزيل بـ `DetailScreens.kt` وخيار التصدير بـ `ActionSheets.kt`.
   - إضافة اختبارات `Phase7ModelsTest.kt` واختبارات Rust في `offline_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
+- **أين توقفنا:** انتهينا بالكامل من المرحلة 7 ونُشر إصدار `v0.7.0-alpha.1` (`Pre-release`)، والنسخة المحلية متزامنة بالكامل مع `origin/main` على GitHub.
+- **الخطوة القادمة:** **المرحلة 8 (`v0.8.0-alpha.1`)** — **Spotify Connect**، **Google Cast / UPnP / DLNA / Sonos**، **12 Gallery Themes** ومحرر الثيمات وCSS، صندوق **QuickJS** للإضافات، الإعدادات المبوبة والبحث، والترجمة متعددة اللغات وتقارير الأعطال (آخر مرحلة قبل الدخول في **Beta**).
 
 ---
 
