@@ -46,6 +46,24 @@ android {
         buildConfig = true
     }
 
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = false
+        warning += setOf("MissingTranslation")
+        error += setOf(
+            "ExportedReceiver",
+            "ExportedContentProvider",
+            "UnsafeIntentLaunch",
+            "TrustAllX509TrustManager",
+            "AllowBackup",
+            "NetworkSecurityConfig",
+            "SetJavaScriptEnabled",
+            "FullBackupContent",
+            "MissingIntentFilterForMediaSearch",
+            "MissingOnPlayFromSearch",
+        )
+    }
+
     sourceSets {
         getByName("main") {
             jniLibs.srcDirs("src/main/jniLibs")

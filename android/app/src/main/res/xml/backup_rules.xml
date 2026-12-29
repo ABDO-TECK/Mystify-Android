@@ -4,5 +4,4 @@
     <exclude domain="file" path="session.json" />
     <exclude domain="file" path="proxy.json" />
     <exclude domain="file" path="crash_reports/" />
-    <exclude domain="cache" path="." />
 </full-backup-content>

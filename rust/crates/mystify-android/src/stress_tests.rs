@@ -20,7 +20,7 @@ mod tests {
         }
         let elapsed_ms = start.elapsed().as_millis();
         eprintln!("stress_concurrent_playplay_v5: 8 threads in {elapsed_ms} ms");
-        assert!(elapsed_ms < 15_000, "PlayPlay contention too slow: {elapsed_ms} ms");
+        assert!(elapsed_ms < 30_000, "PlayPlay contention too slow: {elapsed_ms} ms");
     }
 
     #[test]

@@ -163,6 +163,22 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                     serviceScope.launch { MystifyNative.playerCommand("seek", pos) }
                 }
 
+                override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+                    val q = query?.trim()?.take(160).orEmpty()
+                    if (q.isEmpty()) {
+                        onPlay()
+                        return
+                    }
+                    requestFocus()
+                    serviceScope.launch {
+                        val results = MystifyNative.search(q)
+                        val firstTrackUri = results.topTrack?.uri ?: results.tracks.firstOrNull()?.uri
+                        if (!firstTrackUri.isNullOrEmpty()) {
+                            MystifyNative.playTrackUri(firstTrackUri)
+                        }
+                    }
+                }
+
                 override fun onStop() {
                     resumeOnFocusGain = false
                     serviceScope.launch {

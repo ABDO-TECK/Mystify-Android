@@ -1,5 +1,6 @@
 package com.mystify.android.playback
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -48,12 +49,17 @@ class MystifyQuickTileService : TileService() {
                         )
                         startActivityAndCollapse(pi)
                     } else {
-                        @Suppress("DEPRECATION")
-                        startActivityAndCollapse(launchIntent)
+                        launchTileActivityLegacy(launchIntent)
                     }
                 }
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun launchTileActivityLegacy(intent: Intent) {
+        startActivityAndCollapse(intent)
     }
 
     override fun onDestroy() {
