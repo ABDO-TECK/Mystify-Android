@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">首页</string>
+    <string name="nav_search">搜索</string>
+    <string name="nav_library">音乐库</string>
+    <string name="nav_account">账户</string>
+    <string name="back">返回</string>
+    <string name="cancel">取消</string>
+    <string name="refresh">刷新</string>
+    <string name="lyrics_title">歌词</string>
+    <string name="queue_title">播放队列</string>
+    <string name="p8_settings_title">设置</string>
+    <string name="p8_cast_title">设备与投屏</string>
+    <string name="p8_theme_studio_title">主题工坊</string>
+    <string name="p8_plugins_title">插件</string>
+    <string name="p8_language_title">应用语言</string>
+    <string name="p8_tab_appearance">外观</string>
+    <string name="p8_tab_audio">音频</string>
+    <string name="p8_tab_devices">设备</string>
+    <string name="p8_tab_plugins">插件</string>
+    <string name="p8_tab_language">语言</string>
+    <string name="p8_tab_diagnostics">诊断</string>
+</resources>

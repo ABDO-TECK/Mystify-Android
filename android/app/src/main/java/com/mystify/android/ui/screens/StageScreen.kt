@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -116,6 +117,7 @@ fun StageScreen(
     transitions: TransitionsSettings,
     sleepTimer: SleepTimerMode,
     onDismiss: () -> Unit,
+    onOpenCast: () -> Unit,
     onCommand: (String, Long) -> Unit,
     onSelectQuality: (AudioQualityOption) -> Unit,
     onToggleFurigana: () -> Unit,
@@ -336,10 +338,10 @@ fun StageScreen(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(if (showAudioStudio || eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off) colors.accent.copy(alpha = 0.24f) else colors.tone(0.10f))
                                 .clickable { showAudioStudio = true },
@@ -349,13 +351,29 @@ fun StageScreen(
                                 imageVector = Icons.Rounded.Tune,
                                 contentDescription = stringResource(R.string.audio_studio_title),
                                 tint = if (eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off) colors.accent else colors.text,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(colors.tone(0.10f))
+                                .clickable(onClick = onOpenCast),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Cast,
+                                contentDescription = stringResource(R.string.p8_cast_title),
+                                tint = colors.text,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(if (activeView == StageView.LYRICS) colors.accent else colors.tone(0.10f))
                                 .clickable {
@@ -367,13 +385,13 @@ fun StageScreen(
                                 imageVector = Icons.Rounded.Lyrics,
                                 contentDescription = stringResource(R.string.lyrics_title),
                                 tint = if (activeView == StageView.LYRICS) colors.ink else colors.text,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(if (activeView == StageView.QUEUE) colors.accent else colors.tone(0.10f))
                                 .clickable {
@@ -385,7 +403,7 @@ fun StageScreen(
                                 imageVector = Icons.Rounded.QueueMusic,
                                 contentDescription = stringResource(R.string.queue_title),
                                 tint = if (activeView == StageView.QUEUE) colors.ink else colors.text,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }

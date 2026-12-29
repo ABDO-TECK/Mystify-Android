@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_search">Rechercher</string>
+    <string name="nav_library">Bibliothèque</string>
+    <string name="nav_account">Compte</string>
+    <string name="back">Retour</string>
+    <string name="cancel">Annuler</string>
+    <string name="refresh">Actualiser</string>
+    <string name="lyrics_title">Paroles</string>
+    <string name="queue_title">À suivre</string>
+    <string name="p8_settings_title">Paramètres</string>
+    <string name="p8_cast_title">Appareils et Cast</string>
+    <string name="p8_theme_studio_title">Studio de thèmes</string>
+    <string name="p8_plugins_title">Extensions</string>
+    <string name="p8_language_title">Langue de l’application</string>
+    <string name="p8_tab_appearance">Apparence</string>
+    <string name="p8_tab_audio">Audio</string>
+    <string name="p8_tab_devices">Appareils</string>
+    <string name="p8_tab_plugins">Extensions</string>
+    <string name="p8_tab_language">Langue</string>
+    <string name="p8_tab_diagnostics">Diagnostics</string>
+</resources>

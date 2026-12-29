@@ -26,14 +26,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -88,6 +91,10 @@ fun AccountHubScreen(
     coreVersion: String?,
     bottomPadding: Dp,
     onOpenLikedSongs: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenCast: () -> Unit,
+    onOpenThemeStudio: () -> Unit,
+    onOpenPlugins: () -> Unit,
     onDynamicAccentChange: (Boolean) -> Unit,
     onCanvasChange: (Boolean) -> Unit,
     onVisualizerChange: (Boolean) -> Unit,
@@ -273,6 +280,45 @@ fun AccountHubScreen(
                     modifier = Modifier.size(16.dp),
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(look.gap))
+
+        // Phase 8 Quick Hub Cards: Settings, Devices & Cast, Theme Studio, Plugins
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HubQuickCard(
+                icon = Icons.Rounded.Settings,
+                label = stringResource(R.string.p8_settings_title),
+                onClick = onOpenSettings,
+                modifier = Modifier.weight(1f),
+            )
+            HubQuickCard(
+                icon = Icons.Rounded.Cast,
+                label = stringResource(R.string.p8_cast_title),
+                onClick = onOpenCast,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HubQuickCard(
+                icon = Icons.Rounded.Palette,
+                label = stringResource(R.string.p8_theme_studio_title),
+                onClick = onOpenThemeStudio,
+                modifier = Modifier.weight(1f),
+            )
+            HubQuickCard(
+                icon = Icons.Rounded.Extension,
+                label = stringResource(R.string.p8_plugins_title),
+                onClick = onOpenPlugins,
+                modifier = Modifier.weight(1f),
+            )
         }
 
         Spacer(modifier = Modifier.height(look.gap))
@@ -521,6 +567,34 @@ fun AccountHubScreen(
             color = colors.faint,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun HubQuickCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMystifyColors.current
+    LiquidGlassSurface(
+        modifier = modifier.clickable(onClick = onClick),
+        padding = 14.dp,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

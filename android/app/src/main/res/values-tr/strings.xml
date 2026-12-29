@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">Ana Sayfa</string>
+    <string name="nav_search">Ara</string>
+    <string name="nav_library">Kitaplık</string>
+    <string name="nav_account">Hesap</string>
+    <string name="back">Geri</string>
+    <string name="cancel">İptal</string>
+    <string name="refresh">Yenile</string>
+    <string name="lyrics_title">Sözler</string>
+    <string name="queue_title">Sıradaki</string>
+    <string name="p8_settings_title">Ayarlar</string>
+    <string name="p8_cast_title">Cihazlar ve Cast</string>
+    <string name="p8_theme_studio_title">Tema Stüdyosu</string>
+    <string name="p8_plugins_title">Eklentiler</string>
+    <string name="p8_language_title">Uygulama Dili</string>
+    <string name="p8_tab_appearance">Görünüm</string>
+    <string name="p8_tab_audio">Ses</string>
+    <string name="p8_tab_devices">Cihazlar</string>
+    <string name="p8_tab_plugins">Eklentiler</string>
+    <string name="p8_tab_language">Dil</string>
+    <string name="p8_tab_diagnostics">Tanılama</string>
+</resources>

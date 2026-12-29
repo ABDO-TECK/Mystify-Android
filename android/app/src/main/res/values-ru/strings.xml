@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">Главная</string>
+    <string name="nav_search">Поиск</string>
+    <string name="nav_library">Медиатека</string>
+    <string name="nav_account">Аккаунт</string>
+    <string name="back">Назад</string>
+    <string name="cancel">Отмена</string>
+    <string name="refresh">Обновить</string>
+    <string name="lyrics_title">Текст</string>
+    <string name="queue_title">Далее</string>
+    <string name="p8_settings_title">Настройки</string>
+    <string name="p8_cast_title">Устройства и Cast</string>
+    <string name="p8_theme_studio_title">Студия тем</string>
+    <string name="p8_plugins_title">Плагины</string>
+    <string name="p8_language_title">Язык приложения</string>
+    <string name="p8_tab_appearance">Оформление</string>
+    <string name="p8_tab_audio">Звук</string>
+    <string name="p8_tab_devices">Устройства</string>
+    <string name="p8_tab_plugins">Плагины</string>
+    <string name="p8_tab_language">Язык</string>
+    <string name="p8_tab_diagnostics">Диагностика</string>
+</resources>

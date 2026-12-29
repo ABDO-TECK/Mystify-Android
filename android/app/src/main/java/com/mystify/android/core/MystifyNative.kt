@@ -179,6 +179,30 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeLoadWhatsNew(days: Int): String
 
+    @JvmStatic
+    private external fun nativeListConnectDevices(): String
+
+    @JvmStatic
+    private external fun nativeTransferConnect(deviceId: String, play: Boolean): String
+
+    @JvmStatic
+    private external fun nativeConnectCommand(command: String, value: Long, deviceId: String): String
+
+    @JvmStatic
+    private external fun nativeDiscoverLanDevices(timeoutMs: Int): String
+
+    @JvmStatic
+    private external fun nativeStartCastSpeaker(speakerId: String): String
+
+    @JvmStatic
+    private external fun nativeCastUpnpTrack(deviceId: String): String
+
+    @JvmStatic
+    private external fun nativeUpnpCommand(action: String, value: Long): String
+
+    @JvmStatic
+    private external fun nativeGetCastStatus(): String
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -498,5 +522,52 @@ object MystifyNative {
         if (!isLoaded) return@withContext WhatsNewResult(ok = false, error = "Rust core not loaded")
         runCatching { WhatsNewResult.parse(nativeLoadWhatsNew(days)) }
             .getOrElse { WhatsNewResult(ok = false, error = it.message ?: "What's New load failed") }
+    }
+
+    suspend fun listConnectDevices(): ConnectDevicesResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext ConnectDevicesResult(ok = false, error = "Rust core not loaded")
+        runCatching { ConnectDevicesResult.parse(nativeListConnectDevices()) }
+            .getOrElse { ConnectDevicesResult(ok = false, error = it.message ?: "Connect devices failed") }
+    }
+
+    suspend fun transferConnect(deviceId: String, play: Boolean = true): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeTransferConnect(deviceId, play)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Transfer failed") }
+    }
+
+    suspend fun connectCommand(command: String, value: Long = 0L, deviceId: String = ""): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeConnectCommand(command, value, deviceId)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Remote command failed") }
+    }
+
+    suspend fun discoverLanDevices(timeoutMs: Int = 2500): LanDevicesResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext LanDevicesResult(ok = false, error = "Rust core not loaded")
+        runCatching { LanDevicesResult.parse(nativeDiscoverLanDevices(timeoutMs)) }
+            .getOrElse { LanDevicesResult(ok = false, error = it.message ?: "LAN scan failed") }
+    }
+
+    suspend fun startCastSpeaker(speakerId: String): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeStartCastSpeaker(speakerId), detailKey = "name") }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Cast launch failed") }
+    }
+
+    suspend fun castUpnpTrack(deviceId: String): CastSessionStatus = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext CastSessionStatus(error = "Rust core not loaded")
+        runCatching { CastSessionStatus.parse(nativeCastUpnpTrack(deviceId)) }
+            .getOrElse { CastSessionStatus(error = it.message ?: "UPnP cast failed") }
+    }
+
+    suspend fun upnpCommand(action: String, value: Long = 0L): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeUpnpCommand(action, value)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "UPnP command failed") }
+    }
+
+    suspend fun getCastStatus(): CastSessionStatus = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext CastSessionStatus()
+        runCatching { CastSessionStatus.parse(nativeGetCastStatus()) }.getOrDefault(CastSessionStatus())
     }
 }

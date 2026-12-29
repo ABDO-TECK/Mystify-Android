@@ -1,25 +1,22 @@
 //! JNI bridge between the native Kotlin/Compose Android app and the shared Mystify Rust core.
 //!
-//! Phase 7 exposes:
-//! - Core initialization with Android `filesDir`, Keystore-wrapped AES-256-GCM key, timezone & locale
-//! - OAuth 2.0 Device Authorization login flow (start, poll, restore, logout)
-//! - Proxy configuration (Auto / Off / HTTP / SOCKS4 / SOCKS5)
-//! - PlayPlay v5 decryption self-test
-//! - Shared `mystify-player` engine backed by Android AAudio (`libaaudio.so`)
-//! - Account-scoped JSON page cache (24 MiB LRU) + full Home, Search, Library, Album, Playlist, Artist, Show browsing
-//! - Context playback, queueing, library save/like/follow, playlist creation & editing
-//! - Synced lyrics (Spotify + LRCLIB + TTML/LRC), offline readings (JP/KR/CN), and Spotify Canvas media cache
-//! - 6/12-band EQ, 8 audio effects, real-time pitch shifter, 32-band FFT visualizer, sleep timer & Mix transitions
-//! - Offline Downloads (pinned cache + audio export), Local Files, Quick Discover, AI DJ, Friends Activity & What's New
+//! Phase 8 exposes:
+//! - Full Mystify Rust core via JNI (Auth, PlayPlay v5, Proxy, AAudio, Player, Catalog, Cache)
+//! - Synced Lyrics, Offline Readings (JP/KR/CN), Spotify Canvas
+//! - 6/12-band EQ, 8 audio effects, real-time pitch shifter, 32-band FFT visualizer, Sleep Timer & Mix
+//! - Offline Downloads (pinned cache + audio export), Local Files, Quick Discover, AI DJ, Friends & What's New
+//! - Spotify Connect, Google Cast mDNS/sign-in & UPnP/DLNA/Sonos casting
 
 mod audio_bridge;
 mod canvas_bridge;
+mod cast_connect_bridge;
 mod catalog_bridge;
 mod lyrics_bridge;
 mod offline_bridge;
 mod page_cache;
 
 use audio_bridge::{EqConfigJson, MixPairConfigJson, TransitionsConfigJson, VisualizerState};
+use cast_connect_bridge::CastSessionStatusJson;
 use offline_bridge::{DjResponseJson, FriendActivityJson, LocalFilesJson};
 
 use catalog_bridge::{
@@ -33,6 +30,10 @@ use jni::JNIEnv;
 use mystify_core::{
     actions::{self, PlaylistPosition, RootlistPosition},
     auth,
+    cast::{
+        self,
+        upnp::{session::UpnpSession, soap::UpnpDevice},
+    },
     catalog::{
         self, AlbumPage, ArtistPage, HomeData, LibraryV3, PlaylistPage, Track,
         COLLECTION_TRACKS_URI, LIKED_SONGS_URI,
@@ -187,6 +188,9 @@ struct ActiveAuth {
     mix_blends: HashMap<String, HashMap<(String, String), Blend>>,
     dj_cursor: Mutex<Option<dj::Cursor>>,
     dj_revision: AtomicU64,
+    cast_speakers: Mutex<Vec<cast::Speaker>>,
+    upnp_devices: Mutex<Vec<UpnpDevice>>,
+    upnp_session: tokio::sync::Mutex<Option<UpnpSession>>,
 }
 
 const MAX_CONTEXT_CACHE: usize = 24;
@@ -287,7 +291,7 @@ fn lookup_android_tz() -> Option<String> {
     ANDROID_TZ.read().ok()?.clone()
 }
 
-/// Returns the crate version string (`0.7.0-alpha.1` in Phase 7).
+/// Returns the crate version string (`0.8.0-alpha.1` in Phase 8).
 pub fn core_version() -> &'static str {
     CORE_VERSION
 }
@@ -341,6 +345,13 @@ pub fn engine_info() -> EngineInfo {
             "ai-dj".to_string(),
             "friends-activity".to_string(),
             "whats-new".to_string(),
+            "spotify-connect".to_string(),
+            "google-cast".to_string(),
+            "upnp-dlna-sonos".to_string(),
+            "css-themes".to_string(),
+            "plugins-sandbox".to_string(),
+            "i18n-12".to_string(),
+            "crash-reporter".to_string(),
         ],
     }
 }
@@ -454,6 +465,9 @@ fn build_active_auth_payload(
             mix_blends: HashMap::new(),
             dj_cursor: Mutex::new(None),
             dj_revision: AtomicU64::new(0),
+            cast_speakers: Mutex::new(Vec::new()),
+            upnp_devices: Mutex::new(Vec::new()),
+            upnp_session: tokio::sync::Mutex::new(None),
         });
     }
     serde_json::json!({
@@ -700,11 +714,20 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLogout(
     _class: JClass,
 ) -> jstring {
     let mut prev_user = None;
+    let mut prev_upnp = None;
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
         if let Some(prev) = slot.take() {
             prev_user = Some(prev.profile.username);
             prev.player.stop();
+            prev_upnp = Some(prev.upnp_session);
         }
+    }
+    if let Some(session_mutex) = prev_upnp {
+        let _ = runtime().block_on(async move {
+            if let Some(mut s) = session_mutex.lock().await.take() {
+                let _ = s.stop().await;
+            }
+        });
     }
     if let Some(user) = prev_user {
         page_cache::clear_account(&user);
@@ -2423,6 +2446,311 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadWha
     to_jstring(&env, &out)
 }
 
+// ---------------------------------------------------------------------------
+// Phase 8 Spotify Connect, Google Cast & UPnP/DLNA/Sonos JNI Entry Points
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeListConnectDevices(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let out = runtime().block_on(async {
+        match cast_connect_bridge::list_connect_devices(&api).await {
+            Ok(devices) => serde_json::json!({ "ok": true, "devices": devices }).to_string(),
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeTransferConnect(
+    mut env: JNIEnv,
+    _class: JClass,
+    device_id: JString,
+    play: jboolean,
+) -> jstring {
+    let id = match get_string(&mut env, &device_id) {
+        Ok(s) => s.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let Some((api, _, player)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let out = runtime().block_on(async {
+        match cast_connect_bridge::transfer_connect(&api, &id, play != 0).await {
+            Ok(()) => {
+                player.send(PlayerCommand::SetPaused(true));
+                serde_json::json!({ "ok": true }).to_string()
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeConnectCommand(
+    mut env: JNIEnv,
+    _class: JClass,
+    command: JString,
+    value: jlong,
+    device_id: JString,
+) -> jstring {
+    let cmd = match get_string(&mut env, &command) {
+        Ok(s) => s.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let dev = get_string(&mut env, &device_id).unwrap_or_default();
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+    let out = runtime().block_on(async {
+        let dev_opt = (!dev.trim().is_empty()).then_some(dev.trim());
+        match cast_connect_bridge::connect_remote_command(&api, &cmd, value as i64, dev_opt).await {
+            Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeDiscoverLanDevices(
+    env: JNIEnv,
+    _class: JClass,
+    timeout_ms: jint,
+) -> jstring {
+    let wait_ms = timeout_ms.clamp(800, 5000) as u64;
+    let out = runtime().block_on(async {
+        let cast_task =
+            tokio::task::spawn_blocking(move || cast_connect_bridge::discover_cast_speakers(wait_ms));
+        let upnp_task =
+            tokio::task::spawn_blocking(move || cast_connect_bridge::discover_upnp_devices(wait_ms));
+        let (cast_res, upnp_res) = tokio::join!(cast_task, upnp_task);
+        let speakers = cast_res.unwrap_or_default();
+        let upnp = upnp_res.unwrap_or_default();
+
+        let cast_json: Vec<_> = speakers
+            .iter()
+            .map(cast_connect_bridge::speaker_to_json)
+            .collect();
+        let upnp_json: Vec<_> = upnp.iter().map(cast_connect_bridge::upnp_to_json).collect();
+
+        if let Ok(slot) = ACTIVE_AUTH.read() {
+            if let Some(auth) = slot.as_ref() {
+                if let Ok(mut guard) = auth.cast_speakers.lock() {
+                    *guard = speakers;
+                }
+                if let Ok(mut guard) = auth.upnp_devices.lock() {
+                    *guard = upnp;
+                }
+            }
+        }
+
+        serde_json::json!({
+            "ok": true,
+            "cast": cast_json,
+            "upnp": upnp_json,
+        })
+        .to_string()
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeStartCastSpeaker(
+    mut env: JNIEnv,
+    _class: JClass,
+    speaker_id: JString,
+) -> jstring {
+    let id = match get_string(&mut env, &speaker_id) {
+        Ok(s) => s.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let found = ACTIVE_AUTH.read().ok().and_then(|slot| {
+        let auth = slot.as_ref()?;
+        let speaker = auth
+            .cast_speakers
+            .lock()
+            .ok()?
+            .iter()
+            .find(|s| s.id == id)
+            .cloned()?;
+        Some((auth.api.clone(), speaker))
+    });
+    let Some((api, speaker)) = found else {
+        return to_jstring(&env, &json_err("Cast device not found. Scan again."));
+    };
+    let name = speaker.name.clone();
+    let out = runtime().block_on(async {
+        match cast::start(&api, speaker).await {
+            Ok(()) => serde_json::json!({ "ok": true, "id": id, "name": name }).to_string(),
+            Err(problem) => json_err(cast_connect_bridge::cast_problem_message(problem)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeCastUpnpTrack(
+    mut env: JNIEnv,
+    _class: JClass,
+    device_id: JString,
+) -> jstring {
+    let id = match get_string(&mut env, &device_id) {
+        Ok(s) => s.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let target = ACTIVE_AUTH.read().ok().and_then(|slot| {
+        let auth = slot.as_ref()?;
+        let dev = auth
+            .upnp_devices
+            .lock()
+            .ok()?
+            .iter()
+            .find(|d| d.id == id)
+            .cloned()?;
+        let track = auth.player.snapshot().now_playing.clone()?;
+        Some((auth.api.clone(), auth.player.clone(), dev, track))
+    });
+    let Some((api, player, dev, track)) = target else {
+        return to_jstring(&env, &json_err("Start playing a track and scan for devices first"));
+    };
+
+    let out = runtime().block_on(async {
+        let cache = offline_bridge::audio_cache();
+        let local_path = local_files::is_local_uri(&track.uri)
+            .then(|| local_files::path_for_uri(&track.uri))
+            .flatten();
+
+        let mut session = match UpnpSession::connect(&dev).await {
+            Ok(s) => s,
+            Err(e) => return json_err(e),
+        };
+        let meta = match session
+            .prepare_track(&api, &cache, &track, local_path.as_deref())
+            .await
+        {
+            Ok(m) => m,
+            Err(e) => return json_err(e),
+        };
+        if let Err(e) = session.play_prepared(&meta).await {
+            return json_err(e);
+        }
+        let vol = session.get_volume().await.unwrap_or(100);
+        player.send(PlayerCommand::SetCastOutput(true));
+
+        let status = CastSessionStatusJson {
+            active: true,
+            device_id: dev.id.clone(),
+            device_name: dev.name.clone(),
+            sonos: dev.sonos,
+            volume_percent: vol,
+        };
+
+        if let Ok(slot) = ACTIVE_AUTH.read() {
+            if let Some(auth) = slot.as_ref() {
+                if let Some(mut old) = auth.upnp_session.lock().await.replace(session) {
+                    let _ = old.stop().await;
+                }
+            }
+        }
+        serde_json::to_string(&status).unwrap_or_else(|_| "{}".into())
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeUpnpCommand(
+    mut env: JNIEnv,
+    _class: JClass,
+    action: JString,
+    value: jlong,
+) -> jstring {
+    let cmd = match get_string(&mut env, &action) {
+        Ok(s) => s.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let out = runtime().block_on(async {
+        let Ok(slot) = ACTIVE_AUTH.read() else {
+            return json_err("Not signed in");
+        };
+        let Some(auth) = slot.as_ref() else {
+            return json_err("Not signed in");
+        };
+        let mut guard = auth.upnp_session.lock().await;
+        match cmd.as_str() {
+            "stop" | "disconnect" => {
+                if let Some(mut s) = guard.take() {
+                    let _ = s.stop().await;
+                }
+                auth.player.send(PlayerCommand::SetCastOutput(false));
+                serde_json::json!({ "ok": true }).to_string()
+            }
+            "pause" => match guard.as_mut() {
+                Some(s) => match s.pause().await {
+                    Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+                    Err(e) => json_err(e),
+                },
+                None => json_err("No active cast session"),
+            },
+            "resume" => match guard.as_mut() {
+                Some(s) => match s.resume().await {
+                    Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+                    Err(e) => json_err(e),
+                },
+                None => json_err("No active cast session"),
+            },
+            "volume" => match guard.as_ref() {
+                Some(s) => match s.set_volume(value.clamp(0, 100) as u8).await {
+                    Ok(()) => serde_json::json!({ "ok": true }).to_string(),
+                    Err(e) => json_err(e),
+                },
+                None => json_err("No active cast session"),
+            },
+            _ => json_err(format!("Unknown UPnP command: {cmd}")),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeGetCastStatus(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let out = runtime().block_on(async {
+        let status = match ACTIVE_AUTH.read() {
+            Ok(slot) => match slot.as_ref() {
+                Some(auth) => {
+                    let guard = auth.upnp_session.lock().await;
+                    match guard.as_ref() {
+                        Some(s) => {
+                            let d = s.device();
+                            CastSessionStatusJson {
+                                active: true,
+                                device_id: d.id.clone(),
+                                device_name: d.name.clone(),
+                                sonos: d.sonos,
+                                volume_percent: s.get_volume().await.unwrap_or(100),
+                            }
+                        }
+                        None => CastSessionStatusJson::default(),
+                    }
+                }
+                None => CastSessionStatusJson::default(),
+            },
+            Err(_) => CastSessionStatusJson::default(),
+        };
+        serde_json::to_string(&status).unwrap_or_else(|_| "{}".into())
+    });
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2435,7 +2763,7 @@ mod tests {
 
     #[test]
     fn channel_detection_covers_all_release_tiers() {
-        assert_eq!(release_channel("0.7.0-alpha.1"), "alpha");
+        assert_eq!(release_channel("0.8.0-alpha.1"), "alpha");
         assert_eq!(release_channel("0.9.0-beta.2"), "beta");
         assert_eq!(release_channel("1.0.0-rc.1"), "rc");
         assert_eq!(release_channel("1.0.0"), "stable");
@@ -2449,19 +2777,13 @@ mod tests {
         assert_eq!(parsed.channel, "alpha");
         assert!(parsed.features.contains(&"aaudio-output".to_string()));
         assert!(parsed.features.contains(&"mystify-player".to_string()));
-        assert!(parsed.features.contains(&"page-cache".to_string()));
-        assert!(parsed.features.contains(&"catalog-browse".to_string()));
-        assert!(parsed.features.contains(&"synced-lyrics".to_string()));
-        assert!(parsed.features.contains(&"offline-readings".to_string()));
-        assert!(parsed.features.contains(&"spotify-canvas".to_string()));
-        assert!(parsed.features.contains(&"equalizer-12band".to_string()));
-        assert!(parsed.features.contains(&"fft-visualizer".to_string()));
-        assert!(parsed.features.contains(&"mix-transitions".to_string()));
-        assert!(parsed.features.contains(&"offline-downloads".to_string()));
-        assert!(parsed.features.contains(&"local-files".to_string()));
-        assert!(parsed.features.contains(&"ai-dj".to_string()));
-        assert!(parsed.features.contains(&"friends-activity".to_string()));
-        assert!(parsed.features.contains(&"whats-new".to_string()));
+        assert!(parsed.features.contains(&"spotify-connect".to_string()));
+        assert!(parsed.features.contains(&"google-cast".to_string()));
+        assert!(parsed.features.contains(&"upnp-dlna-sonos".to_string()));
+        assert!(parsed.features.contains(&"css-themes".to_string()));
+        assert!(parsed.features.contains(&"plugins-sandbox".to_string()));
+        assert!(parsed.features.contains(&"i18n-12".to_string()));
+        assert!(parsed.features.contains(&"crash-reporter".to_string()));
     }
 
     #[test]

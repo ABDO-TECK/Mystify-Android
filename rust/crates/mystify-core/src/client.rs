@@ -156,6 +156,49 @@ impl ApiClient {
         decode_json(resp).await
     }
 
+    /// Authenticated PUT with optional JSON body for Spotify Connect transfer & controls.
+    pub async fn put_json_empty(&self, url: &str, body: Option<&Value>) -> Result<(), SpotifyError> {
+        self.send_auth(|token| {
+            let mut req = self
+                .http
+                .request(Method::PUT, url)
+                .header(AUTHORIZATION, format!("Bearer {token}"))
+                .header(ACCEPT, "application/json")
+                .header(USER_AGENT, SPOTIFY_UA)
+                .header("App-Platform", "Win32")
+                .header("Spotify-App-Version", SPOTIFY_DESKTOP_VERSION);
+            if let Some(lang) = accept_language() {
+                req = req.header(reqwest::header::ACCEPT_LANGUAGE, lang);
+            }
+            if let Some(json) = body {
+                req = req.header(CONTENT_TYPE, "application/json").json(json);
+            }
+            req
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// Authenticated POST returning unit (e.g., Connect `next`/`previous` commands).
+    pub async fn post_empty(&self, url: &str) -> Result<(), SpotifyError> {
+        self.send_auth(|token| {
+            let mut req = self
+                .http
+                .request(Method::POST, url)
+                .header(AUTHORIZATION, format!("Bearer {token}"))
+                .header(ACCEPT, "application/json")
+                .header(USER_AGENT, SPOTIFY_UA)
+                .header("App-Platform", "Win32")
+                .header("Spotify-App-Version", SPOTIFY_DESKTOP_VERSION);
+            if let Some(lang) = accept_language() {
+                req = req.header(reqwest::header::ACCEPT_LANGUAGE, lang);
+            }
+            req
+        })
+        .await?;
+        Ok(())
+    }
+
     /// Authenticated POST with raw bytes and caller-provided headers. A
     /// `User-Agent` in `headers` overrides the default desktop UA.
     pub async fn post_bytes_with_headers(

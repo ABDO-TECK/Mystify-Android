@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">ホーム</string>
+    <string name="nav_search">検索</string>
+    <string name="nav_library">ライブラリ</string>
+    <string name="nav_account">アカウント</string>
+    <string name="back">戻る</string>
+    <string name="cancel">キャンセル</string>
+    <string name="refresh">更新</string>
+    <string name="lyrics_title">歌詞</string>
+    <string name="queue_title">再生待ち</string>
+    <string name="p8_settings_title">設定</string>
+    <string name="p8_cast_title">デバイス・Cast</string>
+    <string name="p8_theme_studio_title">テーマスタジオ</string>
+    <string name="p8_plugins_title">プラグイン</string>
+    <string name="p8_language_title">アプリ言語</string>
+    <string name="p8_tab_appearance">外観</string>
+    <string name="p8_tab_audio">オーディオ</string>
+    <string name="p8_tab_devices">デバイス</string>
+    <string name="p8_tab_plugins">プラグイン</string>
+    <string name="p8_tab_language">言語</string>
+    <string name="p8_tab_diagnostics">診断</string>
+</resources>

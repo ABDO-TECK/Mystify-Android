@@ -1,26 +1,34 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 7 (`v0.7.0-alpha.1` — Alpha) ✅
+- **المرحلة الحالية:** المرحلة 8 (`v0.8.0-alpha.1` — Alpha النهائية، قيد التحقق على GitHub Actions) ⏳
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 7:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.7.0-alpha.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر (`Rust Core Tests` 1m52s + `Android NDK + Compose Build & Test` 2m58s — Run `52614328592`)
-- **حالة Release:** ✅ منشور (`Mystify-Android-0.7.0-alpha.1-debug.apk` 80.2 MiB, `Mystify-Android-0.7.0-alpha.1-release-unsigned.apk` 74.1 MiB, `SHA256SUMS.txt` — Run `52614336289`)
-- **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+- **إصدار المرحلة 8:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.8.0-alpha.1 (`Pre-release`)
+- **حالة CI:** ⏳ قيد التشغيل
+- **حالة Release:** ⏳ قيد التشغيل
+- **حالة التزامن المحلي / GitHub:** قيد الرفع على الفرع `main`
+
+---
+
+## المرحلة 8 — `v0.8.0-alpha.1` (Spotify Connect، Google Cast / UPnP / Sonos، 12 Gallery Themes ومحرر CSS، الإضافات، الإعدادات المبوبة، 12 لغة، وتقارير الأعطال)
+- **الحالة:** ⏳ قيد البناء والاختبار على GitHub Actions (آخر مرحلة Alpha قبل Beta!)
+- **ما تم تنفيذه:**
+  - **جسر Rust للربط والبث (`cast_connect_bridge.rs`):** إضافة `put_json_empty` و`post_empty` في `mystify-core/src/client.rs`، ودعم Spotify Connect (قائمة الأجهزة، النقل والتحكم عن بُعد)، واكتشاف **Google Cast** (mDNS) و**UPnP/DLNA/Sonos** (SSDP)، وإدارة `UpnpSession` مع **8 دوال JNI جديدة** في `lib.rs`.
+  - **صلاحيات الشبكة المحلية:** إضافة `ACCESS_WIFI_STATE` و`CHANGE_WIFI_MULTICAST_STATE` في `AndroidManifest.xml` مع إدارة `MulticastLock` بأمان عبر `DisposableEffect`.
+  - **محرك CSS والثيمات الـ 12 (`CssThemeEngine.kt` + `MystifyTheme.kt`):** استخراج جميع **12 Gallery Themes** (`Arcade`, `Aurora`, `Blueprint`, `Bubblegum`, `Chameleon`, `Compact`, `Daylight`, `Dusk`, `Dynamic`, `Spectrum`, `Terminal`, `Vinyl`)، ومحلّل CSS متوافق مع نسخة سطح المكتب (`#RGB/#RRGGBB/#RRGGBBAA/rgba`, `--panel-radius`, `--glass-opacity`, `--layout`)، وتصدير/مشاركة ملفات `.css`.
+  - **صندوق الإضافات المعزول (`Phase8Models.kt` + `PluginsScreen`):** 4 إضافات مدمجة (`AMOLED Pure Black`, `Warm Night Tint`, `Glass Specular Boost`, `Daylight Sky Shift` المتغيرة حسب الساعة) + إنشاء وحذف إضافات CSS مخصصة وحفظها في `plugins.json`.
+  - **الإعدادات المبوبة والبحث (`SettingsHubScreen`):** شريط بحث حي، 7 تبويبات (`All`, `Appearance`, `Audio`, `Devices`, `Plugins`, `Language`, `Diagnostics`)، اختيار **12 لغة** (بما فيها العربية RTL مع إعادة تطبيق `attachBaseContext`)، وفحص PlayPlay v5، وعارض **تقارير الأعطال (`CrashReporter`)** مع إخفاء التوكنات تلقائياً (`[REDACTED]`).
+  - **الترجمة متعددة اللغات:** تحديث `values/strings.xml` و`values-ar/strings.xml` وإنشاء 10 حزم لغة إضافية (`es, fr, de, pt, it, ru, ja, ko, zh, tr`).
+  - **الاختبارات:** إضافة `Phase8ModelsTest.kt` واختبارات Rust في `cast_connect_bridge.rs`.
+- **أين توقفنا:** جاهزون لرفع `v0.8.0-alpha.1` والتحقق من CI وRelease على GitHub Actions لإتمام جميع مراحل Alpha بالكامل.
+- **الخطوة القادمة:** **المرحلة 9 (`v0.9.0-beta.1`) — Beta**: اختبار حقيقي على أجهزة Android، تحسين شيدرات AGSL Liquid Glass، قياس الأداء والبطارية، وإضافات Android الأصلية.
 
 ---
 
 ## المرحلة 7 — `v0.7.0-alpha.1` (التنزيلات أوفلاين، الملفات المحلية SAF، Quick Discover، AI DJ، نشاط الأصدقاء، What's New والإحصائيات)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (من المحاولة الأولى)
-- **ما تم تنفيذه:**
-  - إنشاء `offline_bridge.rs` في `mystify-android`: ملخّص التنزيلات الأوفلاين وحساب حجم `pinned/`، تصدير الصوت المفكك التشفير (`.ogg`/`.flac`)، تحويل نشاط الأصدقاء، وحساب تواريخ UTC لـ What's New.
-  - إضافة **12 دالة JNI جديدة** في `lib.rs` (التنزيلات، تثبيت المقاطع، الحذف، التشغيل أوفلاين، التصدير، فحص الملفات المحلية، الاستكشاف السريع، AI DJ والمجموعة التالية، نشاط الأصدقاء، وجديد الفنانين) مع دعم قراءة القوائم من `OfflineManifest` تلقائياً عند انقطاع الإنترنت.
-  - إضافة `WorkManager` (`OfflineDownloadWorker.kt`)، `FileProvider` (`file_paths.xml`)، `DocumentFile` لاستيراد المجلدات والملفات الصوتية عبر **SAF**، ومولّد بطاقة الإحصائيات PNG (`StatsCardRenderer.kt` بدقة `1080×1350` بهوية Liquid Glass).
-  - إنشاء `Phase7Models.kt` (نماذج التحليل + محرّك سجل الاستماع المحلي `HistoryStore` حتى 1500 عملية تشغيل وحساب `ListeningStatsSummary`).
-  - بناء جميع شاشات المرحلة 7 في `Phase7Screens.kt` (التنزيلات، الملفات المحلية، Quick Discover، AI DJ، الأصدقاء، What's New، والإحصائيات) وربطها في شريط الوصول السريع بـ `HomeScreen.kt` وزر التنزيل بـ `DetailScreens.kt` وخيار التصدير بـ `ActionSheets.kt`.
-  - إضافة اختبارات `Phase7ModelsTest.kt` واختبارات Rust في `offline_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
-- **أين توقفنا:** انتهينا بالكامل من المرحلة 7 ونُشر إصدار `v0.7.0-alpha.1` (`Pre-release`)، والنسخة المحلية متزامنة بالكامل مع `origin/main` على GitHub.
-- **الخطوة القادمة:** **المرحلة 8 (`v0.8.0-alpha.1`)** — **Spotify Connect**، **Google Cast / UPnP / DLNA / Sonos**، **12 Gallery Themes** ومحرر الثيمات وCSS، صندوق **QuickJS** للإضافات، الإعدادات المبوبة والبحث، والترجمة متعددة اللغات وتقارير الأعطال (آخر مرحلة قبل الدخول في **Beta**).
+- **CI:** Run `52614328592` ✅
+- **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.7.0-alpha.1 (Run `52614336289` ✅)
 
 ---
 

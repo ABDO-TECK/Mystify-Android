@@ -21,10 +21,44 @@ fun MystifyTheme(
     skin: MystifySkin = MystifySkin.LIQUID_GLASS,
     preset: MystifyPreset? = null,
     dynamicAccentColor: Int? = null,
+    galleryTheme: MystifyGalleryTheme? = null,
+    cssOverrides: CssThemeOverrides? = null,
+    glassOpacityScale: Float = 1f,
+    panelRadiusOverrideDp: Float? = null,
     content: @Composable () -> Unit,
 ) {
-    val target = MystifyPalette.resolve(skin, preset, dynamicAccentColor)
-    val look = MystifyLook.of(skin)
+    val effectiveSkin = cssOverrides?.skin ?: galleryTheme?.skin ?: skin
+    val basePalette = if (galleryTheme != null) {
+        if (dynamicAccentColor != null) {
+            val accent = deriveReadableAccent(dynamicAccentColor, galleryTheme.palette.bgTop)
+            val ink = contrastingInk(accent, galleryTheme.palette.ink)
+            galleryTheme.palette.copy(
+                accent = accent,
+                playBg = accent,
+                playColor = ink,
+                ink = ink,
+                bgGlow = if (effectiveSkin == MystifySkin.LIQUID_GLASS) accent.copy(alpha = 0.36f) else androidx.compose.ui.graphics.Color.Transparent,
+            )
+        } else {
+            galleryTheme.palette
+        }
+    } else {
+        MystifyPalette.resolve(effectiveSkin, preset, dynamicAccentColor)
+    }
+    val overridden = applyCssOverrides(basePalette, cssOverrides)
+    val opacityFactor = (cssOverrides?.glassOpacity ?: glassOpacityScale).coerceIn(0.3f, 1.5f)
+    val target = if (effectiveSkin == MystifySkin.LIQUID_GLASS && opacityFactor != 1f) {
+        overridden.copy(panel = overridden.panel.copy(alpha = (overridden.panel.alpha * opacityFactor).coerceIn(0.05f, 0.92f)))
+    } else {
+        overridden
+    }
+    val baseLook = MystifyLook.of(effectiveSkin)
+    val radiusDp = cssOverrides?.panelRadiusDp ?: panelRadiusOverrideDp ?: galleryTheme?.panelRadiusDp
+    val look = if (radiusDp != null) {
+        baseLook.copy(panelRadius = androidx.compose.ui.unit.Dp(radiusDp.coerceIn(0f, 44f)))
+    } else {
+        baseLook
+    }
     val snap = MystifySprings.snap<androidx.compose.ui.graphics.Color>()
 
     val animated = target.copy(
@@ -70,7 +104,7 @@ fun MystifyTheme(
     CompositionLocalProvider(
         LocalMystifyColors provides animated,
         LocalMystifyLook provides look,
-        LocalMystifySkin provides skin,
+        LocalMystifySkin provides effectiveSkin,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

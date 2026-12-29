@@ -1,0 +1,1690 @@
+package com.mystify.android.ui.screens
+
+import android.content.Context
+import android.net.wifi.WifiManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.mystify.android.BuildConfig
+import com.mystify.android.R
+import com.mystify.android.core.APP_LANGUAGES
+import com.mystify.android.core.CastSessionStatus
+import com.mystify.android.core.CastSpeaker
+import com.mystify.android.core.ConnectDevice
+import com.mystify.android.core.CrashReportEntry
+import com.mystify.android.core.CrashReporter
+import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.MystifyPlugin
+import com.mystify.android.core.UpnpDeviceInfo
+import com.mystify.android.core.mergeActivePluginCss
+import com.mystify.android.playback.StatsCardRenderer
+import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.theme.LocalMystifyColors
+import com.mystify.android.ui.theme.MYSTIFY_GALLERY_THEMES
+import com.mystify.android.ui.theme.MystifyGalleryTheme
+import com.mystify.android.ui.theme.MystifyPalette
+import com.mystify.android.ui.theme.MystifyPreset
+import com.mystify.android.ui.theme.MystifySkin
+import com.mystify.android.ui.theme.MystifySprings
+import com.mystify.android.ui.theme.exportPaletteToCss
+import com.mystify.android.ui.theme.parseCssTheme
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Calendar
+import java.util.Locale
+
+@Composable
+private fun Phase8TopBar(
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    val colors = LocalMystifyColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(colors.tone(0.10f))
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                tint = colors.text,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrEmpty()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (trailing != null) trailing()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 1. Cast, UPnP/Sonos & Spotify Connect Screen
+
+@Composable
+fun CastConnectScreen(
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onShowMessage: (String) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var connectDevices by remember { mutableStateOf<List<ConnectDevice>>(emptyList()) }
+    var castSpeakers by remember { mutableStateOf<List<CastSpeaker>>(emptyList()) }
+    var upnpDevices by remember { mutableStateOf<List<UpnpDeviceInfo>>(emptyList()) }
+    var castStatus by remember { mutableStateOf(CastSessionStatus()) }
+    var scanningConnect by remember { mutableStateOf(false) }
+    var scanningLan by remember { mutableStateOf(false) }
+    var connectError by remember { mutableStateOf<String?>(null) }
+    var lanError by remember { mutableStateOf<String?>(null) }
+    var upnpPaused by remember { mutableStateOf(false) }
+    var upnpVolume by remember { mutableFloatStateOf(1f) }
+
+    // Safely acquire/release Wi-Fi multicast lock while this screen is active.
+    DisposableEffect(context) {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val lock = runCatching {
+            wifi?.createMulticastLock("mystify_lan_discovery")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }.getOrNull()
+        onDispose {
+            runCatching {
+                if (lock?.isHeld == true) lock.release()
+            }
+        }
+    }
+
+    fun scanAll() {
+        scope.launch {
+            scanningConnect = true
+            connectError = null
+            val res = MystifyNative.listConnectDevices()
+            if (res.ok) connectDevices = res.devices else connectError = res.error
+            scanningConnect = false
+        }
+        scope.launch {
+            scanningLan = true
+            lanError = null
+            val res = MystifyNative.discoverLanDevices(timeoutMs = 2500)
+            if (res.ok) {
+                castSpeakers = res.cast
+                upnpDevices = res.upnp
+            } else {
+                lanError = res.error
+            }
+            val st = MystifyNative.getCastStatus()
+            castStatus = st
+            upnpVolume = (st.volumePercent / 100f).coerceIn(0f, 1f)
+            scanningLan = false
+        }
+    }
+
+    LaunchedEffect(Unit) { scanAll() }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Phase8TopBar(
+            title = stringResource(R.string.p8_cast_title),
+            subtitle = stringResource(R.string.p8_cast_subtitle),
+            onBack = onBack,
+            trailing = {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.tone(0.10f))
+                        .clickable(enabled = !scanningConnect && !scanningLan) { scanAll() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (scanningConnect || scanningLan) {
+                        CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    } else {
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = colors.text)
+                    }
+                }
+            },
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Active UPnP / Sonos Banner
+            if (castStatus.active) {
+                item(key = "active_cast") {
+                    LiquidGlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        padding = 16.dp,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Rounded.CastConnected, contentDescription = null, tint = colors.accent)
+                                    Column {
+                                        Text(
+                                            text = castStatus.deviceName.ifEmpty { stringResource(R.string.p8_upnp_section) },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = colors.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = if (castStatus.sonos) "Sonos · Active" else "UPnP / DLNA · Active",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.accent,
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.accent)
+                                            .clickable {
+                                                val action = if (upnpPaused) "resume" else "pause"
+                                                scope.launch {
+                                                    val r = MystifyNative.upnpCommand(action)
+                                                    if (r.ok) upnpPaused = !upnpPaused
+                                                    else onShowMessage(r.error ?: "Command failed")
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            if (upnpPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                            contentDescription = null,
+                                            tint = colors.ink,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.tone(0.12f))
+                                            .clickable {
+                                                scope.launch {
+                                                    MystifyNative.upnpCommand("stop")
+                                                    castStatus = CastSessionStatus()
+                                                    upnpPaused = false
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.p8_disconnect), tint = colors.text, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+                                Slider(
+                                    value = upnpVolume,
+                                    onValueChange = { upnpVolume = it },
+                                    onValueChangeFinished = {
+                                        val pct = (upnpVolume * 100f).toLong().coerceIn(0L, 100L)
+                                        scope.launch { MystifyNative.upnpCommand("volume", pct) }
+                                    },
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = colors.accent,
+                                        activeTrackColor = colors.accent,
+                                        inactiveTrackColor = colors.tone(0.16f),
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text("${(upnpVolume * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.muted)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Spotify Connect Section
+            item(key = "connect_header") {
+                SectionHeading(Icons.Rounded.Devices, stringResource(R.string.p8_connect_section))
+            }
+
+            if (scanningConnect && connectDevices.isEmpty()) {
+                item(key = "connect_loading") { LoadingRow(stringResource(R.string.p8_scanning)) }
+            } else if (!connectError.isNullOrEmpty() && connectDevices.isEmpty()) {
+                item(key = "connect_error") { EmptyHintCard(connectError!!) }
+            } else if (connectDevices.isEmpty()) {
+                item(key = "connect_empty") { EmptyHintCard(stringResource(R.string.p8_connect_empty)) }
+            } else {
+                items(connectDevices, key = { "connect_${it.id}_${it.name}" }) { dev ->
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = if (dev.kind.equals("TV", true)) Icons.Rounded.Tv else Icons.Rounded.Speaker,
+                                        contentDescription = null,
+                                        tint = if (dev.isActive) colors.accent else colors.muted,
+                                    )
+                                    Column {
+                                        Text(dev.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = buildString {
+                                                append(dev.kind)
+                                                if (dev.isActive) append(" · Active")
+                                                if (dev.volumePercent > 0) append(" · ${dev.volumePercent}%")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (dev.isActive) colors.accent else colors.muted,
+                                        )
+                                    }
+                                }
+                                if (!dev.isActive && !dev.isRestricted) {
+                                    val okMsg = stringResource(R.string.p8_transfer_ok, dev.name)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(colors.accent)
+                                            .clickable {
+                                                scope.launch {
+                                                    val r = MystifyNative.transferConnect(dev.id, play = true)
+                                                    if (r.ok) {
+                                                        onShowMessage(okMsg)
+                                                        scanAll()
+                                                    } else {
+                                                        onShowMessage(r.error ?: "Transfer failed")
+                                                    }
+                                                }
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(stringResource(R.string.p8_transfer), style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                                    }
+                                }
+                            }
+
+                            if (dev.isActive && !dev.isRestricted) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    MiniIconBtn(Icons.Rounded.SkipPrevious) {
+                                        scope.launch { MystifyNative.connectCommand("previous", deviceId = dev.id) }
+                                    }
+                                    MiniIconBtn(Icons.Rounded.Pause) {
+                                        scope.launch { MystifyNative.connectCommand("pause", deviceId = dev.id) }
+                                    }
+                                    MiniIconBtn(Icons.Rounded.PlayArrow) {
+                                        scope.launch { MystifyNative.connectCommand("play", deviceId = dev.id) }
+                                    }
+                                    MiniIconBtn(Icons.Rounded.SkipNext) {
+                                        scope.launch { MystifyNative.connectCommand("next", deviceId = dev.id) }
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    Text("${dev.volumePercent}%", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Google Cast Speakers Section
+            item(key = "cast_header") {
+                Spacer(modifier = Modifier.height(4.dp))
+                SectionHeading(Icons.Rounded.Cast, stringResource(R.string.p8_cast_section))
+            }
+
+            if (scanningLan && castSpeakers.isEmpty() && upnpDevices.isEmpty()) {
+                item(key = "lan_loading") { LoadingRow(stringResource(R.string.p8_scanning)) }
+            } else if (castSpeakers.isEmpty()) {
+                item(key = "cast_empty") { EmptyHintCard(lanError ?: stringResource(R.string.p8_lan_empty)) }
+            } else {
+                items(castSpeakers, key = { "cast_${it.id}" }) { speaker ->
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = if (speaker.video) Icons.Rounded.Tv else Icons.Rounded.Speaker,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                )
+                                Column {
+                                    Text(speaker.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(speaker.model.ifEmpty { "Google Cast" }, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                                }
+                            }
+                            val launchedMsg = stringResource(R.string.p8_cast_launched, speaker.name)
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(colors.tone(0.12f))
+                                    .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape)
+                                    .clickable {
+                                        scope.launch {
+                                            val r = MystifyNative.startCastSpeaker(speaker.id)
+                                            if (r.ok) onShowMessage(launchedMsg)
+                                            else onShowMessage(r.error ?: "Cast failed")
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(stringResource(R.string.p8_cast_btn), style = MaterialTheme.typography.labelLarge, color = colors.text)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // UPnP / DLNA / Sonos Section
+            item(key = "upnp_header") {
+                Spacer(modifier = Modifier.height(4.dp))
+                SectionHeading(Icons.Rounded.Speaker, stringResource(R.string.p8_upnp_section))
+            }
+
+            if (upnpDevices.isEmpty() && !scanningLan) {
+                item(key = "upnp_empty") { EmptyHintCard(stringResource(R.string.p8_upnp_empty)) }
+            } else {
+                items(upnpDevices, key = { "upnp_${it.id}" }) { dev ->
+                    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Rounded.Speaker, contentDescription = null, tint = if (dev.sonos) colors.accent else colors.text)
+                                Column {
+                                    Text(dev.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        buildString {
+                                            append(if (dev.sonos) "Sonos" else "UPnP/DLNA")
+                                            if (dev.model.isNotEmpty()) append(" · ${dev.model}")
+                                            if (dev.groupMembers > 1) append(" · +${dev.groupMembers - 1}")
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            val castingMsg = stringResource(R.string.p8_cast_launched, dev.name)
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(colors.accent)
+                                    .clickable {
+                                        scope.launch {
+                                            val st = MystifyNative.castUpnpTrack(dev.id)
+                                            if (st.active) {
+                                                castStatus = st
+                                                upnpPaused = false
+                                                upnpVolume = (st.volumePercent / 100f).coerceIn(0f, 1f)
+                                                onShowMessage(castingMsg)
+                                            } else {
+                                                onShowMessage(st.error ?: "UPnP cast failed")
+                                            }
+                                        }
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(stringResource(R.string.p8_cast_btn), style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. Theme Studio Screen (12 Gallery Themes + 15 Presets + CSS Editor)
+
+@Composable
+fun ThemeStudioScreen(
+    activeSkin: MystifySkin,
+    selectedPresetId: String?,
+    selectedGalleryId: String?,
+    glassOpacity: Float,
+    customCss: String,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onSkinChange: (MystifySkin) -> Unit,
+    onPresetSelect: (String?) -> Unit,
+    onGallerySelect: (String?) -> Unit,
+    onGlassOpacityChange: (Float) -> Unit,
+    onApplyCss: (String) -> Unit,
+    onShowMessage: (String) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    var cssDraft by remember(customCss) { mutableStateOf(customCss) }
+    val parsedPreview = remember(cssDraft) { parseCssTheme(cssDraft) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Phase8TopBar(
+            title = stringResource(R.string.p8_theme_studio_title),
+            subtitle = stringResource(R.string.p8_theme_studio_subtitle),
+            onBack = onBack,
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPadding)),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Skin & Glass Opacity
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionHeading(Icons.Rounded.AutoAwesome, stringResource(R.string.skin_section_title))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StudioChip(
+                            label = stringResource(R.string.skin_liquid_glass),
+                            selected = activeSkin == MystifySkin.LIQUID_GLASS,
+                            onClick = { onSkinChange(MystifySkin.LIQUID_GLASS) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        StudioChip(
+                            label = stringResource(R.string.skin_mystify_flat),
+                            selected = activeSkin == MystifySkin.MYSTIFY_FLAT,
+                            onClick = { onSkinChange(MystifySkin.MYSTIFY_FLAT) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(R.string.p8_glass_opacity), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        Text("${(glassOpacity * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                    }
+                    Slider(
+                        value = glassOpacity,
+                        onValueChange = onGlassOpacityChange,
+                        valueRange = 0.4f..1.4f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = colors.accent,
+                            activeTrackColor = colors.accent,
+                            inactiveTrackColor = colors.tone(0.16f),
+                        ),
+                    )
+                }
+            }
+
+            // 12 Gallery Themes
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SectionHeading(Icons.Rounded.Palette, stringResource(R.string.p8_gallery_title))
+                        if (selectedGalleryId != null) {
+                            Text(
+                                text = stringResource(R.string.preset_default),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.accent,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onGallerySelect(null) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    MYSTIFY_GALLERY_THEMES.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            pair.forEach { gallery ->
+                                GalleryThemeCard(
+                                    theme = gallery,
+                                    selected = selectedGalleryId == gallery.id,
+                                    onClick = { onGallerySelect(gallery.id) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // 15 Built-in Presets
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeading(Icons.Rounded.ColorLens, stringResource(R.string.presets_section_title))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PresetMiniCard(
+                            name = stringResource(R.string.preset_default),
+                            palette = MystifyPalette.resolve(activeSkin, null),
+                            selected = selectedGalleryId == null && selectedPresetId == null,
+                            onClick = {
+                                onGallerySelect(null)
+                                onPresetSelect(null)
+                            },
+                        )
+                        MystifyPreset.All.forEach { preset ->
+                            PresetMiniCard(
+                                name = preset.name,
+                                palette = MystifyPalette.resolve(activeSkin, preset),
+                                selected = selectedGalleryId == null && selectedPresetId == preset.id,
+                                onClick = {
+                                    onGallerySelect(null)
+                                    onPresetSelect(preset.id)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Inline Custom CSS Editor
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        SectionHeading(Icons.Rounded.Code, stringResource(R.string.p8_css_editor_title))
+                        Text(
+                            text = stringResource(R.string.p8_css_vars_count, parsedPreview.rawVars.size),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.p8_css_editor_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                    )
+                    OutlinedTextField(
+                        value = cssDraft,
+                        onValueChange = { cssDraft = it },
+                        placeholder = {
+                            Text(
+                                "--accent: #35E6FF;\n--bg-top: #0D1B2A;\n--panel-radius: 20px;",
+                                fontFamily = FontFamily.Monospace,
+                                color = colors.faint,
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.bodySmall.copy(
+                            color = colors.text,
+                            fontFamily = FontFamily.Monospace,
+                        ),
+                        minLines = 5,
+                        maxLines = 10,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.accent,
+                            unfocusedBorderColor = colors.tone(0.18f),
+                            cursorColor = colors.accent,
+                            focusedContainerColor = colors.tone(0.05f),
+                            unfocusedContainerColor = colors.tone(0.04f),
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    val appliedMsg = stringResource(R.string.p8_css_applied)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.accent)
+                                .clickable {
+                                    onApplyCss(cssDraft)
+                                    onShowMessage(appliedMsg)
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(R.string.p8_apply_css), style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.tone(0.10f))
+                                .clickable {
+                                    cssDraft = ""
+                                    onApplyCss("")
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(stringResource(R.string.p8_reset_css), style = MaterialTheme.typography.labelLarge, color = colors.text)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.tone(0.10f))
+                                .clickable {
+                                    val cssToShare = cssDraft.ifBlank {
+                                        exportPaletteToCss(
+                                            name = "Mystify Custom",
+                                            skin = activeSkin,
+                                            palette = colors,
+                                            panelRadiusDp = if (activeSkin == MystifySkin.LIQUID_GLASS) 26f else 12f,
+                                        )
+                                    }
+                                    runCatching {
+                                        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                                        val file = File(dir, "mystify_theme.css")
+                                        file.writeText(cssToShare)
+                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                        StatsCardRenderer.shareFileUri(context, uri, "text/css", "Mystify CSS")
+                                    }.onFailure {
+                                        onShowMessage(it.message ?: "Share failed")
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.p8_share_css), tint = colors.text, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3. Plugins Sandbox Screen
+
+@Composable
+fun PluginsScreen(
+    plugins: List<MystifyPlugin>,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onTogglePlugin: (String, Boolean) -> Unit,
+    onAddPlugin: (MystifyPlugin) -> Unit,
+    onDeletePlugin: (String) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    var showAddDialog by remember { mutableStateOf(false) }
+    val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val mergedCss = remember(plugins, currentHour) { mergeActivePluginCss(plugins, currentHour) }
+
+    if (showAddDialog) {
+        var name by remember { mutableStateOf("") }
+        var description by remember { mutableStateOf("") }
+        var cssHook by remember { mutableStateOf("--accent: #35E6FF;") }
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            containerColor = colors.popup,
+            titleContentColor = colors.text,
+            textContentColor = colors.muted,
+            title = { Text(stringResource(R.string.p8_add_plugin)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text(stringResource(R.string.p8_plugin_name)) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.accent,
+                            unfocusedBorderColor = colors.tone(0.18f),
+                            focusedTextColor = colors.text,
+                            unfocusedTextColor = colors.text,
+                        ),
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text(stringResource(R.string.p8_plugin_desc)) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.accent,
+                            unfocusedBorderColor = colors.tone(0.18f),
+                            focusedTextColor = colors.text,
+                            unfocusedTextColor = colors.text,
+                        ),
+                    )
+                    OutlinedTextField(
+                        value = cssHook,
+                        onValueChange = { cssHook = it },
+                        label = { Text(stringResource(R.string.p8_plugin_css_hook)) },
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        minLines = 3,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.accent,
+                            unfocusedBorderColor = colors.tone(0.18f),
+                            focusedTextColor = colors.text,
+                            unfocusedTextColor = colors.text,
+                        ),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank() && cssHook.isNotBlank(),
+                    onClick = {
+                        val slug = name.trim().lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "-") + "-${System.currentTimeMillis() % 10000}"
+                        onAddPlugin(
+                            MystifyPlugin(
+                                id = slug,
+                                name = name.trim(),
+                                version = "1.0.0",
+                                author = "Custom",
+                                description = description.trim().ifEmpty { "Custom CSS hook plugin" },
+                                enabled = true,
+                                builtIn = false,
+                                cssHook = cssHook.trim(),
+                            )
+                        )
+                        showAddDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.create), color = colors.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) {
+                    Text(stringResource(R.string.cancel), color = colors.text)
+                }
+            },
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Phase8TopBar(
+            title = stringResource(R.string.p8_plugins_title),
+            subtitle = stringResource(R.string.p8_plugins_subtitle),
+            onBack = onBack,
+            trailing = {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.accent)
+                        .clickable { showAddDialog = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.p8_add_plugin), tint = colors.ink)
+                }
+            },
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(plugins, key = { it.id }) { plugin ->
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Rounded.Extension, contentDescription = null, tint = if (plugin.enabled) colors.accent else colors.muted)
+                                Column {
+                                    Text(plugin.name, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                                    Text(
+                                        text = "v${plugin.version} · ${plugin.author}" + if (plugin.builtIn) " · Built-in" else " · Custom",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.muted,
+                                    )
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (!plugin.builtIn) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.tone(0.08f))
+                                            .clickable { onDeletePlugin(plugin.id) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = Color(0xFFFF83AC), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Switch(
+                                    checked = plugin.enabled,
+                                    onCheckedChange = { onTogglePlugin(plugin.id, it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = colors.ink,
+                                        checkedTrackColor = colors.accent,
+                                        uncheckedThumbColor = colors.muted,
+                                        uncheckedTrackColor = colors.raised,
+                                    ),
+                                )
+                            }
+                        }
+                        if (plugin.description.isNotEmpty()) {
+                            Text(plugin.description, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        }
+                        if (plugin.cssHook.isNotEmpty()) {
+                            Text(
+                                text = plugin.cssHook,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                color = colors.faint,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "merged_css") {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionHeading(Icons.Rounded.Code, stringResource(R.string.p8_merged_css_title))
+                        Text(
+                            text = mergedCss.ifEmpty { stringResource(R.string.p8_no_active_plugin_css) },
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = if (mergedCss.isEmpty()) colors.faint else colors.accent,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. Searchable Settings Hub (7 Segmented Categories + 12 Languages + Crash Logs)
+
+private enum class SettingsTab(val labelRes: Int) {
+    ALL(R.string.filter_all),
+    APPEARANCE(R.string.p8_tab_appearance),
+    AUDIO(R.string.p8_tab_audio),
+    DEVICES(R.string.p8_tab_devices),
+    PLUGINS(R.string.p8_tab_plugins),
+    LANGUAGE(R.string.p8_tab_language),
+    DIAGNOSTICS(R.string.p8_tab_diagnostics),
+}
+
+@Composable
+fun SettingsHubScreen(
+    dynamicAccentEnabled: Boolean,
+    canvasEnabled: Boolean,
+    visualizerEnabled: Boolean,
+    activeDeviceLabel: String,
+    eqSummary: String,
+    activeLanguageTag: String,
+    enabledPluginsCount: Int,
+    coreVersion: String?,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onOpenThemeStudio: () -> Unit,
+    onOpenCast: () -> Unit,
+    onOpenPlugins: () -> Unit,
+    onDynamicAccentChange: (Boolean) -> Unit,
+    onCanvasChange: (Boolean) -> Unit,
+    onVisualizerChange: (Boolean) -> Unit,
+    onSelectLanguage: (String) -> Unit,
+    onShowMessage: (String) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var query by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableStateOf(SettingsTab.ALL) }
+    var playplayChecking by remember { mutableStateOf(false) }
+    var playplayStatus by remember { mutableStateOf<String?>(null) }
+    var playplayOk by remember { mutableStateOf<Boolean?>(null) }
+    var crashReports by remember { mutableStateOf<List<CrashReportEntry>>(emptyList()) }
+    var expandedCrash by remember { mutableStateOf<CrashReportEntry?>(null) }
+
+    LaunchedEffect(Unit) {
+        crashReports = CrashReporter.listReports(context)
+    }
+
+    val q = query.trim().lowercase(Locale.US)
+    fun showSection(tab: SettingsTab, keywords: String): Boolean {
+        val tabMatch = selectedTab == SettingsTab.ALL || selectedTab == tab
+        if (!tabMatch) return false
+        return q.isEmpty() || keywords.contains(q)
+    }
+
+    expandedCrash?.let { report ->
+        AlertDialog(
+            onDismissRequest = { expandedCrash = null },
+            containerColor = colors.popup,
+            titleContentColor = colors.text,
+            textContentColor = colors.muted,
+            title = { Text(report.timestampLabel) },
+            text = {
+                Text(
+                    text = report.content.take(2500),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                        val out = File(dir, report.filename)
+                        out.writeText(report.content)
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
+                        StatsCardRenderer.shareFileUri(context, uri, "text/plain", "Crash Report")
+                    }
+                }) {
+                    Text(stringResource(R.string.p8_share_report), color = colors.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { expandedCrash = null }) {
+                    Text(stringResource(R.string.cancel), color = colors.text)
+                }
+            },
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Phase8TopBar(
+            title = stringResource(R.string.p8_settings_title),
+            subtitle = "Mystify v${BuildConfig.VERSION_NAME}",
+            onBack = onBack,
+        )
+
+        // Live search bar
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text(stringResource(R.string.p8_settings_search_hint), color = colors.faint) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted) },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = null,
+                        tint = colors.muted,
+                        modifier = Modifier.clickable { query = "" },
+                    )
+                }
+            },
+            singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colors.accent,
+                unfocusedBorderColor = colors.tone(0.14f),
+                focusedTextColor = colors.text,
+                unfocusedTextColor = colors.text,
+                focusedContainerColor = colors.tone(0.06f),
+                unfocusedContainerColor = colors.tone(0.04f),
+            ),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Segmented category tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SettingsTab.entries.forEach { tab ->
+                val selected = tab == selectedTab
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) colors.accent else colors.tone(0.08f))
+                        .clickable { selectedTab = tab }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) colors.ink else colors.text,
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPadding)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Appearance
+            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery css accent color dynamic canvas glass appearance")) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading(Icons.Rounded.Palette, stringResource(R.string.p8_tab_appearance))
+                        LauncherRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = stringResource(R.string.p8_theme_studio_title),
+                            subtitle = stringResource(R.string.p8_theme_studio_subtitle),
+                            onClick = onOpenThemeStudio,
+                        )
+                        ToggleSettingRow(
+                            icon = Icons.Rounded.ColorLens,
+                            title = stringResource(R.string.dynamic_accent_title),
+                            subtitle = stringResource(R.string.dynamic_accent_desc),
+                            checked = dynamicAccentEnabled,
+                            onCheckedChange = onDynamicAccentChange,
+                        )
+                        ToggleSettingRow(
+                            icon = Icons.Rounded.Movie,
+                            title = stringResource(R.string.canvas_toggle_title),
+                            subtitle = stringResource(R.string.canvas_toggle_desc),
+                            checked = canvasEnabled,
+                            onCheckedChange = onCanvasChange,
+                        )
+                    }
+                }
+            }
+
+            // Audio
+            if (showSection(SettingsTab.AUDIO, "audio eq visualizer fft sound studio output device")) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading(Icons.Rounded.GraphicEq, stringResource(R.string.p8_tab_audio))
+                        ToggleSettingRow(
+                            icon = Icons.Rounded.GraphicEq,
+                            title = stringResource(R.string.visualizer_toggle_title),
+                            subtitle = "$activeDeviceLabel · $eqSummary",
+                            checked = visualizerEnabled,
+                            onCheckedChange = onVisualizerChange,
+                        )
+                    }
+                }
+            }
+
+            // Devices & Cast
+            if (showSection(SettingsTab.DEVICES, "cast connect sonos upnp dlna speaker devices lan")) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading(Icons.Rounded.Cast, stringResource(R.string.p8_tab_devices))
+                        LauncherRow(
+                            icon = Icons.Rounded.Devices,
+                            title = stringResource(R.string.p8_cast_title),
+                            subtitle = stringResource(R.string.p8_cast_subtitle),
+                            onClick = onOpenCast,
+                        )
+                    }
+                }
+            }
+
+            // Plugins
+            if (showSection(SettingsTab.PLUGINS, "plugins sandbox hooks amoled daylight extensions css")) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionHeading(Icons.Rounded.Extension, stringResource(R.string.p8_tab_plugins))
+                        LauncherRow(
+                            icon = Icons.Rounded.Extension,
+                            title = stringResource(R.string.p8_plugins_title),
+                            subtitle = stringResource(R.string.p8_plugins_active_count, enabledPluginsCount),
+                            onClick = onOpenPlugins,
+                        )
+                    }
+                }
+            }
+
+            // 12-Language Picker
+            if (showSection(SettingsTab.LANGUAGE, "language locale arabic english spanish french german portuguese italian russian japanese korean chinese turkish rtl")) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionHeading(Icons.Rounded.Language, stringResource(R.string.p8_language_title))
+                        APP_LANGUAGES.forEach { lang ->
+                            val selected = activeLanguageTag == lang.tag
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.04f))
+                                    .border(1.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(12.dp))
+                                    .clickable { onSelectLanguage(lang.tag) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column {
+                                    Text(lang.nativeName, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                                    if (lang.englishName != lang.nativeName) {
+                                        Text(
+                                            text = lang.englishName + if (lang.isRtl) " · RTL" else "",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.muted,
+                                        )
+                                    }
+                                }
+                                if (selected) {
+                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.accent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Diagnostics & Crash Reporter
+            if (showSection(SettingsTab.DIAGNOSTICS, "diagnostics crash log report rust playplay keystore version security")) {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionHeading(Icons.Rounded.Memory, stringResource(R.string.p8_tab_diagnostics))
+                        InfoPairRow(Icons.Rounded.Lock, stringResource(R.string.keystore_status_label), stringResource(R.string.keystore_status_ok), Color(0xFF1ED760))
+                        InfoPairRow(Icons.Rounded.VerifiedUser, stringResource(R.string.rust_core_title), coreVersion ?: stringResource(R.string.rust_core_fallback), if (coreVersion != null) colors.text else Color(0xFFFF83AC))
+
+                        val passedLabel = stringResource(R.string.playplay_ok)
+                        val failedLabel = stringResource(R.string.playplay_fail)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(colors.accent)
+                                    .clickable(enabled = !playplayChecking) {
+                                        playplayChecking = true
+                                        scope.launch {
+                                            val res = MystifyNative.verifyPlayPlay()
+                                            playplayOk = res.ok
+                                            playplayStatus = if (res.ok) "$passedLabel (${res.detail ?: "PlayPlay v5"})" else "$failedLabel: ${res.error ?: ""}"
+                                            playplayChecking = false
+                                        }
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                if (playplayChecking) CircularProgressIndicator(color = colors.ink, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                else Text(stringResource(R.string.verify_playplay), style = MaterialTheme.typography.labelLarge, color = colors.ink)
+                            }
+                            if (playplayStatus != null) {
+                                Text(
+                                    text = playplayStatus!!,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (playplayOk == true) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            SectionHeading(Icons.Rounded.BugReport, stringResource(R.string.p8_crash_reports_title))
+                            if (crashReports.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.p7_clear_history),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color(0xFFFF83AC),
+                                    modifier = Modifier.clickable {
+                                        CrashReporter.clearReports(context)
+                                        crashReports = emptyList()
+                                        onShowMessage("Crash logs cleared")
+                                    },
+                                )
+                            }
+                        }
+                        if (crashReports.isEmpty()) {
+                            Text(stringResource(R.string.p8_no_crashes), style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        } else {
+                            crashReports.forEach { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(colors.tone(0.05f))
+                                        .clickable { expandedCrash = entry }
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(entry.timestampLabel, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+                                    Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, contentDescription = null, tint = colors.muted, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shared Phase 8 UI building blocks
+
+@Composable
+private fun SectionHeading(icon: ImageVector, title: String) {
+    val colors = LocalMystifyColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+    }
+}
+
+@Composable
+private fun LoadingRow(label: String) {
+    val colors = LocalMystifyColors.current
+    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+        }
+    }
+}
+
+@Composable
+private fun EmptyHintCard(text: String) {
+    val colors = LocalMystifyColors.current
+    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+    }
+}
+
+@Composable
+private fun MiniIconBtn(icon: ImageVector, onClick: () -> Unit) {
+    val colors = LocalMystifyColors.current
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(colors.tone(0.10f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.text, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun StudioChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMystifyColors.current
+    val bg by animateColorAsState(if (selected) colors.accent else colors.raised, MystifySprings.snap(), label = "stBg")
+    val fg by animateColorAsState(if (selected) colors.ink else colors.text, MystifySprings.snap(), label = "stFg")
+    Box(
+        modifier = modifier
+            .height(42.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun GalleryThemeCard(
+    theme: MystifyGalleryTheme,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeColors = LocalMystifyColors.current
+    val p = theme.palette
+    val radius = (theme.panelRadiusDp / 3f).coerceIn(2f, 14f).dp
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(activeColors.tone(0.05f))
+            .border(if (selected) 2.dp else 1.dp, if (selected) activeColors.accent else activeColors.tone(0.12f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .clip(RoundedCornerShape(radius))
+                .background(Brush.linearGradient(listOf(p.bgTop, p.bgBottom)))
+                .then(
+                    if (p.panelBorder != null) Modifier.border(1.dp, p.panelBorder, RoundedCornerShape(radius))
+                    else Modifier
+                )
+                .padding(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(p.accent))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(modifier = Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(p.text))
+                    Box(modifier = Modifier.width(28.dp).height(4.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.7f)))
+                }
+            }
+            if (selected) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = activeColors.accent,
+                    modifier = Modifier.align(Alignment.TopEnd).size(16.dp),
+                )
+            }
+        }
+        Text(theme.name, style = MaterialTheme.typography.labelLarge, color = activeColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = if (theme.skin == MystifySkin.LIQUID_GLASS) "Glass" else "Flat",
+            style = MaterialTheme.typography.labelSmall,
+            color = activeColors.muted,
+        )
+    }
+}
+
+@Composable
+private fun PresetMiniCard(
+    name: String,
+    palette: MystifyPalette,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val activeColors = LocalMystifyColors.current
+    Column(
+        modifier = Modifier
+            .width(114.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(activeColors.tone(0.05f))
+            .border(if (selected) 2.dp else 1.dp, if (selected) activeColors.accent else activeColors.tone(0.10f), RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Brush.linearGradient(listOf(palette.bgTop, palette.bgBottom)))
+                .padding(6.dp),
+        ) {
+            Box(modifier = Modifier.size(18.dp).align(Alignment.CenterStart).clip(CircleShape).background(palette.accent))
+            if (selected) {
+                Icon(Icons.Rounded.Check, contentDescription = null, tint = activeColors.accent, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
+            }
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(name, style = MaterialTheme.typography.labelSmall, color = activeColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun LauncherRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.tone(0.05f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, contentDescription = null, tint = colors.muted, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+private fun ToggleSettingRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.ink,
+                checkedTrackColor = colors.accent,
+                uncheckedThumbColor = colors.muted,
+                uncheckedTrackColor = colors.raised,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun InfoPairRow(icon: ImageVector, label: String, value: String, valueColor: Color) {
+    val colors = LocalMystifyColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.tone(0.05f))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.muted, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+        }
+        Text(value, style = MaterialTheme.typography.labelLarge, color = valueColor)
+    }
+}

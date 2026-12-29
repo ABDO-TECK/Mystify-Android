@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">홈</string>
+    <string name="nav_search">검색</string>
+    <string name="nav_library">라이브러리</string>
+    <string name="nav_account">계정</string>
+    <string name="back">뒤로</string>
+    <string name="cancel">취소</string>
+    <string name="refresh">새로고침</string>
+    <string name="lyrics_title">가사</string>
+    <string name="queue_title">재생목록</string>
+    <string name="p8_settings_title">설정</string>
+    <string name="p8_cast_title">기기 및 Cast</string>
+    <string name="p8_theme_studio_title">테마 스튜디오</string>
+    <string name="p8_plugins_title">플러그인</string>
+    <string name="p8_language_title">앱 언어</string>
+    <string name="p8_tab_appearance">화면</string>
+    <string name="p8_tab_audio">오디오</string>
+    <string name="p8_tab_devices">기기</string>
+    <string name="p8_tab_plugins">플러그인</string>
+    <string name="p8_tab_language">언어</string>
+    <string name="p8_tab_diagnostics">진단</string>
+</resources>

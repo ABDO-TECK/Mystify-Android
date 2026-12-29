@@ -1,6 +1,7 @@
 package com.mystify.android
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.widget.Toast
@@ -45,6 +46,7 @@ import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayHistoryEvent
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PlaylistPageData
+import com.mystify.android.core.PluginStore
 import com.mystify.android.core.PollStatus
 import com.mystify.android.core.ProxyConfig
 import com.mystify.android.core.SleepTimerMode
@@ -53,6 +55,7 @@ import com.mystify.android.core.TransitionsSettings
 import com.mystify.android.core.UserProfileInfo
 import com.mystify.android.core.computeListeningStats
 import com.mystify.android.core.computeSleepFadeGain
+import com.mystify.android.core.mergeActivePluginCss
 import com.mystify.android.playback.MystifyPlaybackService
 import com.mystify.android.playback.OfflineDownloadWorker
 import com.mystify.android.playback.StatsCardRenderer
@@ -74,6 +77,7 @@ import com.mystify.android.ui.screens.AiDjScreen
 import com.mystify.android.ui.screens.AlbumDetailScreen
 import com.mystify.android.ui.screens.ArtistDetailScreen
 import com.mystify.android.ui.screens.AuthUiState
+import com.mystify.android.ui.screens.CastConnectScreen
 import com.mystify.android.ui.screens.FriendsActivityScreen
 import com.mystify.android.ui.screens.HomeScreen
 import com.mystify.android.ui.screens.LibraryScreen
@@ -82,19 +86,25 @@ import com.mystify.android.ui.screens.LocalFilesScreen
 import com.mystify.android.ui.screens.LoginScreen
 import com.mystify.android.ui.screens.OfflineDownloadsScreen
 import com.mystify.android.ui.screens.PlaylistDetailScreen
+import com.mystify.android.ui.screens.PluginsScreen
 import com.mystify.android.ui.screens.QuickDiscoverScreen
 import com.mystify.android.ui.screens.SearchScreen
+import com.mystify.android.ui.screens.SettingsHubScreen
 import com.mystify.android.ui.screens.ShowDetailScreen
 import com.mystify.android.ui.screens.StageScreen
+import com.mystify.android.ui.screens.ThemeStudioScreen
 import com.mystify.android.ui.screens.WhatsNewScreen
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
 import com.mystify.android.ui.theme.MystifyTheme
+import com.mystify.android.ui.theme.findGalleryTheme
+import com.mystify.android.ui.theme.parseCssTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
@@ -104,6 +114,21 @@ private data class MenuContext(
 )
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val prefs = newBase.getSharedPreferences("mystify_ui_prefs", Context.MODE_PRIVATE)
+        val tag = prefs.getString("app_language", "").orEmpty()
+        if (tag.isNotEmpty()) {
+            val locale = Locale.forLanguageTag(tag)
+            Locale.setDefault(locale)
+            val config = Configuration(newBase.resources.configuration)
+            config.setLocale(locale)
+            config.setLayoutDirection(locale)
+            super.attachBaseContext(newBase.createConfigurationContext(config))
+        } else {
+            super.attachBaseContext(newBase)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -118,6 +143,10 @@ class MainActivity : ComponentActivity() {
             MystifySkin.LIQUID_GLASS
         }
         val initialPreset = prefs.getString("preset_id", null)
+        val initialGalleryId = prefs.getString("gallery_theme_id", null)
+        val initialCustomCss = prefs.getString("custom_css", "").orEmpty()
+        val initialGlassOpacity = prefs.getFloat("glass_opacity", 1f).coerceIn(0.4f, 1.4f)
+        val initialLanguageTag = prefs.getString("app_language", "").orEmpty()
         val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
         val initialCanvasEnabled = prefs.getBoolean("canvas_enabled", true)
         val initialVisualizerEnabled = prefs.getBoolean("visualizer_enabled", true)
@@ -133,6 +162,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             var activeSkin by remember { mutableStateOf(initialSkin) }
             var selectedPresetId by remember { mutableStateOf(initialPreset) }
+            var selectedGalleryId by remember { mutableStateOf(initialGalleryId) }
+            var customCss by remember { mutableStateOf(initialCustomCss) }
+            var glassOpacity by remember { mutableFloatStateOf(initialGlassOpacity) }
+            var activeLanguageTag by remember { mutableStateOf(initialLanguageTag) }
+            val pluginStore = remember { PluginStore(File(applicationContext.filesDir, "plugins.json")) }
+            var plugins by remember { mutableStateOf(pluginStore.load()) }
             var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
             var canvasEnabled by remember { mutableStateOf(initialCanvasEnabled) }
             var visualizerEnabled by remember { mutableStateOf(initialVisualizerEnabled) }
@@ -601,11 +636,24 @@ class MainActivity : ComponentActivity() {
             }
 
             val dynamicAccentColor = if (dynamicAccentEnabled) snapshot.nowPlaying?.color else null
+            val activeGalleryTheme = findGalleryTheme(selectedGalleryId)
+            val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+            val mergedCssText = remember(customCss, plugins, currentHour) {
+                buildString {
+                    val pluginCss = mergeActivePluginCss(plugins, currentHour)
+                    if (pluginCss.isNotEmpty()) appendLine(pluginCss)
+                    if (customCss.isNotBlank()) append(customCss)
+                }
+            }
+            val cssOverrides = remember(mergedCssText) { parseCssTheme(mergedCssText) }
 
             MystifyTheme(
                 skin = activeSkin,
                 preset = activePreset,
                 dynamicAccentColor = dynamicAccentColor,
+                galleryTheme = activeGalleryTheme,
+                cssOverrides = cssOverrides,
+                glassOpacityScale = glassOpacity,
             ) {
                 val profile = signedInProfile
                 if (profile != null) {
@@ -750,6 +798,99 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onShowMessage = ::showToast,
                                     )
+                                    is AppRoute.CastConnect -> CastConnectScreen(
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onShowMessage = ::showToast,
+                                    )
+                                    is AppRoute.ThemeStudio -> ThemeStudioScreen(
+                                        activeSkin = activeSkin,
+                                        selectedPresetId = selectedPresetId,
+                                        selectedGalleryId = selectedGalleryId,
+                                        glassOpacity = glassOpacity,
+                                        customCss = customCss,
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onSkinChange = {
+                                            activeSkin = it
+                                            selectedGalleryId = null
+                                            prefs.edit().remove("gallery_theme_id").apply()
+                                            persistAppearance(it, selectedPresetId, dynamicAccentEnabled)
+                                        },
+                                        onPresetSelect = {
+                                            selectedPresetId = it
+                                            persistAppearance(activeSkin, it, dynamicAccentEnabled)
+                                        },
+                                        onGallerySelect = { gid ->
+                                            selectedGalleryId = gid
+                                            val editor = prefs.edit()
+                                            if (gid == null) editor.remove("gallery_theme_id")
+                                            else editor.putString("gallery_theme_id", gid)
+                                            editor.apply()
+                                        },
+                                        onGlassOpacityChange = { op ->
+                                            val clamped = op.coerceIn(0.4f, 1.4f)
+                                            glassOpacity = clamped
+                                            prefs.edit().putFloat("glass_opacity", clamped).apply()
+                                        },
+                                        onApplyCss = { nextCss ->
+                                            customCss = nextCss
+                                            prefs.edit().putString("custom_css", nextCss).apply()
+                                        },
+                                        onShowMessage = ::showToast,
+                                    )
+                                    is AppRoute.Plugins -> PluginsScreen(
+                                        plugins = plugins,
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onTogglePlugin = { id, enabled ->
+                                            plugins = plugins.map { if (it.id == id) it.copy(enabled = enabled) else it }
+                                            pluginStore.save(plugins)
+                                        },
+                                        onAddPlugin = { created ->
+                                            plugins = plugins + created
+                                            pluginStore.save(plugins)
+                                        },
+                                        onDeletePlugin = { id ->
+                                            plugins = plugins.filterNot { it.id == id }
+                                            pluginStore.save(plugins)
+                                        },
+                                    )
+                                    is AppRoute.Settings -> SettingsHubScreen(
+                                        dynamicAccentEnabled = dynamicAccentEnabled,
+                                        canvasEnabled = canvasEnabled,
+                                        visualizerEnabled = visualizerEnabled,
+                                        activeDeviceLabel = activeDevice.label,
+                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else "EQ Off",
+                                        activeLanguageTag = activeLanguageTag,
+                                        enabledPluginsCount = plugins.count { it.enabled },
+                                        coreVersion = coreVersion,
+                                        bottomPadding = bottomSpace,
+                                        onBack = { navStack = navStack.dropLast(1) },
+                                        onOpenThemeStudio = { openRoute(AppRoute.ThemeStudio) },
+                                        onOpenCast = { openRoute(AppRoute.CastConnect) },
+                                        onOpenPlugins = { openRoute(AppRoute.Plugins) },
+                                        onDynamicAccentChange = {
+                                            dynamicAccentEnabled = it
+                                            persistAppearance(activeSkin, selectedPresetId, it)
+                                        },
+                                        onCanvasChange = {
+                                            canvasEnabled = it
+                                            prefs.edit().putBoolean("canvas_enabled", it).apply()
+                                        },
+                                        onVisualizerChange = {
+                                            visualizerEnabled = it
+                                            prefs.edit().putBoolean("visualizer_enabled", it).apply()
+                                        },
+                                        onSelectLanguage = { tag ->
+                                            if (tag != activeLanguageTag) {
+                                                activeLanguageTag = tag
+                                                prefs.edit().putString("app_language", tag).apply()
+                                                recreate()
+                                            }
+                                        },
+                                        onShowMessage = ::showToast,
+                                    )
                                     is AppRoute.Artist -> ArtistDetailScreen(
                                         uri = currentRoute.uri,
                                         titleHint = currentRoute.titleHint,
@@ -825,6 +966,10 @@ class MainActivity : ComponentActivity() {
                                         onOpenLikedSongs = {
                                             openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
                                         },
+                                        onOpenSettings = { openRoute(AppRoute.Settings) },
+                                        onOpenCast = { openRoute(AppRoute.CastConnect) },
+                                        onOpenThemeStudio = { openRoute(AppRoute.ThemeStudio) },
+                                        onOpenPlugins = { openRoute(AppRoute.Plugins) },
                                         onDynamicAccentChange = {
                                             dynamicAccentEnabled = it
                                             persistAppearance(activeSkin, selectedPresetId, it)
@@ -1045,6 +1190,10 @@ class MainActivity : ComponentActivity() {
                             transitions = transitionsSettings,
                             sleepTimer = sleepTimer,
                             onDismiss = { stageOpen = false },
+                            onOpenCast = {
+                                stageOpen = false
+                                openRoute(AppRoute.CastConnect)
+                            },
                             onCommand = { action, value ->
                                 scope.launch { MystifyNative.playerCommand(action, value) }
                             },

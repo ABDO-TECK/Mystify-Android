@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Cerca</string>
+    <string name="nav_library">Libreria</string>
+    <string name="nav_account">Account</string>
+    <string name="back">Indietro</string>
+    <string name="cancel">Annulla</string>
+    <string name="refresh">Aggiorna</string>
+    <string name="lyrics_title">Testi</string>
+    <string name="queue_title">In coda</string>
+    <string name="p8_settings_title">Impostazioni</string>
+    <string name="p8_cast_title">Dispositivi e Cast</string>
+    <string name="p8_theme_studio_title">Studio temi</string>
+    <string name="p8_plugins_title">Plugin</string>
+    <string name="p8_language_title">Lingua app</string>
+    <string name="p8_tab_appearance">Aspetto</string>
+    <string name="p8_tab_audio">Audio</string>
+    <string name="p8_tab_devices">Dispositivi</string>
+    <string name="p8_tab_plugins">Plugin</string>
+    <string name="p8_tab_language">Lingua</string>
+    <string name="p8_tab_diagnostics">Diagnostica</string>
+</resources>

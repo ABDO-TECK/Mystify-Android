@@ -61,6 +61,10 @@ sealed class AppRoute {
     data object Friends : AppRoute()
     data object WhatsNew : AppRoute()
     data object ListeningStats : AppRoute()
+    data object CastConnect : AppRoute()
+    data object ThemeStudio : AppRoute()
+    data object Plugins : AppRoute()
+    data object Settings : AppRoute()
 }
 
 data class PendingUndo(
