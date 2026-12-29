@@ -116,5 +116,13 @@
     <string name="toast_action_failed">فشلت العملية: %1$s</string>
     <string name="home_empty">اضغط تحديث لتحميل صفحتك الرئيسية.</string>
     <string name="library_empty">مكتبتك فارغة حالياً.</string>
-    <string name="next_phase_label">التالي: المرحلة 5 — الكلمات المتزامنة والترجمات و Canvas</string>
+    <string name="lyrics_title">الكلمات</string>
+    <string name="lyrics_unavailable">لا تتوفر كلمات لهذه الأغنية.</string>
+    <string name="lyrics_provider">الكلمات عبر %1$s</string>
+    <string name="lyrics_furigana">فوريغانا</string>
+    <string name="lyrics_romanization">قراءة لاتينية</string>
+    <string name="lyrics_sync">مزامنة</string>
+    <string name="canvas_toggle_title">خلفيات Spotify Canvas</string>
+    <string name="canvas_toggle_desc">عرض مقاطع الفيديو الخلفية المتكررة في شاشة التشغيل عند توفرها.</string>
+    <string name="next_phase_label">التالي: المرحلة 6 — المعادل الصوتي والمؤثرات والمصور الحي والـ Mix</string>
 </resources>

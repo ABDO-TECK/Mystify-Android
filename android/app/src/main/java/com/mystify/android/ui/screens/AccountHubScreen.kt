@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -79,10 +80,12 @@ fun AccountHubScreen(
     activeSkin: MystifySkin,
     selectedPresetId: String?,
     dynamicAccentEnabled: Boolean,
+    canvasEnabled: Boolean,
     coreVersion: String?,
     bottomPadding: Dp,
     onOpenLikedSongs: () -> Unit,
     onDynamicAccentChange: (Boolean) -> Unit,
+    onCanvasChange: (Boolean) -> Unit,
     onSkinChange: (MystifySkin) -> Unit,
     onPresetSelect: (String?) -> Unit,
     onSignOut: () -> Unit,
@@ -376,6 +379,36 @@ fun AccountHubScreen(
                     Switch(
                         checked = dynamicAccentEnabled,
                         onCheckedChange = onDynamicAccentChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = colors.ink,
+                            checkedTrackColor = colors.accent,
+                            uncheckedThumbColor = colors.muted,
+                            uncheckedTrackColor = colors.raised,
+                        ),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Movie, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                        Column {
+                            Text(stringResource(R.string.canvas_toggle_title), style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                            Text(stringResource(R.string.canvas_toggle_desc), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                        }
+                    }
+                    Switch(
+                        checked = canvasEnabled,
+                        onCheckedChange = onCanvasChange,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.ink,
                             checkedTrackColor = colors.accent,

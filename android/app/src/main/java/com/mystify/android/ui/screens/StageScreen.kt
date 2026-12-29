@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -46,10 +47,12 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,31 +69,92 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mystify.android.R
 import com.mystify.android.core.AudioQualityOption
+import com.mystify.android.core.CanvasData
+import com.mystify.android.core.LyricsData
+import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.formatDurationMs
+import com.mystify.android.ui.components.CanvasBackdrop
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LyricsPanel
 import com.mystify.android.ui.components.MystifyBackground
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
+import kotlinx.coroutines.launch
+
+private enum class StageView {
+    COVER,
+    LYRICS,
+    QUEUE,
+}
 
 @Composable
 fun StageScreen(
     snapshot: PlayerSnapshot,
     audioQuality: AudioQualityOption,
+    canvasEnabled: Boolean,
+    showFurigana: Boolean,
+    showRomanization: Boolean,
+    lyricsOffsetMs: Long,
     onDismiss: () -> Unit,
     onCommand: (String, Long) -> Unit,
     onSelectQuality: (AudioQualityOption) -> Unit,
+    onToggleFurigana: () -> Unit,
+    onToggleRomanization: () -> Unit,
+    onLyricsOffsetChange: (Long) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val scope = rememberCoroutineScope()
     val track = snapshot.nowPlaying
+    val trackUri = track?.uri.orEmpty()
 
-    var showQueue by remember { mutableStateOf(false) }
+    var activeView by remember { mutableStateOf(StageView.COVER) }
     var showQualityDialog by remember { mutableStateOf(false) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
+
+    var lyrics by remember(trackUri) { mutableStateOf<LyricsData?>(null) }
+    var lyricsLoading by remember(trackUri) { mutableStateOf(false) }
+    var canvas by remember(trackUri, canvasEnabled) { mutableStateOf<CanvasData?>(null) }
+
+    fun fetchLyrics(uri: String, allowCache: Boolean) {
+        if (uri.isEmpty()) return
+        scope.launch {
+            if (allowCache) {
+                val cached = MystifyNative.loadLyrics(uri, useCache = true)
+                if (cached.ok) lyrics = cached
+            }
+            lyricsLoading = true
+            val fresh = MystifyNative.loadLyrics(uri, useCache = false)
+            if (fresh.ok || lyrics == null) lyrics = fresh
+            lyricsLoading = false
+        }
+    }
+
+    LaunchedEffect(trackUri) {
+        if (trackUri.isEmpty()) {
+            lyrics = null
+            return@LaunchedEffect
+        }
+        val cached = MystifyNative.loadLyrics(trackUri, useCache = true)
+        if (cached.ok) lyrics = cached
+        lyricsLoading = true
+        val fresh = MystifyNative.loadLyrics(trackUri, useCache = false)
+        if (fresh.ok || lyrics == null) lyrics = fresh
+        lyricsLoading = false
+    }
+
+    LaunchedEffect(trackUri, canvasEnabled) {
+        if (!canvasEnabled || trackUri.isEmpty()) {
+            canvas = null
+            return@LaunchedEffect
+        }
+        val res = MystifyNative.loadCanvas(trackUri)
+        canvas = if (res.ok && res.hasCanvas) res else null
+    }
 
     if (showQualityDialog) {
         AlertDialog(
@@ -147,84 +211,213 @@ fun StageScreen(
     )
 
     MystifyBackground {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // Top bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(colors.tone(0.08f))
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = stringResource(R.string.cancel),
-                        tint = colors.text,
-                    )
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
-                ) {
-                    Text(
-                        text = snapshot.contextLabel.ifEmpty { stringResource(R.string.now_playing) },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val badge = buildString {
-                        if (snapshot.formatLabel.isNotEmpty()) append(snapshot.formatLabel)
-                        if (snapshot.audioBackend.isNotEmpty()) {
-                            if (isNotEmpty()) append(" · ")
-                            append(snapshot.audioBackend)
-                        }
-                    }
-                    if (badge.isNotEmpty()) {
-                        Text(
-                            text = badge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.accent,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (showQueue) colors.accent else colors.tone(0.08f))
-                        .clickable { showQueue = !showQueue },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.QueueMusic,
-                        contentDescription = stringResource(R.string.queue_title),
-                        tint = if (showQueue) colors.ink else colors.text,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (canvasEnabled && canvas?.hasCanvas == true) {
+                CanvasBackdrop(
+                    canvas = canvas,
+                    isPlaying = snapshot.playing,
+                    dimExtra = activeView != StageView.COVER,
+                )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // Top bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(colors.tone(0.10f))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.cancel),
+                            tint = colors.text,
+                        )
+                    }
 
-            if (showQueue) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp),
+                    ) {
+                        Text(
+                            text = snapshot.contextLabel.ifEmpty { stringResource(R.string.now_playing) },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val badge = buildString {
+                            if (snapshot.formatLabel.isNotEmpty()) append(snapshot.formatLabel)
+                            if (snapshot.audioBackend.isNotEmpty()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(snapshot.audioBackend)
+                            }
+                            if (canvasEnabled && canvas?.hasCanvas == true) {
+                                if (isNotEmpty()) append(" · ")
+                                append("Canvas")
+                            }
+                        }
+                        if (badge.isNotEmpty()) {
+                            Text(
+                                text = badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (activeView == StageView.LYRICS) colors.accent else colors.tone(0.10f))
+                                .clickable {
+                                    activeView = if (activeView == StageView.LYRICS) StageView.COVER else StageView.LYRICS
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lyrics,
+                                contentDescription = stringResource(R.string.lyrics_title),
+                                tint = if (activeView == StageView.LYRICS) colors.ink else colors.text,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (activeView == StageView.QUEUE) colors.accent else colors.tone(0.10f))
+                                .clickable {
+                                    activeView = if (activeView == StageView.QUEUE) StageView.COVER else StageView.QUEUE
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.QueueMusic,
+                                contentDescription = stringResource(R.string.queue_title),
+                                tint = if (activeView == StageView.QUEUE) colors.ink else colors.text,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                when (activeView) {
+                    StageView.LYRICS -> {
+                        LyricsPanel(
+                            lyrics = lyrics,
+                            loading = lyricsLoading,
+                            positionMs = snapshot.positionMs,
+                            durationMs = snapshot.durationMs,
+                            isPlaying = snapshot.playing,
+                            offsetMs = lyricsOffsetMs,
+                            showFurigana = showFurigana,
+                            showRomanization = showRomanization,
+                            onOffsetChange = onLyricsOffsetChange,
+                            onToggleFurigana = onToggleFurigana,
+                            onToggleRomanization = onToggleRomanization,
+                            onSeekToMs = { target -> onCommand("seek", target) },
+                            onRetry = { fetchLyrics(trackUri, allowCache = false) },
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Compact transport strip so users control playback without leaving lyrics.
+                        LiquidGlassSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 22.dp,
+                            padding = 12.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = track?.title ?: stringResource(R.string.app_name),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${formatDurationMs(snapshot.positionMs)} / ${formatDurationMs(snapshot.durationMs)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.muted,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.tone(0.08f))
+                                            .clickable { onCommand("previous", 0L) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.action_previous), tint = colors.text, modifier = Modifier.size(22.dp))
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.playBg)
+                                            .clickable { onCommand("toggle", 0L) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (snapshot.audioLoading) {
+                                            CircularProgressIndicator(color = colors.playColor, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                                        } else {
+                                            Icon(
+                                                imageVector = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                                contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
+                                                tint = colors.playColor,
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.tone(0.08f))
+                                            .clickable { onCommand("next", 0L) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.action_next), tint = colors.text, modifier = Modifier.size(22.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    StageView.QUEUE -> {
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -345,7 +538,9 @@ fun StageScreen(
                         }
                     }
                 }
-            } else {
+                    }
+
+                    StageView.COVER -> {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -599,6 +794,8 @@ fun StageScreen(
                             }
                         }
                     }
+                    }
+                }
                 }
             }
         }

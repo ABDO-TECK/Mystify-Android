@@ -1,6 +1,6 @@
 //! JNI bridge between the native Kotlin/Compose Android app and the shared Mystify Rust core.
 //!
-//! Phase 4 exposes:
+//! Phase 5 exposes:
 //! - Core initialization with Android `filesDir`, Keystore-wrapped AES-256-GCM key, timezone & locale
 //! - OAuth 2.0 Device Authorization login flow (start, poll, restore, logout)
 //! - Proxy configuration (Auto / Off / HTTP / SOCKS4 / SOCKS5)
@@ -8,14 +8,18 @@
 //! - Shared `mystify-player` engine backed by Android AAudio (`libaaudio.so`)
 //! - Account-scoped JSON page cache (24 MiB LRU) + full Home, Search, Library, Album, Playlist, Artist, Show browsing
 //! - Context playback, queueing, library save/like/follow, playlist creation & editing
+//! - Synced lyrics (Spotify + LRCLIB + TTML/LRC), offline readings (JP/KR/CN), and Spotify Canvas media cache
 
+mod canvas_bridge;
 mod catalog_bridge;
+mod lyrics_bridge;
 mod page_cache;
 
 use catalog_bridge::{
     AlbumPageJson, ArtistPageJson, HomeJson, LibraryJson, PlaylistPageJson, SearchJson,
     ShowPageJson, TrackJson,
 };
+use lyrics_bridge::LyricsPayloadJson;
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jboolean, jint, jlong, jstring};
 use jni::JNIEnv;
@@ -268,7 +272,7 @@ fn lookup_android_tz() -> Option<String> {
     ANDROID_TZ.read().ok()?.clone()
 }
 
-/// Returns the crate version string (`0.4.0-alpha.1` in Phase 4).
+/// Returns the crate version string (`0.5.0-alpha.1` in Phase 5).
 pub fn core_version() -> &'static str {
     CORE_VERSION
 }
@@ -306,6 +310,9 @@ pub fn engine_info() -> EngineInfo {
             "page-cache".to_string(),
             "catalog-browse".to_string(),
             "library-actions".to_string(),
+            "synced-lyrics".to_string(),
+            "offline-readings".to_string(),
+            "spotify-canvas".to_string(),
         ],
     }
 }
@@ -1549,6 +1556,106 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeCreateP
     to_jstring(&env, &out)
 }
 
+// ---------------------------------------------------------------------------
+// Phase 5 Synced Lyrics, Offline Readings & Spotify Canvas JNI Entry Points
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadLyrics(
+    mut env: JNIEnv,
+    _class: JClass,
+    track_uri: JString,
+    use_cache: jboolean,
+) -> jstring {
+    let uri = match get_string(&mut env, &track_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if uri.is_empty() {
+        return to_jstring(&env, &json_err("Empty track URI"));
+    }
+
+    if use_cache != 0 {
+        let out = if let Some(cached) = lyrics_bridge::load_cached_lyrics(&uri) {
+            let dto = LyricsPayloadJson::from_lyrics(&uri, &cached, true);
+            serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string()))
+        } else {
+            serde_json::json!({ "ok": false, "cache_miss": true }).to_string()
+        };
+        return to_jstring(&env, &out);
+    }
+
+    let ctx = ACTIVE_AUTH.read().ok().and_then(|slot| {
+        let auth = slot.as_ref()?;
+        let hint = auth.track_index.get(&uri).cloned().or_else(|| {
+            let snap = auth.player.snapshot();
+            snap.now_playing.as_ref().filter(|t| t.uri == uri).cloned()
+        });
+        Some((auth.api.clone(), hint))
+    });
+    let Some((api, track_hint)) = ctx else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        match mystify_core::lyrics::load_lyrics_with_track(&api, &uri, track_hint.as_ref()).await {
+            Ok(lyrics) => {
+                lyrics_bridge::save_cached_lyrics(&uri, &lyrics);
+                let uri_clone = uri.clone();
+                let payload_res = tokio::task::spawn_blocking(move || {
+                    LyricsPayloadJson::from_lyrics(&uri_clone, &lyrics, false)
+                })
+                .await;
+                match payload_res {
+                    Ok(dto) => serde_json::to_string(&dto).unwrap_or_else(|e| json_err(e.to_string())),
+                    Err(err) => json_err(format!("Readings worker failed: {err}")),
+                }
+            }
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeComputeReadings(
+    mut env: JNIEnv,
+    _class: JClass,
+    lines_json: JString,
+) -> jstring {
+    let lines = match get_string(&mut env, &lines_json).and_then(|s| parse_string_list(&s)) {
+        Ok(list) => list,
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    let out = lyrics_bridge::compute_readings_json(&lines);
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadCanvas(
+    mut env: JNIEnv,
+    _class: JClass,
+    track_uri: JString,
+) -> jstring {
+    let uri = match get_string(&mut env, &track_uri) {
+        Ok(u) => u.trim().to_string(),
+        Err(e) => return to_jstring(&env, &json_err(e)),
+    };
+    if uri.is_empty() {
+        return to_jstring(&env, &json_err("Empty track URI"));
+    }
+    let Some((api, _, _)) = auth_snapshot() else {
+        return to_jstring(&env, &json_err("Not signed in"));
+    };
+
+    let out = runtime().block_on(async {
+        match canvas_bridge::load_and_cache_canvas(&api, &uri).await {
+            Ok(payload) => serde_json::to_string(&payload).unwrap_or_else(|e| json_err(e.to_string())),
+            Err(err) => json_err(format_error(&err)),
+        }
+    });
+    to_jstring(&env, &out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1561,7 +1668,7 @@ mod tests {
 
     #[test]
     fn channel_detection_covers_all_release_tiers() {
-        assert_eq!(release_channel("0.4.0-alpha.1"), "alpha");
+        assert_eq!(release_channel("0.5.0-alpha.1"), "alpha");
         assert_eq!(release_channel("0.9.0-beta.2"), "beta");
         assert_eq!(release_channel("1.0.0-rc.1"), "rc");
         assert_eq!(release_channel("1.0.0"), "stable");
@@ -1577,6 +1684,9 @@ mod tests {
         assert!(parsed.features.contains(&"mystify-player".to_string()));
         assert!(parsed.features.contains(&"page-cache".to_string()));
         assert!(parsed.features.contains(&"catalog-browse".to_string()));
+        assert!(parsed.features.contains(&"synced-lyrics".to_string()));
+        assert!(parsed.features.contains(&"offline-readings".to_string()));
+        assert!(parsed.features.contains(&"spotify-canvas".to_string()));
     }
 
     #[test]

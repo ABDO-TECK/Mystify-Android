@@ -97,12 +97,18 @@ class MainActivity : ComponentActivity() {
         }
         val initialPreset = prefs.getString("preset_id", null)
         val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
+        val initialCanvasEnabled = prefs.getBoolean("canvas_enabled", true)
+        val initialFurigana = prefs.getBoolean("lyrics_furigana", true)
+        val initialRomanization = prefs.getBoolean("lyrics_romanization", true)
         val coreVersion = MystifyNative.coreVersion()
 
         setContent {
             var activeSkin by remember { mutableStateOf(initialSkin) }
             var selectedPresetId by remember { mutableStateOf(initialPreset) }
             var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
+            var canvasEnabled by remember { mutableStateOf(initialCanvasEnabled) }
+            var showFurigana by remember { mutableStateOf(initialFurigana) }
+            var showRomanization by remember { mutableStateOf(initialRomanization) }
             val activePreset = MystifyPreset.find(selectedPresetId)
 
             var authState by remember { mutableStateOf<AuthUiState>(AuthUiState.Checking) }
@@ -120,6 +126,16 @@ class MainActivity : ComponentActivity() {
             var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
             var stageOpen by remember { mutableStateOf(false) }
             var serviceStarted by remember { mutableStateOf(false) }
+            var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
+
+            val activeTrackUri = snapshot.nowPlaying?.uri.orEmpty()
+            LaunchedEffect(activeTrackUri) {
+                currentLyricsOffsetMs = if (activeTrackUri.isNotEmpty()) {
+                    prefs.getLong("lyrics_offset_$activeTrackUri", 0L).coerceIn(-5000L, 5000L)
+                } else {
+                    0L
+                }
+            }
 
             // Context menu, playlist dialogs & optimistic state
             val savedStates = remember { mutableStateMapOf<String, Boolean>() }
@@ -565,6 +581,7 @@ class MainActivity : ComponentActivity() {
                                         activeSkin = activeSkin,
                                         selectedPresetId = selectedPresetId,
                                         dynamicAccentEnabled = dynamicAccentEnabled,
+                                        canvasEnabled = canvasEnabled,
                                         coreVersion = coreVersion,
                                         bottomPadding = bottomSpace,
                                         onOpenLikedSongs = {
@@ -573,6 +590,10 @@ class MainActivity : ComponentActivity() {
                                         onDynamicAccentChange = {
                                             dynamicAccentEnabled = it
                                             persistAppearance(activeSkin, selectedPresetId, it)
+                                        },
+                                        onCanvasChange = {
+                                            canvasEnabled = it
+                                            prefs.edit().putBoolean("canvas_enabled", it).apply()
                                         },
                                         onSkinChange = {
                                             activeSkin = it
@@ -749,6 +770,10 @@ class MainActivity : ComponentActivity() {
                         StageScreen(
                             snapshot = snapshot,
                             audioQuality = audioQuality,
+                            canvasEnabled = canvasEnabled,
+                            showFurigana = showFurigana,
+                            showRomanization = showRomanization,
+                            lyricsOffsetMs = currentLyricsOffsetMs,
                             onDismiss = { stageOpen = false },
                             onCommand = { action, value ->
                                 scope.launch { MystifyNative.playerCommand(action, value) }
@@ -756,6 +781,23 @@ class MainActivity : ComponentActivity() {
                             onSelectQuality = { opt ->
                                 audioQuality = opt
                                 scope.launch { MystifyNative.setAudioQuality(opt.index) }
+                            },
+                            onToggleFurigana = {
+                                val next = !showFurigana
+                                showFurigana = next
+                                prefs.edit().putBoolean("lyrics_furigana", next).apply()
+                            },
+                            onToggleRomanization = {
+                                val next = !showRomanization
+                                showRomanization = next
+                                prefs.edit().putBoolean("lyrics_romanization", next).apply()
+                            },
+                            onLyricsOffsetChange = { next ->
+                                val clamped = next.coerceIn(-5000L, 5000L)
+                                currentLyricsOffsetMs = clamped
+                                if (activeTrackUri.isNotEmpty()) {
+                                    prefs.edit().putLong("lyrics_offset_$activeTrackUri", clamped).apply()
+                                }
                             },
                         )
                     }

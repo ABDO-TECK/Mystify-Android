@@ -1,27 +1,30 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 4 (`v0.4.0-alpha.1` — Alpha) ✅
+- **المرحلة الحالية:** المرحلة 5 (`v0.5.0-alpha.1` — Alpha) ⏳ جارٍ التحقق على GitHub Actions
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 4:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.4.0-alpha.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر (`Rust Core Tests` 2m31s + `Android NDK + Compose Build & Test` 2m54s — Run `52602523327`)
-- **حالة Release:** ✅ منشور (`Mystify-Android-0.4.0-alpha.1-debug.apk` 73.2 MiB, `Mystify-Android-0.4.0-alpha.1-release-unsigned.apk` 67.3 MiB, `SHA256SUMS.txt` — Run `52602535515`)
+- **إصدار المرحلة 5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.5.0-alpha.1 (`Pre-release`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 5 — `v0.5.0-alpha.1` (الكلمات المتزامنة، القراءات المحلية دون اتصال، وSpotify Canvas)
+- **الحالة:** ⏳ قيد البناء والاختبار على GitHub Actions
+- **ما تم تنفيذه:**
+  - إنشاء `lyrics_bridge.rs` في `mystify-android`: تحويل إزاحات المقاطع والفوريغانا من UTF-8 إلى UTF-16 بأمان، حساب القراءات الصوتية محلياً دون اتصال (اليابانية Furigana/Romaji، الكورية Hangul، الصينية Pinyin)، وكاش قرص للكلمات بسقف **16 MiB LRU** مرتبط بـ `CORE_VERSION`.
+  - إنشاء `canvas_bridge.rs` في `mystify-android`: جلب بيانات **Spotify Canvas** وحفظ مقاطع الفيديو/الصور محلياً بسقف **32 MiB LRU** مع بديل رابط بعيد عند تعذّر التنزيل.
+  - إضافة 3 دوال JNI جديدة (`nativeLoadLyrics`, `nativeComputeReadings`, `nativeLoadCanvas`) وتحديث `engine_info()` ورفع الإصدار إلى `0.5.0-alpha.1`.
+  - إضافة `LyricsCanvasModels.kt` ومغلّفات `MystifyNative` ودوال البحث الثنائي وتدرّج الكاريوكي وتقطيع Furigana الآمن وتنسيق إزاحة التوقيت.
+  - بناء `CanvasBackdrop.kt` (تشغيل حلقات MP4/WebM عبر `MediaPlayer` + `TextureView` مع `center-crop` وبديل Coil للصورة/GIF) و`LyricsPanel.kt` (استكمال 60fps، إزاحة التوقيت `-5s..+5s`، أزرار Furigana/Romanization، RTL، نقر للانتقال، تمرير تلقائي ذكي وزر Sync).
+  - ترقية `StageScreen.kt` إلى 3 أوضاع (`COVER` / `LYRICS` / `QUEUE`) مع خلفية Canvas وشريط تحكم مصغّر داخل الكلمات، وإضافة مفتاح **Spotify Canvas** في `AccountHubScreen.kt` وحفظ التفضيلات وإزاحة التوقيت لكل أغنية في `MainActivity.kt`.
+  - إضافة اختبارات `LyricsCanvasModelsTest.kt` واختبارات Rust في `lyrics_bridge.rs` و`canvas_bridge.rs` وتحديث الترجمات الإنجليزية والعربية.
 
 ---
 
 ## المرحلة 4 — `v0.4.0-alpha.1` (التصفح الكامل، صفحات التفاصيل، القوائم السياقية، Undo لمدة 30 ثانية، كاش القرص، ولون الغلاف الديناميكي)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (من المحاولة الأولى)
-- **ما تم تنفيذه:**
-  - بناء كاش صفحات JSON في Rust (`page_cache.rs`) معزول لكل حساب ومرتبط بـ `CORE_VERSION` وبكتابة ذرية وسقف 24 MiB LRU.
-  - إنشاء محولات JSON (`catalog_bridge.rs`) وإضافة 14 دالة JNI جديدة في `mystify-android`: الرئيسية، البحث، المكتبة، الألبوم، القائمة (مع Liked Songs وصلاحية الملكية)، الفنان، البودكاست، تشغيل السياق، الإضافة للطابور، فحص/تبديل الحفظ والمتابعة، الإضافة/الإزالة من القوائم، وإنشاء قوائم جديدة.
-  - إضافة `MystifyApplication.kt` لضبط Coil بذاكرة قرص 100 MiB (`cacheDir/cover_cache`) وذاكرة RAM بنسبة 25%.
-  - إضافة `deriveReadableAccent()` في `MystifyColors.kt` وتمرير `dynamicAccentColor` إلى `MystifyTheme` لتلوين الواجهة والتوهج من غلاف المقطع الحالي مع مفتاح تشغيل/إيقاف في شاشة الحساب.
-  - بناء شريط التنقل السفلي (`MystifyBottomBar`) وشريط التراجع (`UndoBanner` بعدّ تنازلي 30 ثانية) وقوائم الإجراءات السياقية (`TrackContextMenuSheet`, `SaveToPlaylistSheet`, `CreatePlaylistDialog`).
-  - بناء الشاشات الكاملة: `HomeScreen` (Stale-while-revalidate)، `SearchScreen` (debounce 450ms + فلاتر)، `LibraryScreen` (فلاتر + شارات التثبيت + إنشاء قائمة)، وصفحات التفاصيل (`Album`, `Playlist`, `Artist`, `Show`) مع تدرج لوني علوي من الغلاف وتحديثات تفاؤلية مع التراجع التلقائي عند الفشل.
-  - إضافة اختبارات `CatalogModelsTest.kt` واختبارات Rust لـ `page_cache.rs` و`catalog_bridge.rs`.
-- **أين توقفنا:** انتهينا بالكامل من المرحلة 4 ونُشر إصدار `v0.4.0-alpha.1` (`Pre-release`)، والنسخة المحلية متزامنة بالكامل مع `origin/main` على GitHub.
-- **الخطوة القادمة:** **المرحلة 5 (`v0.5.0-alpha.1`)** — الكلمات المتزامنة (Synced Lyrics)، القراءات المحلية للغة (Japanese/Chinese/Korean offline romanization)، وفيديوهات/خلفيات Canvas.
+- **CI:** Run `52602523327` ✅
+- **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.4.0-alpha.1 (Run `52602535515` ✅)
 
 ---
 

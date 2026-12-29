@@ -119,6 +119,15 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeCreatePlaylist(name: String): String
 
+    @JvmStatic
+    private external fun nativeLoadLyrics(trackUri: String, useCache: Boolean): String
+
+    @JvmStatic
+    private external fun nativeComputeReadings(linesJson: String): String
+
+    @JvmStatic
+    private external fun nativeLoadCanvas(trackUri: String): String
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -324,5 +333,17 @@ object MystifyNative {
         if (!isLoaded) return@withContext CreatePlaylistResult(ok = false, error = "Rust core not loaded")
         runCatching { CreatePlaylistResult.parse(nativeCreatePlaylist(name)) }
             .getOrElse { CreatePlaylistResult(ok = false, error = it.message ?: "Failed creating playlist") }
+    }
+
+    suspend fun loadLyrics(trackUri: String, useCache: Boolean = false): LyricsData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext LyricsData(ok = false, error = "Rust core not loaded")
+        runCatching { LyricsData.parse(nativeLoadLyrics(trackUri, useCache)) }
+            .getOrElse { LyricsData(ok = false, error = it.message ?: "Failed loading lyrics") }
+    }
+
+    suspend fun loadCanvas(trackUri: String): CanvasData = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext CanvasData(ok = false, error = "Rust core not loaded")
+        runCatching { CanvasData.parse(nativeLoadCanvas(trackUri)) }
+            .getOrElse { CanvasData(ok = false, error = it.message ?: "Failed loading canvas") }
     }
 }

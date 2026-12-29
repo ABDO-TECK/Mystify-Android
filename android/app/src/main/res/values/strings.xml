@@ -116,5 +116,13 @@
     <string name="toast_action_failed">Action failed: %1$s</string>
     <string name="home_empty">Pull or tap refresh to load your Home feed.</string>
     <string name="library_empty">Your library is empty.</string>
-    <string name="next_phase_label">Next: Phase 5 — Synced Lyrics, Offline Readings &amp; Canvas</string>
+    <string name="lyrics_title">Lyrics</string>
+    <string name="lyrics_unavailable">No lyrics available for this track.</string>
+    <string name="lyrics_provider">Lyrics provided by %1$s</string>
+    <string name="lyrics_furigana">Furigana</string>
+    <string name="lyrics_romanization">Romanization</string>
+    <string name="lyrics_sync">Sync</string>
+    <string name="canvas_toggle_title">Spotify Canvas</string>
+    <string name="canvas_toggle_desc">Play looping visual backdrops behind Now Playing when available.</string>
+    <string name="next_phase_label">Next: Phase 6 — Equalizer, Audio Effects, Visualizer &amp; Mix</string>
 </resources>
