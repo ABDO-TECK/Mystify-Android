@@ -7,7 +7,7 @@ description = "Pure-Rust streaming Binary Delta format (MYDT v1) built on bipatc
 
 [features]
 default = []
-diff = ["dep:bidiff"]
+diff = ["dep:bidiff", "dep:serde_json"]
 
 [lib]
 name = "mystify_delta"
@@ -24,7 +24,7 @@ bidiff = { version = "1.0", optional = true }
 flate2 = { version = "1", features = ["zlib-rs"] }
 ring = "0.17"
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile = "3"

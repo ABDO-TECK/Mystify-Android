@@ -44,7 +44,7 @@ pub struct DeltaHeader {
     pub target_sha256: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeltaDiffReport {
     pub base_size: u64,
     pub target_size: u64,
@@ -131,6 +131,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     sha256_file_with_size(path, MAX_TARGET_BYTES).map(|(h, _)| h)
 }
 
+#[cfg(any(feature = "diff", test))]
 fn decode_hex_32(hex: &str) -> Result<[u8; 32], String> {
     let norm = normalize_sha256_hex(hex)?;
     let bytes = norm.as_bytes();
@@ -427,17 +428,13 @@ pub fn create_delta_file(
             .write_all(&target_bytes)
             .map_err(|e| format!("write target_sha256: {e}"))?;
 
-        let gz = GzEncoder::new(writer, Compression::new(6));
-        let mut encoder = bidiff::SimpleWriter::new(gz);
-        let diff_params = bidiff::DiffParams::new(1, Some(16 * 1024 * 1024))
+        let mut gz = GzEncoder::new(writer, Compression::new(6));
+        let diff_params = bidiff::DiffParams::new(4, Some(8 * 1024 * 1024))
             .map_err(|e| format!("diff params: {e}"))?;
-        bidiff::simple_diff_with_params(&old_data, &new_data, &mut encoder, &diff_params)
+        bidiff::simple_diff_with_params(&old_data, &new_data, &mut gz, &diff_params)
             .map_err(|e| format!("bidiff failed: {e}"))?;
-        let mut gz_done = encoder
-            .into_inner()
-            .map_err(|e| format!("finalize bidiff writer: {e}"))?;
-        gz_done.try_finish().map_err(|e| format!("finish gzip: {e}"))?;
-        let mut bw = gz_done.finish().map_err(|e| format!("flush gzip: {e}"))?;
+        gz.try_finish().map_err(|e| format!("finish gzip: {e}"))?;
+        let mut bw = gz.finish().map_err(|e| format!("flush gzip: {e}"))?;
         bw.flush().map_err(|e| format!("flush patch: {e}"))?;
         Ok(())
     })();
