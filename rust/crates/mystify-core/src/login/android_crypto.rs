@@ -54,7 +54,7 @@ pub fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, SpotifyError> {
         SpotifyError::Io(std::io::Error::other("failed generating encryption nonce"))
     })?;
     let nonce = Nonce::assume_unique_for_key(nonce_bytes);
-    key.seal_in_place_append_tag(nonce, Aad::from(&MAGIC[..]), &mut plain)
+    key.seal_in_place_append_tag(nonce, Aad::from(&MAGIC[..]), &mut *plain)
         .map_err(|_| SpotifyError::Io(std::io::Error::other("session encryption failed")))?;
 
     let mut out = Vec::with_capacity(MAGIC.len() + NONCE_LEN + plain.len());
