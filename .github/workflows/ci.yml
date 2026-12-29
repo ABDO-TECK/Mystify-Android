@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   rust-test:
-    name: Rust Core Tests
+    name: Rust Core & Stress Tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,12 +28,99 @@ jobs:
       - name: Install Linux audio dev headers for host tests
         run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libpulse-dev
 
-      - name: Run Rust unit tests
-        run: cargo test --workspace
+      - name: Run Rust unit & stress tests (workspace)
+        run: cargo test --workspace -- --nocapture
+
+      - name: Run Binary Delta round-trip, bomb-defense & concurrent stress tests
+        run: cargo test -p mystify-delta --features diff -- --nocapture
+
+      - name: Generate and upload Cargo.lock for supply-chain audit
+        run: |
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-cargo-lock
+          path: rust/Cargo.lock
+          if-no-files-found: error
+
+  security-audit:
+    name: Security & Policy Gates
+    needs: rust-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-cargo-lock
+          path: rust
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+
+      - name: RustSec vulnerability scan (cargo-audit)
+        working-directory: rust
+        run: cargo audit
+
+      - name: Rust supply-chain & source policy gate (cargo-deny)
+        working-directory: rust
+        run: cargo deny check advisories bans sources
+
+      - name: Static security, BOM, license & Constitution checks
+        run: |
+          set -euo pipefail
+          test -f LICENSE
+          test -f NOTICE.md
+          test -f docs/CONSTITUTION.md
+          test -f .agents/rules/project-constitution.md
+
+          echo "Checking for UTF-8 BOM in tracked text files..."
+          BOM_HITS=$(python3 -c '
+          import pathlib, subprocess, sys
+          files = subprocess.check_output(["git", "ls-files"]).decode().splitlines()
+          exts = {".md",".kt",".kts",".rs",".toml",".xml",".yml",".yaml",".json",".pro"}
+          bad = []
+          for f in files:
+              p = pathlib.Path(f)
+              if p.suffix.lower() in exts and p.is_file():
+                  if p.read_bytes().startswith(b"\xef\xbb\xbf"):
+                      bad.append(f)
+          print("\n".join(bad))
+          ')
+          if [ -n "$BOM_HITS" ]; then
+            echo "ERROR: UTF-8 BOM found in:"
+            echo "$BOM_HITS"
+            exit 1
+          fi
+
+          echo "Checking AndroidManifest & network security hardening..."
+          grep -q 'usesCleartextTraffic="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'networkSecurityConfig="@xml/network_security_config"' android/app/src/main/AndroidManifest.xml
+          grep -q 'cleartextTrafficPermitted="false"' android/app/src/main/res/xml/network_security_config.xml
+          grep -q 'android:exported="false"' android/app/src/main/AndroidManifest.xml
+
+          echo "Checking JNI delta bridge panic safety (catch_unwind)..."
+          grep -q 'catch_unwind' rust/crates/mystify-android/src/delta_updater.rs
+
+          echo "Checking Beta Channel Lock (must not be 1.0.0 stable)..."
+          ! grep -qE 'version\s*=\s*"1\.0\.0"' rust/Cargo.toml
+          ! grep -qE 'versionName\s*=\s*"1\.0\.0"' android/app/build.gradle.kts
+
+          echo "Scanning for hardcoded secrets/tokens..."
+          SECRET_HITS=$(git grep -nIE '(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN (RSA|EC|OPENSSH|PRIVATE) KEY-----)' -- . ':!*.md' || true)
+          if [ -n "$SECRET_HITS" ]; then
+            echo "ERROR: Potential secret detected!"
+            echo "$SECRET_HITS"
+            exit 1
+          fi
+          echo "All static security gates passed."
 
   android-build:
-    name: Android NDK + Compose Build & Test
-    needs: rust-test
+    name: Android NDK + Compose Build, Lint & Stress Test
+    needs: [rust-test, security-audit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,9 +163,9 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Run Android unit tests & assemble debug APK
+      - name: Run Android unit/stress tests, Lint security checks & assemble debug APK
         working-directory: android
-        run: gradle --no-daemon testDebugUnitTest assembleDebug
+        run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -86,3 +173,11 @@ jobs:
           name: Mystify-Android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload Android Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: android/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore

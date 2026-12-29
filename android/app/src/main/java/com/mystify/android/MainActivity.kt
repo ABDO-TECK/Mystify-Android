@@ -15,10 +15,15 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,7 +39,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.AudioQualityOption
+import com.mystify.android.core.UpdateOffer
+import com.mystify.android.core.UpdateProgress
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.EqSettings
@@ -64,14 +72,19 @@ import com.mystify.android.playback.observeActiveOutputDevice
 import java.io.File
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CreatePlaylistDialog
+import com.mystify.android.ui.components.ExpandedNowPlayingPane
+import com.mystify.android.ui.components.LiquidGlassUpdateSheet
 import com.mystify.android.ui.components.MainTab
 import com.mystify.android.ui.components.MiniPlayerBar
 import com.mystify.android.ui.components.MystifyBackground
 import com.mystify.android.ui.components.MystifyBottomBar
+import com.mystify.android.ui.components.MystifyNavigationRail
 import com.mystify.android.ui.components.PendingUndo
 import com.mystify.android.ui.components.SaveToPlaylistSheet
 import com.mystify.android.ui.components.TrackContextMenuSheet
 import com.mystify.android.ui.components.UndoBanner
+import com.mystify.android.ui.components.WindowWidthClass
+import com.mystify.android.ui.components.classifyWindowWidth
 import com.mystify.android.ui.screens.AccountHubScreen
 import com.mystify.android.ui.screens.AiDjScreen
 import com.mystify.android.ui.screens.AlbumDetailScreen
@@ -202,6 +215,13 @@ class MainActivity : ComponentActivity() {
             var stageOpen by remember { mutableStateOf(false) }
             var serviceStarted by remember { mutableStateOf(false) }
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
+            var updateOffer by remember { mutableStateOf<UpdateOffer?>(null) }
+            var showUpdateSheet by remember { mutableStateOf(false) }
+            var updateChecking by remember { mutableStateOf(false) }
+            var updateDownloading by remember { mutableStateOf(false) }
+            var updateProgress by remember { mutableStateOf<UpdateProgress?>(null) }
+            var readyUpdateApk by remember { mutableStateOf<File?>(null) }
+            var updateError by remember { mutableStateOf<String?>(null) }
 
             val activeTrackUri = snapshot.nowPlaying?.uri.orEmpty()
             LaunchedEffect(activeTrackUri) {
@@ -583,14 +603,26 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(signedInProfile != null) {
                 if (signedInProfile == null) return@LaunchedEffect
-                while (isActive) {
-                    val next = MystifyNative.playerSnapshot()
-                    snapshot = next
-                    if (next.hasTrack && !serviceStarted) {
-                        serviceStarted = true
-                        MystifyPlaybackService.startIfNeeded(applicationContext)
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (isActive) {
+                        val next = MystifyNative.playerSnapshot()
+                        snapshot = next
+                        if (next.hasTrack && !serviceStarted) {
+                            serviceStarted = true
+                            MystifyPlaybackService.startIfNeeded(applicationContext)
+                        }
+                        delay(if (next.playing || next.audioLoading) 600L else 1800L)
                     }
-                    delay(if (next.playing || next.audioLoading) 400L else 1200L)
+                }
+            }
+
+            // Quiet Beta-only update check shortly after sign-in (never auto-downloads).
+            LaunchedEffect(signedInProfile != null) {
+                if (signedInProfile == null) return@LaunchedEffect
+                delay(2500L)
+                val res = AppUpdater.checkForBetaUpdate(applicationContext)
+                if (res.ok && res.offer != null) {
+                    updateOffer = res.offer
                 }
             }
 
@@ -657,17 +689,38 @@ class MainActivity : ComponentActivity() {
             ) {
                 val profile = signedInProfile
                 if (profile != null) {
-                    val bottomSpace = when {
-                        snapshot.hasTrack -> 158.dp
-                        else -> 88.dp
-                    }
-
                     MystifyBackground {
-                        Box(
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .safeDrawingPadding(),
                         ) {
+                            val widthClass = classifyWindowWidth(maxWidth.value)
+                            val useRail = widthClass != WindowWidthClass.COMPACT
+                            val useTwoPane = widthClass == WindowWidthClass.EXPANDED
+                            val bottomSpace = when {
+                                useRail && snapshot.hasTrack && !useTwoPane -> 94.dp
+                                useRail -> 28.dp
+                                snapshot.hasTrack -> 158.dp
+                                else -> 88.dp
+                            }
+
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                if (useRail) {
+                                    MystifyNavigationRail(
+                                        activeTab = activeTab,
+                                        onSelectTab = { tab ->
+                                            activeTab = tab
+                                            navStack = emptyList()
+                                            if (tab == MainTab.LIBRARY && libraryData == null && !libraryLoading) {
+                                                loadLibrary(allowCache = true)
+                                            }
+                                        },
+                                        modifier = Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp),
+                                    )
+                                }
+
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val currentRoute = navStack.lastOrNull()
                             if (currentRoute != null) {
                                 when (currentRoute) {
@@ -889,6 +942,26 @@ class MainActivity : ComponentActivity() {
                                                 recreate()
                                             }
                                         },
+                                        onCheckUpdates = {
+                                            if (!updateChecking) {
+                                                updateChecking = true
+                                                scope.launch {
+                                                    val res = AppUpdater.checkForBetaUpdate(applicationContext)
+                                                    updateChecking = false
+                                                    when {
+                                                        res.ok && res.offer != null -> {
+                                                            updateOffer = res.offer
+                                                            readyUpdateApk = null
+                                                            updateError = null
+                                                            showUpdateSheet = true
+                                                        }
+                                                        res.ok && res.upToDate -> showToast(getString(R.string.p9_up_to_date))
+                                                        else -> showToast(res.error ?: "Update check failed")
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        updateChecking = updateChecking,
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.Artist -> ArtistDetailScreen(
@@ -1012,7 +1085,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            // Bottom chrome: UndoBanner + MiniPlayerBar + MystifyBottomBar
+                            // Bottom chrome: UndoBanner + MiniPlayerBar + adaptive navigation bar
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -1020,7 +1093,7 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 UndoBanner(pending = pendingUndo)
-                                if (snapshot.hasTrack) {
+                                if (snapshot.hasTrack && !useTwoPane) {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
                                         onOpenStage = { stageOpen = true },
@@ -1028,18 +1101,74 @@ class MainActivity : ComponentActivity() {
                                         onNext = { scope.launch { MystifyNative.playerCommand("next", 0L) } },
                                     )
                                 }
-                                MystifyBottomBar(
-                                    activeTab = activeTab,
-                                    onSelectTab = { tab ->
-                                        activeTab = tab
-                                        navStack = emptyList()
-                                        if (tab == MainTab.LIBRARY && libraryData == null && !libraryLoading) {
-                                            loadLibrary(allowCache = true)
-                                        }
-                                    },
-                                )
+                                if (!useRail) {
+                                    MystifyBottomBar(
+                                        activeTab = activeTab,
+                                        onSelectTab = { tab ->
+                                            activeTab = tab
+                                            navStack = emptyList()
+                                            if (tab == MainTab.LIBRARY && libraryData == null && !libraryLoading) {
+                                                loadLibrary(allowCache = true)
+                                            }
+                                        },
+                                    )
+                                }
                             }
+                                } // end weight(1f) content Box
+
+                                if (useTwoPane) {
+                                    ExpandedNowPlayingPane(
+                                        snapshot = snapshot,
+                                        onOpenStage = { if (snapshot.hasTrack) stageOpen = true },
+                                        onPrev = { scope.launch { MystifyNative.playerCommand("previous", 0L) } },
+                                        onTogglePlay = { scope.launch { MystifyNative.playerCommand("toggle", 0L) } },
+                                        onNext = { scope.launch { MystifyNative.playerCommand("next", 0L) } },
+                                        modifier = Modifier.padding(end = 10.dp, top = 10.dp, bottom = 10.dp),
+                                    )
+                                }
+                            } // end adaptive Row
                         }
+                    }
+
+                    // Beta Binary Delta Update Sheet
+                    if (showUpdateSheet && updateOffer != null) {
+                        LiquidGlassUpdateSheet(
+                            offer = updateOffer!!,
+                            downloading = updateDownloading,
+                            progress = updateProgress,
+                            readyApk = readyUpdateApk,
+                            errorMessage = updateError,
+                            onStartDownload = {
+                                val currentOffer = updateOffer ?: return@LiquidGlassUpdateSheet
+                                updateDownloading = true
+                                updateError = null
+                                scope.launch {
+                                    val result = AppUpdater.downloadAndVerifyUpdate(
+                                        context = applicationContext,
+                                        offer = currentOffer,
+                                    ) { p -> updateProgress = p }
+                                    updateDownloading = false
+                                    result.onSuccess { apk ->
+                                        readyUpdateApk = apk
+                                    }.onFailure { err ->
+                                        updateError = err.message ?: "Update failed"
+                                    }
+                                }
+                            },
+                            onInstallReady = { apk ->
+                                if (!AppUpdater.canInstallPackages(applicationContext)) {
+                                    showToast(getString(R.string.p9_install_perm_needed))
+                                    AppUpdater.openInstallPermissionSettings(this@MainActivity)
+                                } else {
+                                    AppUpdater.launchApkInstaller(this@MainActivity, apk)
+                                        .onFailure { err -> updateError = err.message ?: "Install failed" }
+                                }
+                            },
+                            onDismiss = {
+                                showUpdateSheet = false
+                                updateError = null
+                            },
+                        )
                     }
 
                     // Track Context Menu Sheet

@@ -5,11 +5,12 @@ members = [
     "crates/mystify-audio",
     "crates/mystify-core",
     "crates/mystify-player",
+    "crates/mystify-delta",
     "crates/mystify-android",
 ]
 
 [workspace.package]
-version = "0.8.0-alpha.1"
+version = "0.9.0-beta.1"
 edition = "2021"
 license = "MIT"
 

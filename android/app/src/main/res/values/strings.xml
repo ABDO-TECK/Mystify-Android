@@ -230,5 +230,18 @@
     <string name="p8_crash_reports_title">Crash Reports</string>
     <string name="p8_share_report">Share report</string>
     <string name="p8_no_crashes">No crash reports recorded on this device.</string>
-    <string name="next_phase_label">All Alpha phases complete — Next: Phase 9 (Beta Testing &amp; Polish)</string>
+    <string name="next_phase_label">Beta Channel (v0.9.x-beta.x) · Channel Lock Active</string>
+    <string name="widget_description">Quick playback controls for Mystify</string>
+    <string name="p9_check_updates">Check for Beta Updates</string>
+    <string name="p9_checking_updates">Checking GitHub Releases…</string>
+    <string name="p9_up_to_date">You’re on the latest Beta release.</string>
+    <string name="p9_update_title">Mystify %1$s</string>
+    <string name="p9_delta_savings">Delta · Save %1$s%%</string>
+    <string name="p9_update_delta_size">Binary Delta download</string>
+    <string name="p9_update_full_size">Full APK size</string>
+    <string name="p9_update_download">Download &amp; verify</string>
+    <string name="p9_update_preparing">Updating…</string>
+    <string name="p9_update_install">Install update</string>
+    <string name="p9_install_perm_needed">Allow installing updates from Mystify, then tap Install again.</string>
+    <string name="p9_update_banner">Beta %1$s available · Tap to view</string>
 </resources>

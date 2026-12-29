@@ -1,5 +1,7 @@
 package com.mystify.android.ui.components
 
+import android.os.Build
+import android.os.PowerManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -20,19 +22,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mystify.android.R
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifyLook
@@ -49,6 +56,7 @@ import kotlin.math.sin
  * Reproduces upstream `ui_kit::background_bleed`:
  * - Diagonal gradient (`bgTop` → `bgBottom`) along vector `(0.25, 1.0)`.
  * - Ambient soft radial glow centered at `(0.68w, 0.04h)` with `(1 - r²)³` falloff.
+ * Cached via `drawWithCache` so gradients are only rebuilt when colors or bounds change.
  */
 @Composable
 fun MystifyBackground(
@@ -60,32 +68,31 @@ fun MystifyBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .drawBehind {
+            .drawWithCache {
                 val w = size.width
                 val h = size.height
-
-                // Match upstream gradient vector (0.25, 1.0).
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(colors.bgTop, colors.bgBottom),
-                        start = Offset(0f, 0f),
-                        end = Offset(w * 0.25f, h),
-                    )
+                val bgBrush = Brush.linearGradient(
+                    colors = listOf(colors.bgTop, colors.bgBottom),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.25f, h),
                 )
-
-                if (colors.bgGlow.alpha > 0.001f) {
-                    val center = Offset(w * 0.68f, h * 0.04f)
-                    val radius = maxOf(w, h) * 1.15f
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            0.0f to colors.bgGlow,
-                            0.35f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.42f),
-                            0.72f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.08f),
-                            1.0f to Color.Transparent,
-                            center = center,
-                            radius = radius,
-                        )
+                val glowBrush = if (colors.bgGlow.alpha > 0.001f) {
+                    Brush.radialGradient(
+                        0.0f to colors.bgGlow,
+                        0.35f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.42f),
+                        0.72f to colors.bgGlow.copy(alpha = colors.bgGlow.alpha * 0.08f),
+                        1.0f to Color.Transparent,
+                        center = Offset(w * 0.68f, h * 0.04f),
+                        radius = maxOf(w, h) * 1.15f,
                     )
+                } else {
+                    null
+                }
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
+                    if (glowBrush != null) {
+                        drawRect(brush = glowBrush)
+                    }
                 }
             },
         content = content,
@@ -96,10 +103,10 @@ fun MystifyBackground(
  * Adaptive surface matching `rust-glass`'s `THICK`/`REGULAR` panels in Liquid Glass mode
  * and flat opaque panels in Mystify Flat mode.
  *
- * Note: Full backdrop refraction (`AGSL RuntimeShader` + `RenderEffect` sampling behind the
- * panel) will be layered in during Phase 9 (Beta). In Phase 1, specular rim lighting, inner
- * edge glow, elevation shadow, and translucent frosted tint faithfully represent the palette
- * across all Android API levels (26–35).
+ * Tiering:
+ * - Android 13+ (API 33+): Hardware AGSL `RuntimeShader` with optical bevel refraction & specular rim.
+ * - Android 12 (API 31–32): Layered frosted tint gradient + crisp dual-tone rim.
+ * - Android 8–11 (API 26–30): Lightweight translucent glass fallback.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -107,6 +114,7 @@ fun LiquidGlassSurface(
     cornerRadius: Dp? = null,
     padding: Dp = 20.dp,
     borderColor: Color? = null,
+    useShader: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -114,30 +122,46 @@ fun LiquidGlassSurface(
     val skin = LocalMystifySkin.current
     val radius = cornerRadius ?: look.panelRadius
     val shape = RoundedCornerShape(radius)
+    val density = LocalDensity.current
+    val tier = remember { resolveGlassRenderTier(Build.VERSION.SDK_INT) }
 
     val surfaceModifier = if (skin == MystifySkin.LIQUID_GLASS) {
         val rimBrush = Brush.verticalGradient(
             colors = listOf(
-                borderColor ?: colors.tone(0.26f),
+                borderColor ?: colors.tone(0.28f),
                 borderColor?.copy(alpha = 0.35f) ?: colors.tone(0.08f),
-                borderColor?.copy(alpha = 0.45f) ?: colors.tone(0.14f),
+                borderColor?.copy(alpha = 0.45f) ?: colors.tone(0.16f),
             )
         )
-        val fillBrush = Brush.verticalGradient(
-            colors = listOf(
-                colors.panel.copy(alpha = (colors.panel.alpha + 0.07f).coerceAtMost(0.88f)),
-                colors.panel.copy(alpha = (colors.panel.alpha - 0.02f).coerceAtLeast(0.06f)),
-            )
-        )
-        modifier
+        val radiusPx = with(density) { radius.toPx() }
+        val baseModifier = modifier
             .shadow(
-                elevation = 14.dp,
+                elevation = if (tier == GlassRenderTier.LEGACY_TRANSLUCENT) 10.dp else 14.dp,
                 shape = shape,
                 ambientColor = Color.Black.copy(alpha = 0.35f),
                 spotColor = colors.accent.copy(alpha = 0.14f),
             )
             .clip(shape)
-            .background(brush = fillBrush, shape = shape)
+
+        val paintedModifier = if (useShader && tier == GlassRenderTier.AGSL_SHADER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            baseModifier.agslLiquidGlassSurface(
+                cornerRadiusPx = radiusPx,
+                panelColor = colors.panel,
+                accentColor = colors.accent,
+                rimColor = borderColor ?: colors.tone(0.95f),
+                opacity = colors.panel.alpha.coerceIn(0.12f, 0.88f),
+            )
+        } else {
+            val fillBrush = Brush.verticalGradient(
+                colors = listOf(
+                    colors.panel.copy(alpha = (colors.panel.alpha + 0.07f).coerceAtMost(0.88f)),
+                    colors.panel.copy(alpha = (colors.panel.alpha - 0.02f).coerceAtLeast(0.06f)),
+                )
+            )
+            baseModifier.background(brush = fillBrush, shape = shape)
+        }
+
+        paintedModifier
             .border(width = 1.dp, brush = rimBrush, shape = shape)
             .padding(padding)
     } else {
@@ -164,7 +188,7 @@ fun LiquidGlassSurface(
 /**
  * Mirrors upstream `ui_kit::welcome_header`:
  * 38 animated equalizer bars (`i = -19..19`, skipping center `|i| <= 2`) flanking the 74dp
- * Mystify logo, using `#FFDBFF → #9670FF` in Liquid Glass or `accent` in Mystify Flat.
+ * Mystify logo, automatically pausing animation when in Power Save Mode or off-screen.
  */
 @Composable
 fun MystifyEqualizerHeader(
@@ -173,17 +197,29 @@ fun MystifyEqualizerHeader(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val powerSaver = remember(context) {
+        val pm = context.getSystemService(PowerManager::class.java)
+        pm?.isPowerSaveMode == true
+    }
+    val shouldAnimate = !powerSaver && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "welcomeWave")
-    val timeSeconds by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wavePhase",
-    )
+    val timeSeconds = if (shouldAnimate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "welcomeWave")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "wavePhase",
+        )
+        animated
+    } else {
+        0.6f
+    }
 
     Box(
         modifier = modifier

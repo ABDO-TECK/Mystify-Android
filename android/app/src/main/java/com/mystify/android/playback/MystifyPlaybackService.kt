@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -16,13 +15,16 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
-import android.os.IBinder
+import android.os.Bundle
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaDescriptionCompat
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.media.MediaBrowserServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import androidx.media.session.MediaButtonReceiver
 import com.mystify.android.MainActivity
@@ -47,14 +49,16 @@ import java.net.URL
  * - `AudioManager` AudioFocus (loss, transient loss, ducking)
  * - Headphone unplug (`ACTION_AUDIO_BECOMING_NOISY`) auto-pause
  */
-class MystifyPlaybackService : Service() {
+class MystifyPlaybackService : MediaBrowserServiceCompat() {
     companion object {
         private const val CHANNEL_ID = "mystify_playback"
         private const val NOTIFICATION_ID = 1001
-        private const val ACTION_PREV = "com.mystify.android.action.PREV"
-        private const val ACTION_TOGGLE = "com.mystify.android.action.TOGGLE"
-        private const val ACTION_NEXT = "com.mystify.android.action.NEXT"
-        private const val ACTION_STOP = "com.mystify.android.action.STOP"
+        private const val AUTO_ROOT_ID = "mystify_root"
+        private const val AUTO_NOW_PLAYING_ID = "mystify_now_playing"
+        const val ACTION_PREV = "com.mystify.android.action.PREV"
+        const val ACTION_TOGGLE = "com.mystify.android.action.TOGGLE"
+        const val ACTION_NEXT = "com.mystify.android.action.NEXT"
+        const val ACTION_STOP = "com.mystify.android.action.STOP"
 
         fun startIfNeeded(context: Context) {
             val intent = Intent(context, MystifyPlaybackService::class.java)
@@ -169,6 +173,7 @@ class MystifyPlaybackService : Service() {
             })
             isActive = true
         }
+        sessionToken = mediaSession.sessionToken
 
         val noisyFilter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -203,7 +208,32 @@ class MystifyPlaybackService : Service() {
         return START_NOT_STICKY
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onGetRoot(
+        clientPackageName: String,
+        clientUid: Int,
+        rootHints: Bundle?,
+    ): BrowserRoot {
+        // Expose only a minimal browsable root with zero private tokens/account identifiers.
+        return BrowserRoot(AUTO_ROOT_ID, null)
+    }
+
+    override fun onLoadChildren(
+        parentId: String,
+        result: Result<MutableList<MediaBrowserCompat.MediaItem>>,
+    ) {
+        if (parentId != AUTO_ROOT_ID) {
+            result.sendResult(mutableListOf())
+            return
+        }
+        val items = mutableListOf<MediaBrowserCompat.MediaItem>()
+        val desc = MediaDescriptionCompat.Builder()
+            .setMediaId(AUTO_NOW_PLAYING_ID)
+            .setTitle(getString(R.string.now_playing))
+            .setSubtitle(getString(R.string.app_name))
+            .build()
+        items.add(MediaBrowserCompat.MediaItem(desc, MediaBrowserCompat.MediaItem.FLAG_PLAYABLE))
+        result.sendResult(items)
+    }
 
     override fun onDestroy() {
         syncJob?.cancel()
@@ -234,7 +264,8 @@ class MystifyPlaybackService : Service() {
                 }
                 updatePlaybackState(snap)
                 updateNotification(snap)
-                delay(if (snap.playing || snap.audioLoading) 1000L else 2000L)
+                MystifyPlayerWidgetProvider.updateAllWidgets(applicationContext, snap)
+                delay(if (snap.playing || snap.audioLoading) 1200L else 3000L)
             }
         }
     }

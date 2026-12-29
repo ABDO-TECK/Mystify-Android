@@ -11,9 +11,12 @@ mod audio_bridge;
 mod canvas_bridge;
 mod cast_connect_bridge;
 mod catalog_bridge;
+mod delta_updater;
 mod lyrics_bridge;
 mod offline_bridge;
 mod page_cache;
+#[cfg(test)]
+mod stress_tests;
 
 use audio_bridge::{EqConfigJson, MixPairConfigJson, TransitionsConfigJson, VisualizerState};
 use cast_connect_bridge::CastSessionStatusJson;
@@ -352,6 +355,12 @@ pub fn engine_info() -> EngineInfo {
             "plugins-sandbox".to_string(),
             "i18n-12".to_string(),
             "crash-reporter".to_string(),
+            "binary-delta-updater".to_string(),
+            "agsl-liquid-glass".to_string(),
+            "home-widget".to_string(),
+            "quick-settings-tile".to_string(),
+            "adaptive-tablet".to_string(),
+            "android-auto".to_string(),
         ],
     }
 }
@@ -2774,8 +2783,10 @@ mod tests {
         let json = engine_info_json();
         let parsed: EngineInfo = serde_json::from_str(&json).expect("valid EngineInfo JSON");
         assert_eq!(parsed.version, CORE_VERSION);
-        assert_eq!(parsed.channel, "alpha");
+        assert_eq!(parsed.channel, "beta");
         assert!(parsed.features.contains(&"aaudio-output".to_string()));
+        assert!(parsed.features.contains(&"binary-delta-updater".to_string()));
+        assert!(parsed.features.contains(&"agsl-liquid-glass".to_string()));
         assert!(parsed.features.contains(&"mystify-player".to_string()));
         assert!(parsed.features.contains(&"spotify-connect".to_string()));
         assert!(parsed.features.contains(&"google-cast".to_string()));

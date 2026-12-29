@@ -203,6 +203,21 @@ object MystifyNative {
     @JvmStatic
     private external fun nativeGetCastStatus(): String
 
+    @JvmStatic
+    private external fun nativeSha256File(path: String): String
+
+    @JvmStatic
+    private external fun nativeInspectDeltaHeader(patchPath: String): String
+
+    @JvmStatic
+    private external fun nativeApplyDeltaPatch(
+        basePath: String,
+        patchPath: String,
+        outPath: String,
+        expectedPatchSha256: String,
+        expectedTargetSha256: String,
+    ): String
+
     fun coreVersion(): String? = if (isLoaded) {
         runCatching { nativeCoreVersion() }.getOrNull()
     } else {
@@ -569,5 +584,29 @@ object MystifyNative {
     suspend fun getCastStatus(): CastSessionStatus = withContext(Dispatchers.IO) {
         if (!isLoaded) return@withContext CastSessionStatus()
         runCatching { CastSessionStatus.parse(nativeGetCastStatus()) }.getOrDefault(CastSessionStatus())
+    }
+
+    suspend fun sha256File(path: String): String? = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext null
+        runCatching {
+            val obj = org.json.JSONObject(nativeSha256File(path))
+            if (obj.optBoolean("ok", false)) obj.optString("sha256").takeIf { it.length == 64 } else null
+        }.getOrNull()
+    }
+
+    suspend fun applyDeltaPatch(
+        basePath: String,
+        patchPath: String,
+        outPath: String,
+        expectedPatchSha256: String,
+        expectedTargetSha256: String,
+    ): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            SimpleResult.parse(
+                nativeApplyDeltaPatch(basePath, patchPath, outPath, expectedPatchSha256, expectedTargetSha256),
+                detailKey = "target_sha256",
+            )
+        }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Delta patch failed") }
     }
 }

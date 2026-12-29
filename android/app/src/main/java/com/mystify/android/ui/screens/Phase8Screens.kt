@@ -1088,6 +1088,8 @@ fun SettingsHubScreen(
     onCanvasChange: (Boolean) -> Unit,
     onVisualizerChange: (Boolean) -> Unit,
     onSelectLanguage: (String) -> Unit,
+    onCheckUpdates: () -> Unit = {},
+    updateChecking: Boolean = false,
     onShowMessage: (String) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -1336,10 +1338,16 @@ fun SettingsHubScreen(
             }
 
             // Diagnostics & Crash Reporter
-            if (showSection(SettingsTab.DIAGNOSTICS, "diagnostics crash log report rust playplay keystore version security")) {
+            if (showSection(SettingsTab.DIAGNOSTICS, "diagnostics update beta delta crash log report rust playplay keystore version security")) {
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionHeading(Icons.Rounded.Memory, stringResource(R.string.p8_tab_diagnostics))
+                        LauncherRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = if (updateChecking) stringResource(R.string.p9_checking_updates) else stringResource(R.string.p9_check_updates),
+                            subtitle = "Mystify v${BuildConfig.VERSION_NAME} · Beta Channel Lock",
+                            onClick = { if (!updateChecking) onCheckUpdates() },
+                        )
                         InfoPairRow(Icons.Rounded.Lock, stringResource(R.string.keystore_status_label), stringResource(R.string.keystore_status_ok), Color(0xFF1ED760))
                         InfoPairRow(Icons.Rounded.VerifiedUser, stringResource(R.string.rust_core_title), coreVersion ?: stringResource(R.string.rust_core_fallback), if (coreVersion != null) colors.text else Color(0xFFFF83AC))
 

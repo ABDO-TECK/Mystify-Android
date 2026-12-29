@@ -230,5 +230,18 @@
     <string name="p8_crash_reports_title">تقارير الأعطال</string>
     <string name="p8_share_report">مشاركة التقرير</string>
     <string name="p8_no_crashes">لا توجد تقارير أعطال مسجلة على هذا الجهاز.</string>
-    <string name="next_phase_label">اكتملت كل مراحل Alpha — التالي: المرحلة 9 (Beta: الاختبار والصقل)</string>
+    <string name="next_phase_label">قناة Beta (v0.9.x-beta.x) · قفل القناة مفعّل</string>
+    <string name="widget_description">أزرار تحكم سريعة لتشغيل Mystify</string>
+    <string name="p9_check_updates">البحث عن تحديثات Beta</string>
+    <string name="p9_checking_updates">جارٍ فحص GitHub Releases…</string>
+    <string name="p9_up_to_date">أنت على أحدث إصدار Beta.</string>
+    <string name="p9_update_title">Mystify %1$s</string>
+    <string name="p9_delta_savings">Delta · توفير %1$s%%</string>
+    <string name="p9_update_delta_size">حجم تنزيل Binary Delta</string>
+    <string name="p9_update_full_size">الحجم الكامل للـ APK</string>
+    <string name="p9_update_download">تنزيل وتحقق</string>
+    <string name="p9_update_preparing">جارٍ التحديث…</string>
+    <string name="p9_update_install">تثبيت التحديث</string>
+    <string name="p9_install_perm_needed">اسمح بتثبيت التحديثات من Mystify ثم اضغط تثبيت مجدداً.</string>
+    <string name="p9_update_banner">إصدار Beta %1$s متاح · اضغط للعرض</string>
 </resources>

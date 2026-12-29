@@ -14,8 +14,12 @@ mystify-proto = { path = "../mystify-proto" }
 mystify-core = { path = "../mystify-core" }
 mystify-audio = { path = "../mystify-audio" }
 mystify-player = { path = "../mystify-player" }
+mystify-delta = { path = "../mystify-delta" }
 jni.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
+
+[dev-dependencies]
+tempfile = "3"
