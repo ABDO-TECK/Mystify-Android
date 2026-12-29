@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 const val COLLECTION_TRACKS_URI = "spotify:collection:tracks"
+const val LIKED_SONGS_URI = "spotify:playlist:37i9dQZF1F5p3rmiWPIYgZ"
 
 private fun JSONObject.optNullableString(key: String): String? =
     if (!has(key) || isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
