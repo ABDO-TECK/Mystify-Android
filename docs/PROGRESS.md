@@ -1,25 +1,28 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 1 (`v0.1.0-alpha.1` — Alpha) ✅
+- **المرحلة الحالية:** المرحلة 2 (`v0.2.0-alpha.1` — Alpha) — جاري البناء والتحقق على GitHub Actions
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 1:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.1.0-alpha.1
-- **حالة CI:** ✅ أخضر (`Rust Core Tests` + `Android NDK + Compose Build & Test` — Run `52587282227`)
-- **حالة Release:** ✅ منشور كـ Pre-release (`Mystify-Android-0.1.0-alpha.1-debug.apk`, `Mystify-Android-0.1.0-alpha.1-release-unsigned.apk`, `SHA256SUMS.txt` — Run `52587303478`)
-- **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+- **آخر إصدار منشور:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.1.0-alpha.1
+
+---
+
+## المرحلة 2 — `v0.2.0-alpha.1` (النواة المشتركة، PlayPlay v5، تشفير Keystore، وتسجيل الدخول)
+- **الحالة:** جاري الرفع والتحقق
+- **ما تم تنفيذه:**
+  - نقل `mystify-proto` و`mystify-core` و`mystify-audio` و`vendor/symphonia-codec-vorbis` إلى مساحة عمل `rust/` مع جميع الأصول الثنائية المطلوبة (`PlayPlay v5`, `readings`, `cast`, `audio testdata`).
+  - تحويل اتصالات الشبكة إلى `rustls-tls-webpki-roots` الخالص بدون أي اعتماد على OpenSSL.
+  - إضافة `user_data::set_data_dir(...)` لحقن `Context.filesDir` من Android.
+  - إضافة وحدة تشفير `login/android_crypto.rs` (AES-256-GCM مع ترحيل تلقائي للملفات القديمة) مرتبطة بمفتاح محمي داخل **Android Keystore** (`KeystoreManager.kt`).
+  - بناء جسر JNI الكامل (`mystify-android`) لتشغيل المصادقة بـ **OAuth 2.0 Device Code Flow**، حفظ واستعادة الجلسة، إعدادات البروكسي، وفحص **PlayPlay v5**.
+  - بناء شاشة تسجيل الدخول والإقران ونموذج البروكسي (`LoginScreen.kt`) ولوحة الحساب وفحص النواة (`AccountHubScreen.kt`) بهوية Liquid Glass وMystify Flat مع حفظ اختيار الثيم تلقائياً.
+  - إضافة اختبارات الوحدة `CoreModelsTest.kt` واختبارات `android_crypto` و`playplay_v5_self_test_passes`.
+- **الخطوة القادمة:** **المرحلة 3 (`v0.3.0-alpha.1`)** — خرج الصوت الأصلي على Android (Oboe/AAudio)، نقل `mystify-player`، خدمة `MediaSessionService`، وشريط التشغيل المصغّر ووضع ملء الشاشة.
 
 ---
 
 ## المرحلة 1 — `v0.1.0-alpha.1` (التأسيس، الهوية البصرية، JNI Core، وCI/CD)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions
-- **ما تم تنفيذه:**
-  - استخراج الهوية البصرية الكاملة من كود Mystify الأصلي (`v0.9.8`) وتوثيقها في [`docs/DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md): الألوان الأساسية، تدرج وتوهج Liquid Glass، ألوان Mystify Flat، مقاييس `Look`، خامات `Material` الخمس، فيزياء `Spring` الأربع، الخطوط، الـ 15 Color Presets، والـ 12 Gallery Themes.
-  - إنشاء خارطة الطريق الكاملة (10 مراحل: Alpha → Beta → Stable) في [`docs/ROADMAP.md`](ROADMAP.md).
-  - حفظ ملفات الإسناد والترخيص (`LICENSE`, `NOTICE.md`).
-  - استيراد الأصول البصرية الأصلية (الشعار والأيقونة وخطوط `Spotify Mix UI` و`Spotify Mix UI Title`).
-  - تأسيس مساحة عمل Rust (`rust/`) مع جسر JNI (`crates/mystify-android`) واختبارات وحدة ناجحة.
-  - تأسيس مشروع Android Jetpack Compose (`android/`, API 26–35) متضمناً نظام الألوان الكامل (Liquid Glass + Mystify Flat + 15 ثيماً مدمجاً)، فيزياء الحركة (Springs)، شاشة الترحيب مع الموجة الصوتية المتحركة، ترجمة EN/AR، واختبار الوحدة `ThemeSystemTest`.
-  - إعداد مسارات GitHub Actions للبناء والاختبار (`ci.yml`) والنشر التلقائي لجميع قنوات Alpha/Beta/Stable (`release.yml`) وبناء مكتبات NDK (`arm64-v8a`, `armeabi-v7a`, `x86_64`).
-  - إنشاء المستودع العام `ABDO-TECK/Mystify-Android`، وإصلاح استدعاء `taiki-e/install-action@v2` واكتشاف وسم `prerelease` في `release.yml`، والتحقق من نجاح CI وإصدار `v0.1.0-alpha.1`.
-- **أين توقفنا:** انتهينا بالكامل من المرحلة 1. النسخة المحلية متزامنة مع `origin/main` على GitHub. التطبيق حالياً يعرض الهوية البصرية الكاملة (التبديل بين Liquid Glass / Mystify Flat وتجربة جميع الـ 15 ثيماً) ويتحقق من اتصال نواة Rust JNI الحية (`libmystify_android.so`).
-- **الخطوة القادمة:** **المرحلة 2 (`v0.2.0-alpha.1`)** — نقل `mystify-proto` و`mystify-core` (مع `rustls`، مجلد بيانات Android، تشفير الجلسة بـ Android Keystore، محرك PlayPlay v5، ودعم البروكسي) + بناء شاشة تسجيل الدخول بـ **OAuth Device Code Flow** داخل تطبيق Android.
+- **CI:** Run `52587282227` ✅
+- **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.1.0-alpha.1 (Run `52587303478` ✅)
+- **ما تم تنفيذه:** استخراج الهوية البصرية الكاملة (`docs/DESIGN_SYSTEM.md`)، خارطة الطريق (`docs/ROADMAP.md`)، الشعار والخطوط الأصلية، هيكل `rust/crates/mystify-android`، نظام تصميم Jetpack Compose (Liquid Glass + Mystify Flat + 15 ثيماً)، ومسارات GitHub Actions CI & Release.

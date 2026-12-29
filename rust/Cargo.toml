@@ -1,17 +1,26 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/mystify-proto",
+    "crates/mystify-audio",
+    "crates/mystify-core",
     "crates/mystify-android",
 ]
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.2.0-alpha.1"
 edition = "2021"
 license = "MIT"
+
+# 0.5.5 without the clamp at the end of its decoder, see `vendor/symphonia-codec-vorbis/src/dsp.rs`.
+[patch.crates-io]
+symphonia-codec-vorbis = { path = "vendor/symphonia-codec-vorbis" }
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "socks", "charset", "http2", "gzip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 jni = "0.21"
 
 [profile.release]
@@ -19,3 +28,17 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 strip = "symbols"
+
+# Keep hot DSP, audio codec, and crypto crates at full speed.
+[profile.release.package.mystify-audio]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = 3
+[profile.release.package.flate2]
+opt-level = 3
+[profile.release.package.lewton]
+opt-level = 3
+[profile.release.package.claxon]
+opt-level = 3
+[profile.release.package.rusty_mp3]
+opt-level = 3
