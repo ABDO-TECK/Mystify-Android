@@ -74,7 +74,7 @@ private fun galleryPalette(
 }
 
 /**
- * All 12 exact Gallery Themes extracted from upstream Mystify `themes/*.css` (`docs/DESIGN_SYSTEM.md`).
+ * All 12 exact Gallery Themes extracted from upstream Mystify CSS theme files (`docs/DESIGN_SYSTEM.md`).
  */
 val MYSTIFY_GALLERY_THEMES: List<MystifyGalleryTheme> = listOf(
     MystifyGalleryTheme(
