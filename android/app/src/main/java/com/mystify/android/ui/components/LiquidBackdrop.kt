@@ -75,6 +75,13 @@ val LocalBackgroundBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
  */
 val LocalInsideContentBackdrop = compositionLocalOf { false }
 
+/**
+ * Enforces upstream `rust-glass` glass-on-glass rule (`button.rs:204`):
+ * controls nested inside an existing glass panel render as crisp translucent fills
+ * rather than stacking double refraction.
+ */
+val LocalInsideGlassSurface = compositionLocalOf { false }
+
 @Composable
 fun rememberLiquidBackdropState(): LiquidBackdropState {
     val layer = rememberGraphicsLayer()
@@ -161,6 +168,8 @@ uniform float iDispersion;
 uniform float iCornerDispersion;
 uniform float iBlurPx;
 uniform float iLightSpill;
+uniform float iMagnify;
+uniform float iSideways;
 uniform float iSaturation;
 uniform float iFaceLo;
 uniform float iFaceHi;
@@ -236,22 +245,28 @@ half3 sampleBlurredBg(float2 uv, float2 res, float radius) {
     if (radius <= 0.75) {
         return sampleBg(uv, res);
     }
-    float r1 = radius * 0.48;
-    float r2 = radius;
-    half3 sum = sampleBg(uv, res) * half(0.18);
-    sum += sampleBg(uv + float2(r1, 0.0), res) * half(0.08);
-    sum += sampleBg(uv + float2(-r1, 0.0), res) * half(0.08);
-    sum += sampleBg(uv + float2(r1 * 0.5, r1 * 0.866), res) * half(0.08);
-    sum += sampleBg(uv + float2(-r1 * 0.5, r1 * 0.866), res) * half(0.08);
-    sum += sampleBg(uv + float2(r1 * 0.5, -r1 * 0.866), res) * half(0.08);
-    sum += sampleBg(uv + float2(-r1 * 0.5, -r1 * 0.866), res) * half(0.08);
+    float r1 = radius * 0.42;
+    float r2 = radius * 0.74;
+    float r3 = radius;
+    half3 sum = sampleBg(uv, res) * half(0.14);
+    sum += sampleBg(uv + float2(r1, 0.0), res) * half(0.065);
+    sum += sampleBg(uv + float2(-r1, 0.0), res) * half(0.065);
+    sum += sampleBg(uv + float2(0.0, r1), res) * half(0.065);
+    sum += sampleBg(uv + float2(0.0, -r1), res) * half(0.065);
 
-    sum += sampleBg(uv + float2(0.0, r2), res) * half(0.0566);
-    sum += sampleBg(uv + float2(0.0, -r2), res) * half(0.0566);
-    sum += sampleBg(uv + float2(r2 * 0.866, r2 * 0.5), res) * half(0.0566);
-    sum += sampleBg(uv + float2(-r2 * 0.866, r2 * 0.5), res) * half(0.0566);
-    sum += sampleBg(uv + float2(r2 * 0.866, -r2 * 0.5), res) * half(0.0566);
-    sum += sampleBg(uv + float2(-r2 * 0.866, -r2 * 0.5), res) * half(0.0566);
+    sum += sampleBg(uv + float2(r2 * 0.707, r2 * 0.707), res) * half(0.055);
+    sum += sampleBg(uv + float2(-r2 * 0.707, r2 * 0.707), res) * half(0.055);
+    sum += sampleBg(uv + float2(r2 * 0.707, -r2 * 0.707), res) * half(0.055);
+    sum += sampleBg(uv + float2(-r2 * 0.707, -r2 * 0.707), res) * half(0.055);
+
+    sum += sampleBg(uv + float2(r3, 0.0), res) * half(0.0475);
+    sum += sampleBg(uv + float2(-r3, 0.0), res) * half(0.0475);
+    sum += sampleBg(uv + float2(0.0, r3), res) * half(0.0475);
+    sum += sampleBg(uv + float2(0.0, -r3), res) * half(0.0475);
+    sum += sampleBg(uv + float2(r3 * 0.866, r3 * 0.5), res) * half(0.0475);
+    sum += sampleBg(uv + float2(-r3 * 0.866, r3 * 0.5), res) * half(0.0475);
+    sum += sampleBg(uv + float2(r3 * 0.866, -r3 * 0.5), res) * half(0.0475);
+    sum += sampleBg(uv + float2(-r3 * 0.866, -r3 * 0.5), res) * half(0.0475);
     return sum;
 }
 
@@ -283,12 +298,14 @@ half4 main(float2 fragCoord) {
     float shift = lensShift(depth, 0.0);
     float localBlur = iBlurPx * mix(0.22, 1.0, smoothstep(0.0, max(iInnerHeight, 1.0), depth));
 
-    float2 baseUv = fragCoord + n * shift;
+    float2 magP = halfSize + p / max(iMagnify, 0.8);
+    float2 nBend = float2(n.x * (1.0 + iSideways * 0.55), n.y * max(1.0 - iSideways * 0.55, 0.25));
+    float2 baseUv = magP + nBend * shift;
     half3 c;
     if (abs(shift * disp) > 0.35 && localBlur < 8.0) {
-        c.r = sampleBlurredBg(fragCoord + n * shift * (1.0 + disp), res, localBlur * 0.65).r;
+        c.r = sampleBlurredBg(magP + nBend * shift * (1.0 + disp), res, localBlur * 0.65).r;
         c.g = sampleBlurredBg(baseUv, res, localBlur).g;
-        c.b = sampleBlurredBg(fragCoord + n * shift * (1.0 - disp), res, localBlur * 0.65).b;
+        c.b = sampleBlurredBg(magP + nBend * shift * (1.0 - disp), res, localBlur * 0.65).b;
     } else {
         c = sampleBlurredBg(baseUv, res, localBlur);
     }
@@ -368,6 +385,8 @@ data class RealGlassConfig(
     val shadowAlpha: Float = 0f,
     val shadowRadiusPx: Float = 0f,
     val shadowYPx: Float = 0f,
+    val magnify: Float = 1.0f,
+    val sideways: Float = 0.0f,
 )
 
 fun resolveRealGlassConfig(
@@ -404,6 +423,8 @@ fun resolveRealGlassConfig(
         shadowAlpha = preset.shadow.coerceIn(0f, 0.4f),
         shadowRadiusPx = preset.shadowRadius * d,
         shadowYPx = preset.shadowY * d,
+        magnify = if (preset.magnify.isFinite()) preset.magnify.coerceIn(0.85f, 1.25f) else 1.0f,
+        sideways = if (preset.sideways.isFinite()) preset.sideways.coerceIn(0f, 1.0f) else 0.0f,
     )
 }
 
@@ -480,6 +501,8 @@ fun RealLiquidGlassBackdropLayer(
                 shader.setFloatUniform("iCornerDispersion", cfg.cornerDispersion)
                 shader.setFloatUniform("iBlurPx", cfg.blurPx)
                 shader.setFloatUniform("iLightSpill", cfg.lightSpill)
+                shader.setFloatUniform("iMagnify", cfg.magnify)
+                shader.setFloatUniform("iSideways", cfg.sideways)
                 shader.setFloatUniform("iSaturation", preset.saturation)
                 shader.setFloatUniform("iFaceLo", cfg.faceLo)
                 shader.setFloatUniform("iFaceHi", cfg.faceHi)

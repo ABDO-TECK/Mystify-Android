@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -224,10 +225,11 @@ fun LiquidGlassSurface(
                     explicitBackdrop = backdrop,
                 )
             }
-            Box(
-                modifier = Modifier.padding(padding),
-                content = content,
-            )
+            Box(modifier = Modifier.padding(padding)) {
+                CompositionLocalProvider(LocalInsideGlassSurface provides true) {
+                    content()
+                }
+            }
         }
     } else {
         val shape = RoundedCornerShape(radius)

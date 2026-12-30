@@ -82,6 +82,8 @@ enum class GlassMaterialPreset(
     val shadow: Float,
     val shadowRadius: Float,
     val shadowY: Float,
+    val magnify: Float = 1.0f,
+    val sideways: Float = 0.0f,
 ) {
     /** Controls, floating bars, and pills. */
     REGULAR(
@@ -118,6 +120,7 @@ enum class GlassMaterialPreset(
         rim = 1.0f, rimWidth = 0.75f, rimBase = 0.06f, darkEdge = 0.92f,
         lightSpill = 0.0f, innerGlow = 0.20f, innerShadow = 0.09f,
         shadow = 0.17f, shadowRadius = 9f, shadowY = 5f,
+        magnify = 1.07f, sideways = 0.0f,
     ),
     /** Tab bar active sliding liquid pill. */
     BLOB(
@@ -127,6 +130,7 @@ enum class GlassMaterialPreset(
         rim = 0.55f, rimWidth = 0.6f, rimBase = 0.12f, darkEdge = 0.0f,
         lightSpill = 0.0f, innerGlow = 0.05f, innerShadow = 0.0f,
         shadow = 0.13f, shadowRadius = 11f, shadowY = 5f,
+        magnify = 1.06f, sideways = 0.35f,
     ),
 }
 
