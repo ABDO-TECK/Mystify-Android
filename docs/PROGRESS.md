@@ -1,18 +1,43 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 9.4 (`v0.9.4-beta.1` — إصلاح انهيار Account، تسريع بدء التشغيل وإزالة تأخير الأزرار، وضوح حالات Shuffle/Repeat/Download مع حلقة تقدم دائرية والنسبة المتبقية المتسقة، إعادة تنظيم الإعدادات والحساب، وتطهير الواجهة من كل المصطلحات التقنية + تطابق Liquid Glass الكامل) ✅
+- **المرحلة المكتملة:** المرحلة 9.5 (`v0.9.5-beta.1` — تحسين أداء Liquid Glass لـ 120fps، حفظ واستئناف آخر أغنية وقائمة، خفض الصوت بنعومة عند الإشعارات، Widget زجاجي يبدأ التشغيل حتى عند إغلاق التطبيق، تسجيل دخول وتشغيل أوفلاين كامل، وفتح فوري مع Skeleton Loading زجاجي للـ Home) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.4:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.4-beta.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m37s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 3m55s — Run `52754766431`)
-- **حالة Release:** ✅ منشور (Run `52756036242` — `Permanent Beta keystore configured.`):
-  - `Mystify-Android-0.9.4-beta.1-release.apk` (**موقَّعة رسمياً** — `79.02 MiB`)
-  - `Mystify-Android-0.9.4-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.35 MiB`)
-  - `Mystify-Android-0.9.3-beta.1-to-0.9.4-beta.1-release.delta` (`12.04 MiB` — **توفير 84.8%!**)
-  - `Mystify-Android-0.9.3-beta.1-to-0.9.4-beta.1-debug.delta` (`2.74 MiB` — **توفير 96.8%!**)
+- **إصدار المرحلة 9.5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (`Pre-release`)
+- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m15s + `Security & Policy Gates` 23s + `Android NDK + Compose Build, Lint & Stress Test` 5m19s — Run `52767337793`)
+- **حالة Release:** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
+  - `Mystify-Android-0.9.5-beta.1-release.apk` (**موقَّعة رسمياً** — `79.10 MiB`)
+  - `Mystify-Android-0.9.5-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.45 MiB`)
+  - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-release.delta` (`12.08 MiB` — **توفير 84.7%!**)
+  - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-debug.delta` (`2.82 MiB` — **توفير 96.7%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.5 — `v0.9.5-beta.1` (سلاسة Liquid Glass، استئناف التشغيل، Ducking ناعم للإشعارات، Widget زجاجي مع Cold-Start، وضع أوفلاين كامل، وSkeleton Loading زجاجي)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#24`, `#25`, `#26`, `#27`, `#28` مغلقة)
+- **CI:** Run `52767337793` ✅ | **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (Run `52768913091` ✅ — توفير Delta `84.7%` release / `96.7%` debug)
+- **Commit:** `371ba1d`
+- **ما تم تنفيذه:**
+  - **تحسين أداء وسلاسة Liquid Glass بدون التأثير على التصميم (`#24`):**
+    - تقليص `sampleBlurredBg` في `REAL_LIQUID_GLASS_AGSL` من 17-tap إلى 9-tap dual-ring disk، واستخدام عينات `sampleBg` الحادة لقناتَي R/B على الحافة (توفير ~5× من قراءات النسيج مع تشتت لوني أحدّ).
+    - إضافة `GlassEffectCacheKey` و`buildGlassEffectCacheKey` لإعادة استخدام `RenderEffect` في `RealLiquidGlassBackdropLayer`، واستبدال `localOffset` بـ `OffsetRef` لمنع عواصف إعادة التركيب أثناء السحب والتمرير.
+    - تحويل `liquidOuterShadow` إلى `drawWithCache`، وتخزين `rimBrush`/`shadowColor` عبر `remember` في `LiquidGlass.kt`.
+    - تحويل سحب `LiquidGlassSheet` إلى `graphicsLayer { translationY = ... }` وإزالة `animateDpAsState` للتضبيب الكامل للشاشة في `MainActivity.kt` و`StageScreen.kt`.
+  - **حفظ واستئناف آخر أغنية وقائمة وتشغيل أوفلاين (`#25`, `#28`):**
+    - إنشاء `PlaybackStateStore.kt` (`SavedPlaybackState` + `PlaybackStateStore` + `AuthProfileCache` لبيانات العرض فقط دون أي أسرار).
+    - إضافة `AuthSession::from_stored_offline` و`CachedAccountProfile` (`cached_profile.json`) وجعل `nativeRestoreSession` فوريًا ويعمل 100% أوفلاين مع تحديث صامت بالخلفية عند عودة الإنترنت، وفحص `OfflineManifest` في `nativePlayTrackUri`، وإضافة `nativeResumeSavedPlayback` المحروس بـ `catch_unwind`.
+  - **خفض الصوت بنعومة عند الإشعارات (`#26`):**
+    - تحديث `AudioFocusStateMachine.onFocusChange` لتمرير `isVoiceCallOrRingtone` بحيث تقوم الإشعارات والتنبيهات بـ Duck ناعم عبر `computeVolumeRampSteps` دون إيقاف الأغنية، بينما تبقى المكالمات وفقدان التركيز الدائم يوقفان التشغيل.
+    - إضافة `setWillPauseWhenDucked(false)` و`setAcceptsDelayedFocusGain(true)` وحارس watchdog لمدة `5.5s` لاستعادة الصوت بنعومة.
+  - **Widget زجاجي حقيقي وتشغيل عند إغلاق التطبيق بالكامل (`#27`):**
+    - إعادة تصميم `widget_glass_bg.xml` و`widget_glass_btn.xml` و`widget_play_circle.xml` و`widget_art_frame.xml` وأيقونات vector جديدة مع عرض غلاف الأغنية الدائري (محفوظ محلياً بـ `cacheDir/widget_art.png` بحجم `160×160`).
+    - إنشاء `MystifyColdStartHelper.kt` وربطه بـ `MystifyMediaActionReceiver.kt` لتهيئة الجلسة واستئناف آخر أغنية/قائمة حتى عند إغلاق التطبيق تماماً.
+  - **فتح فوري وSkeleton Loading زجاجي لـ Home (`#28`):**
+    - إنشاء `HomeGlassSkeleton.kt` (محاكاة زجاجية متلألئة لشبكة Quick Access والرفوف بسرعة 120fps) واستبدال مؤشر التحميل العادي بها في `HomeScreen.kt`، مع بطاقة أوفلاين ودّية للانتقال السريع إلى التنزيلات والملفات المحلية.
+    - إضافة اختبارات `Phase9_5PerfOfflineWidgetTest.kt` و3 اختبارات وحدة في Rust.
 
 ---
 
