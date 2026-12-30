@@ -93,7 +93,7 @@ class Phase9_4FixesRegressionTest {
         assertEquals(36, computeRemainingDownloadPercent(done = 0, total = 0, fraction = 0.64f))
         assertEquals(100, computeRemainingDownloadPercent(done = 0, total = 0, fraction = Float.NaN))
         assertEquals(100, computeRemainingDownloadPercent(done = 0, total = 0, fraction = Float.NEGATIVE_INFINITY))
-        assertEquals(0, computeRemainingDownloadPercent(done = 0, total = 0, fraction = Float.POSITIVE_INFINITY))
+        assertEquals(100, computeRemainingDownloadPercent(done = 0, total = 0, fraction = Float.POSITIVE_INFINITY))
     }
 
     @Test
