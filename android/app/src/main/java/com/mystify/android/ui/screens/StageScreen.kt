@@ -1,6 +1,9 @@
 package com.mystify.android.ui.screens
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import android.os.PowerManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,15 +44,12 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -83,13 +84,29 @@ import com.mystify.android.core.formatDurationMs
 import com.mystify.android.playback.OutputDeviceProfile
 import com.mystify.android.ui.components.AudioStudioSheet
 import com.mystify.android.ui.components.CanvasBackdrop
-import com.mystify.android.ui.components.ContextualIconSwap
-import com.mystify.android.ui.components.mystifyCoverOutline
+import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.LiquidGlassModal
+import com.mystify.android.ui.components.LiquidGlassSlider
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidOverlayLayer
+import com.mystify.android.ui.components.LocalBackgroundBackdrop
+import com.mystify.android.ui.components.LocalInsideContentBackdrop
+import com.mystify.android.ui.components.LocalLiquidBackdrop
+import com.mystify.android.ui.components.LocalLiquidOverlayHost
 import com.mystify.android.ui.components.LyricsPanel
 import com.mystify.android.ui.components.MystifyBackground
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.MystifyIconButton
+import com.mystify.android.ui.components.MystifyPlayButton
 import com.mystify.android.ui.components.PitchKeyPopup
 import com.mystify.android.ui.components.SpectrumVisualizer
+import com.mystify.android.ui.components.SquircleShape
+import com.mystify.android.ui.components.liquidBackdropSource
+import com.mystify.android.ui.components.liquidPressFeedback
+import com.mystify.android.ui.components.mystifyBackdropBlur
+import com.mystify.android.ui.components.mystifyCoverOutline
+import com.mystify.android.ui.components.rememberLiquidBackdropState
+import com.mystify.android.ui.components.rememberLiquidOverlayHostState
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
@@ -134,9 +151,22 @@ fun StageScreen(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val track = snapshot.nowPlaying
     val trackUri = track?.uri.orEmpty()
+    val reduceMotion = remember(context) {
+        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    }
+    val stageBgBackdrop = rememberLiquidBackdropState()
+    val stageSceneBackdrop = rememberLiquidBackdropState()
+    val stageOverlayHost = rememberLiquidOverlayHostState()
+    val stageModalBlur by animateDpAsState(
+        targetValue = if (stageOverlayHost.hasActiveOverlay && !reduceMotion) 14.dp else 0.dp,
+        animationSpec = tween(180),
+        label = "stageModalBlur",
+    )
 
     var activeView by remember { mutableStateOf(StageView.COVER) }
     var showQualityDialog by remember { mutableStateOf(false) }
@@ -156,33 +186,6 @@ fun StageScreen(
             spectrumBars = MystifyNative.sampleSpectrum().bars
             delay(42L)
         }
-    }
-
-    if (showPitchPopup) {
-        PitchKeyPopup(
-            eqSettings = eqSettings,
-            onEqChange = onEqChange,
-            onDismiss = { showPitchPopup = false },
-        )
-    }
-
-    if (showAudioStudio) {
-        AudioStudioSheet(
-            snapshot = snapshot,
-            activeDevice = activeDevice,
-            perDeviceEqEnabled = perDeviceEqEnabled,
-            eqSettings = eqSettings,
-            appliedPreampDb = appliedPreampDb,
-            curveDb = curveDb,
-            spectrumBars = spectrumBars,
-            transitions = transitions,
-            sleepTimer = sleepTimer,
-            onDismiss = { showAudioStudio = false },
-            onPerDeviceEqToggle = onPerDeviceEqToggle,
-            onEqChange = onEqChange,
-            onTransitionsChange = onTransitionsChange,
-            onSetSleepTimer = onSetSleepTimer,
-        )
     }
 
     var lyrics by remember(trackUri) { mutableStateOf<LyricsData?>(null) }
@@ -225,31 +228,77 @@ fun StageScreen(
         canvas = if (res.ok && res.hasCanvas) res else null
     }
 
-    if (showQualityDialog) {
-        AlertDialog(
-            onDismissRequest = { showQualityDialog = false },
-            containerColor = colors.popup,
-            titleContentColor = colors.text,
-            textContentColor = colors.muted,
-            title = { Text(stringResource(R.string.audio_quality_title)) },
-            text = {
+    val artworkScale by animateFloatAsState(
+        targetValue = if (snapshot.playing) 1.0f else 0.93f,
+        animationSpec = MystifySprings.smooth(),
+        label = "artScale",
+    )
+
+    CompositionLocalProvider(LocalLiquidOverlayHost provides stageOverlayHost) {
+        if (showPitchPopup) {
+            PitchKeyPopup(
+                eqSettings = eqSettings,
+                onEqChange = onEqChange,
+                onDismiss = { showPitchPopup = false },
+            )
+        }
+
+        if (showAudioStudio) {
+            AudioStudioSheet(
+                snapshot = snapshot,
+                activeDevice = activeDevice,
+                perDeviceEqEnabled = perDeviceEqEnabled,
+                eqSettings = eqSettings,
+                appliedPreampDb = appliedPreampDb,
+                curveDb = curveDb,
+                spectrumBars = spectrumBars,
+                transitions = transitions,
+                sleepTimer = sleepTimer,
+                onDismiss = { showAudioStudio = false },
+                onPerDeviceEqToggle = onPerDeviceEqToggle,
+                onEqChange = onEqChange,
+                onTransitionsChange = onTransitionsChange,
+                onSetSleepTimer = onSetSleepTimer,
+            )
+        }
+
+        if (showQualityDialog) {
+            LiquidGlassModal(
+                onDismissRequest = { showQualityDialog = false },
+                title = {
+                    Text(
+                        stringResource(R.string.audio_quality_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.text,
+                    )
+                },
+                buttons = {
+                    MystifyGlassButton(
+                        label = stringResource(R.string.cancel),
+                        onClick = { showQualityDialog = false },
+                        style = GlassButtonStyle.Glass,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AudioQualityOption.entries.forEach { opt ->
                         val selected = opt == audioQuality
+                        val rowShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.04f))
+                                .clip(rowShape)
+                                .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.05f))
                                 .border(
                                     width = 1.dp,
                                     color = if (selected) colors.accent else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = rowShape,
                                 )
-                                .clickable {
+                                .liquidPressFeedback(onClick = {
                                     onSelectQuality(opt)
                                     showQualityDialog = false
-                                }
+                                })
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -264,190 +313,148 @@ fun StageScreen(
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showQualityDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = colors.text)
-                }
-            },
-        )
-    }
-
-    val artworkScale by animateFloatAsState(
-        targetValue = if (snapshot.playing) 1.0f else 0.93f,
-        animationSpec = MystifySprings.smooth(),
-        label = "artScale",
-    )
-
-    MystifyBackground {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (canvasEnabled && canvas?.hasCanvas == true) {
-                CanvasBackdrop(
-                    canvas = canvas,
-                    isPlaying = snapshot.playing,
-                    dimExtra = activeView != StageView.COVER,
-                )
             }
+        }
 
-            Column(
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .safeDrawingPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .then(if (stageModalBlur > 0.dp) Modifier.mystifyBackdropBlur(stageModalBlur) else Modifier)
+                    .liquidBackdropSource(stageSceneBackdrop),
             ) {
-                // Top bar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                // Dedicated non-recursive background layer (gradient + Canvas video)
+                MystifyBackground(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .liquidBackdropSource(stageBgBackdrop),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.tone(0.10f))
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = colors.text,
+                    if (canvasEnabled && canvas?.hasCanvas == true) {
+                        CanvasBackdrop(
+                            canvas = canvas,
+                            isPlaying = snapshot.playing,
+                            dimExtra = activeView != StageView.COVER,
                         )
                     }
+                }
 
+                CompositionLocalProvider(
+                    LocalBackgroundBackdrop provides stageBgBackdrop,
+                    LocalLiquidBackdrop provides stageBgBackdrop,
+                    LocalInsideContentBackdrop provides true,
+                ) {
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp),
+                            .fillMaxSize()
+                            .safeDrawingPadding()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(
-                            text = snapshot.contextLabel.ifEmpty { stringResource(R.string.now_playing) },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val badge = buildString {
-                            if (snapshot.formatLabel.isNotEmpty()) append(snapshot.formatLabel)
-                            if (snapshot.audioBackend.isNotEmpty()) {
-                                if (isNotEmpty()) append(" · ")
-                                append(snapshot.audioBackend)
-                            }
-                            if (canvasEnabled && canvas?.hasCanvas == true) {
-                                if (isNotEmpty()) append(" · ")
-                                append("Canvas")
-                            }
-                        }
-                        if (badge.isNotEmpty()) {
-                            Text(
-                                text = badge,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.accent,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val pitchActive = kotlin.math.abs(eqSettings.pitchSemitones) >= 0.05f
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (showPitchPopup || pitchActive) colors.accent.copy(alpha = 0.24f) else colors.tone(0.10f))
-                                .clickable { showPitchPopup = true },
-                            contentAlignment = Alignment.Center,
+                        // Top bar
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Piano,
-                                contentDescription = stringResource(R.string.p91_pitch_title),
-                                tint = if (pitchActive) colors.accent else colors.text,
-                                modifier = Modifier.size(18.dp),
+                            MystifyIconButton(
+                                icon = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = stringResource(R.string.cancel),
+                                onClick = onDismiss,
+                                size = 40.dp,
+                                iconSize = 22.dp,
+                                floatingGlass = true,
                             )
-                            if (pitchActive) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(6.dp)
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.accent),
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 8.dp),
+                            ) {
+                                Text(
+                                    text = snapshot.contextLabel.ifEmpty { stringResource(R.string.now_playing) },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val badge = buildString {
+                                    if (snapshot.formatLabel.isNotEmpty()) append(snapshot.formatLabel)
+                                    if (snapshot.audioBackend.isNotEmpty()) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append(snapshot.audioBackend)
+                                    }
+                                    if (canvasEnabled && canvas?.hasCanvas == true) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append("Canvas")
+                                    }
+                                }
+                                if (badge.isNotEmpty()) {
+                                    Text(
+                                        text = badge,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accent,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val pitchActive = kotlin.math.abs(eqSettings.pitchSemitones) >= 0.05f
+                                MystifyIconButton(
+                                    icon = Icons.Rounded.Piano,
+                                    contentDescription = stringResource(R.string.p91_pitch_title),
+                                    onClick = { showPitchPopup = true },
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    active = showPitchPopup || pitchActive,
+                                    badgeDot = pitchActive,
+                                    floatingGlass = true,
+                                )
+                                val studioActive = showAudioStudio || eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off
+                                MystifyIconButton(
+                                    icon = Icons.Rounded.Tune,
+                                    contentDescription = stringResource(R.string.audio_studio_title),
+                                    onClick = { showAudioStudio = true },
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    active = studioActive,
+                                    floatingGlass = true,
+                                )
+                                MystifyIconButton(
+                                    icon = Icons.Rounded.Cast,
+                                    contentDescription = stringResource(R.string.p8_cast_title),
+                                    onClick = onOpenCast,
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    floatingGlass = true,
+                                )
+                                MystifyIconButton(
+                                    icon = Icons.Rounded.Lyrics,
+                                    contentDescription = stringResource(R.string.lyrics_title),
+                                    onClick = {
+                                        activeView = if (activeView == StageView.LYRICS) StageView.COVER else StageView.LYRICS
+                                    },
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    active = activeView == StageView.LYRICS,
+                                    prominent = activeView == StageView.LYRICS,
+                                    floatingGlass = true,
+                                )
+                                MystifyIconButton(
+                                    icon = Icons.Rounded.QueueMusic,
+                                    contentDescription = stringResource(R.string.queue_title),
+                                    onClick = {
+                                        activeView = if (activeView == StageView.QUEUE) StageView.COVER else StageView.QUEUE
+                                    },
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    active = activeView == StageView.QUEUE,
+                                    prominent = activeView == StageView.QUEUE,
+                                    floatingGlass = true,
                                 )
                             }
                         }
-
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (showAudioStudio || eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off) colors.accent.copy(alpha = 0.24f) else colors.tone(0.10f))
-                                .clickable { showAudioStudio = true },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = stringResource(R.string.audio_studio_title),
-                                tint = if (eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off) colors.accent else colors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(colors.tone(0.10f))
-                                .clickable(onClick = onOpenCast),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Cast,
-                                contentDescription = stringResource(R.string.p8_cast_title),
-                                tint = colors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (activeView == StageView.LYRICS) colors.accent else colors.tone(0.10f))
-                                .clickable {
-                                    activeView = if (activeView == StageView.LYRICS) StageView.COVER else StageView.LYRICS
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lyrics,
-                                contentDescription = stringResource(R.string.lyrics_title),
-                                tint = if (activeView == StageView.LYRICS) colors.ink else colors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (activeView == StageView.QUEUE) colors.accent else colors.tone(0.10f))
-                                .clickable {
-                                    activeView = if (activeView == StageView.QUEUE) StageView.COVER else StageView.QUEUE
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.QueueMusic,
-                                contentDescription = stringResource(R.string.queue_title),
-                                tint = if (activeView == StageView.QUEUE) colors.ink else colors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -501,45 +508,26 @@ fun StageScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.tone(0.08f))
-                                            .clickable { onCommand("previous", 0L) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.action_previous), tint = colors.text, modifier = Modifier.size(22.dp))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.playBg)
-                                            .clickable { onCommand("toggle", 0L) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        if (snapshot.audioLoading) {
-                                            CircularProgressIndicator(color = colors.playColor, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                                        } else {
-                                            ContextualIconSwap(
-                                                icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
-                                                tint = colors.playColor,
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.tone(0.08f))
-                                            .clickable { onCommand("next", 0L) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.action_next), tint = colors.text, modifier = Modifier.size(22.dp))
-                                    }
+                                    MystifyIconButton(
+                                        icon = Icons.Rounded.SkipPrevious,
+                                        contentDescription = stringResource(R.string.action_previous),
+                                        onClick = { onCommand("previous", 0L) },
+                                        size = 38.dp,
+                                        iconSize = 22.dp,
+                                    )
+                                    MystifyPlayButton(
+                                        playing = snapshot.playing,
+                                        loading = snapshot.audioLoading,
+                                        size = 44.dp,
+                                        onClick = { onCommand("toggle", 0L) },
+                                    )
+                                    MystifyIconButton(
+                                        icon = Icons.Rounded.SkipNext,
+                                        contentDescription = stringResource(R.string.action_next),
+                                        onClick = { onCommand("next", 0L) },
+                                        size = 38.dp,
+                                        iconSize = 22.dp,
+                                    )
                                 }
                             }
                         }
@@ -607,12 +595,14 @@ fun StageScreen(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 items(snapshot.upcoming, key = { "${it.index}-${it.track.uri}" }) { item ->
+                                    val queueRowShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
+                                    val queueArtShape = if (isGlass) SquircleShape(8.dp) else RoundedCornerShape(8.dp)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.tone(0.04f))
-                                            .clickable { onCommand("play_upcoming", item.index.toLong()) }
+                                            .clip(queueRowShape)
+                                            .background(colors.tone(0.05f))
+                                            .liquidPressFeedback(onClick = { onCommand("play_upcoming", item.index.toLong()) })
                                             .padding(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -620,8 +610,9 @@ fun StageScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(42.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(colors.raised),
+                                                .clip(queueArtShape)
+                                                .background(colors.raised)
+                                                .mystifyCoverOutline(colors, queueArtShape),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             if (!item.track.artUrl.isNullOrEmpty()) {
@@ -677,8 +668,8 @@ fun StageScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    val coverCorner = if (skin == MystifySkin.LIQUID_GLASS) 22.dp else 10.dp
-                    val coverShape = RoundedCornerShape(coverCorner)
+                    val coverCorner = if (isGlass) 22.dp else 10.dp
+                    val coverShape = if (isGlass) SquircleShape(coverCorner) else RoundedCornerShape(coverCorner)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.84f)
@@ -734,7 +725,7 @@ fun StageScreen(
                         Text(
                             text = snapshot.error,
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFFFF83AC),
+                            color = colors.danger,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
@@ -742,10 +733,10 @@ fun StageScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Seek slider
+                    // Liquid Glass LENS seek slider
                     val shownFraction = if (isScrubbing) scrubFraction else snapshot.progressFraction
                     val shownPosMs = (shownFraction * snapshot.durationMs).toLong()
-                    Slider(
+                    LiquidGlassSlider(
                         value = shownFraction,
                         onValueChange = {
                             isScrubbing = true
@@ -756,11 +747,9 @@ fun StageScreen(
                             isScrubbing = false
                             onCommand("seek", target)
                         },
-                        colors = SliderDefaults.colors(
-                            thumbColor = colors.accent,
-                            activeTrackColor = colors.accent,
-                            inactiveTrackColor = colors.tone(0.18f),
-                        ),
+                        activeColor = colors.accent,
+                        trackColor = colors.tone(0.18f),
+                        scale = 0.92f,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(
@@ -797,92 +786,49 @@ fun StageScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(if (snapshot.shuffle) colors.accent.copy(alpha = 0.18f) else Color.Transparent)
-                                .clickable { onCommand("toggle_shuffle", 0L) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shuffle,
-                                contentDescription = stringResource(R.string.action_shuffle),
-                                tint = if (snapshot.shuffle) colors.accent else colors.muted,
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .background(colors.tone(0.08f))
-                                .clickable { onCommand("previous", 0L) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipPrevious,
-                                contentDescription = stringResource(R.string.action_previous),
-                                tint = colors.text,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(colors.playBg)
-                                .clickable { onCommand("toggle", 0L) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (snapshot.audioLoading) {
-                                CircularProgressIndicator(
-                                    color = colors.playColor,
-                                    strokeWidth = 3.dp,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                            } else {
-                                ContextualIconSwap(
-                                    icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
-                                    tint = colors.playColor,
-                                    modifier = Modifier.size(36.dp),
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .background(colors.tone(0.08f))
-                                .clickable { onCommand("next", 0L) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SkipNext,
-                                contentDescription = stringResource(R.string.action_next),
-                                tint = colors.text,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-
+                        MystifyIconButton(
+                            icon = Icons.Rounded.Shuffle,
+                            contentDescription = stringResource(R.string.action_shuffle),
+                            onClick = { onCommand("toggle_shuffle", 0L) },
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            active = snapshot.shuffle,
+                            isModeToggle = true,
+                            tint = colors.muted,
+                        )
+                        MystifyIconButton(
+                            icon = Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.action_previous),
+                            onClick = { onCommand("previous", 0L) },
+                            size = 52.dp,
+                            iconSize = 28.dp,
+                            floatingGlass = true,
+                        )
+                        MystifyPlayButton(
+                            playing = snapshot.playing,
+                            loading = snapshot.audioLoading,
+                            size = 68.dp,
+                            onClick = { onCommand("toggle", 0L) },
+                        )
+                        MystifyIconButton(
+                            icon = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.action_next),
+                            onClick = { onCommand("next", 0L) },
+                            size = 52.dp,
+                            iconSize = 28.dp,
+                            floatingGlass = true,
+                        )
                         val repeatActive = snapshot.repeat != "off"
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(if (repeatActive) colors.accent.copy(alpha = 0.18f) else Color.Transparent)
-                                .clickable { onCommand("cycle_repeat", 0L) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (snapshot.repeat == "track") Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                contentDescription = stringResource(R.string.action_repeat),
-                                tint = if (repeatActive) colors.accent else colors.muted,
-                            )
-                        }
+                        MystifyIconButton(
+                            icon = if (snapshot.repeat == "track") Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            contentDescription = stringResource(R.string.action_repeat),
+                            onClick = { onCommand("cycle_repeat", 0L) },
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            active = repeatActive,
+                            isModeToggle = true,
+                            tint = colors.muted,
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
@@ -899,26 +845,25 @@ fun StageScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))
-                                Slider(
+                                LiquidGlassSlider(
                                     value = snapshot.volume,
                                     onValueChange = { vol ->
                                         onCommand("volume", (vol * 1000f).toLong().coerceIn(0L, 1000L))
                                     },
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = colors.text,
-                                        activeTrackColor = colors.accent,
-                                        inactiveTrackColor = colors.tone(0.16f),
-                                    ),
+                                    activeColor = colors.accent,
+                                    trackColor = colors.tone(0.16f),
+                                    scale = 0.85f,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
 
+                            val qualityRowShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(qualityRowShape)
                                     .background(colors.tone(0.06f))
-                                    .clickable { showQualityDialog = true }
+                                    .liquidPressFeedback(onClick = { showQualityDialog = true })
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -937,6 +882,16 @@ fun StageScreen(
                     }
                 }
                 }
+            }
+        }
+            }
+            // In-window overlays refract the REAL rendered Stage cover/Canvas & controls.
+            CompositionLocalProvider(
+                LocalLiquidBackdrop provides stageSceneBackdrop,
+                LocalBackgroundBackdrop provides stageBgBackdrop,
+                LocalInsideContentBackdrop provides false,
+            ) {
+                LiquidOverlayLayer(state = stageOverlayHost)
             }
         }
     }

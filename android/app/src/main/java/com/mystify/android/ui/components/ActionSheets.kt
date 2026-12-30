@@ -31,17 +31,11 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +62,8 @@ import com.mystify.android.core.TrackItem
 import com.mystify.android.core.formatDurationMs
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifyLook
+import com.mystify.android.ui.theme.LocalMystifySkin
+import com.mystify.android.ui.theme.MystifySkin
 
 @Composable
 fun CatalogCardTile(
@@ -152,14 +148,19 @@ fun TrackRowItem(
     modifier: Modifier = Modifier,
     indexNumber: Int? = null,
     showArtwork: Boolean = true,
+    isPlaying: Boolean = true,
 ) {
     val colors = LocalMystifyColors.current
+    val skin = LocalMystifySkin.current
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val rowShape = remember(isGlass) { if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp) }
+    val artShape = remember(isGlass) { if (isGlass) SquircleShape(8.dp) else RoundedCornerShape(6.dp) }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(rowShape)
             .background(if (isCurrent) colors.accent.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .liquidPressFeedback(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -170,12 +171,7 @@ fun TrackRowItem(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isCurrent) {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = colors.accent,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    NowPlayingBars(isPlaying = isPlaying, size = 18.dp, color = colors.accent)
                 } else {
                     Text(
                         text = indexNumber.toString(),
@@ -188,8 +184,9 @@ fun TrackRowItem(
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.raised),
+                    .clip(artShape)
+                    .background(colors.raised)
+                    .mystifyCoverOutline(colors, artShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!track.artUrl.isNullOrEmpty()) {
@@ -249,12 +246,7 @@ fun TrackRowItem(
         }
 
         if (isCurrent && showArtwork) {
-            Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(18.dp),
-            )
+            NowPlayingBars(isPlaying = isPlaying, size = 18.dp, color = colors.accent)
         } else {
             Text(
                 text = formatDurationMs(track.durationMs),
@@ -267,7 +259,7 @@ fun TrackRowItem(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onMoreClick),
+                .liquidPressFeedback(onClick = onMoreClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -280,7 +272,6 @@ fun TrackRowItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackContextMenuSheet(
     track: TrackItem,
@@ -297,28 +288,22 @@ fun TrackContextMenuSheet(
     onGoToArtist: (() -> Unit)?,
 ) {
     val colors = LocalMystifyColors.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.popup,
-        contentColor = colors.text,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-        ) {
+    val artShape = SquircleShape(10.dp)
+    LiquidGlassSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.raised),
+                        .clip(artShape)
+                        .background(colors.raised)
+                        .mystifyCoverOutline(colors, artShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (!track.artUrl.isNullOrEmpty()) {
@@ -435,7 +420,6 @@ fun TrackContextMenuSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SaveToPlaylistSheet(
     playlists: List<LibraryItemData>,
@@ -445,17 +429,8 @@ fun SaveToPlaylistSheet(
     onCreateNew: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = colors.popup,
-        contentColor = colors.text,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-        ) {
+    LiquidGlassSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.save_to_playlist_title),
                 style = MaterialTheme.typography.titleMedium,
@@ -463,15 +438,16 @@ fun SaveToPlaylistSheet(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
+            val itemShape = SquircleShape(14.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(itemShape)
                     .background(colors.accent.copy(alpha = 0.14f))
-                    .clickable {
+                    .liquidPressFeedback(onClick = {
                         onDismiss()
                         onCreateNew()
-                    }
+                    })
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -513,20 +489,22 @@ fun SaveToPlaylistSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
+                                .clip(SquircleShape(12.dp))
+                                .liquidPressFeedback(onClick = {
                                     onSelectPlaylist(item)
                                     onDismiss()
-                                }
+                                })
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            val plArtShape = SquircleShape(8.dp)
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.raised),
+                                    .clip(plArtShape)
+                                    .background(colors.raised)
+                                    .mystifyCoverOutline(colors, plArtShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (!item.artUrl.isNullOrEmpty()) {
@@ -561,43 +539,44 @@ fun CreatePlaylistDialog(
 ) {
     val colors = LocalMystifyColors.current
     var name by remember { mutableStateOf("") }
-    AlertDialog(
+    LiquidGlassModal(
         onDismissRequest = onDismiss,
-        containerColor = colors.popup,
-        titleContentColor = colors.text,
-        textContentColor = colors.muted,
-        title = { Text(stringResource(R.string.new_playlist)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text(stringResource(R.string.playlist_name_hint)) },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.accent,
-                    unfocusedBorderColor = colors.tone(0.18f),
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    cursorColor = colors.accent,
-                ),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+        title = {
+            Text(
+                stringResource(R.string.new_playlist),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.text,
             )
         },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = { onCreate(name.trim()) },
+        buttons = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(stringResource(R.string.create), color = if (name.isNotBlank()) colors.accent else colors.faint)
+                MystifyGlassButton(
+                    label = stringResource(R.string.cancel),
+                    onClick = onDismiss,
+                    style = GlassButtonStyle.Glass,
+                    modifier = Modifier.weight(1f),
+                )
+                MystifyGlassButton(
+                    label = stringResource(R.string.create),
+                    onClick = { onCreate(name.trim()) },
+                    enabled = name.isNotBlank(),
+                    style = GlassButtonStyle.Prominent,
+                    modifier = Modifier.weight(1.2f),
+                )
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel), color = colors.text)
-            }
-        },
-    )
+    ) {
+        LiquidGlassTextField(
+            value = name,
+            onValueChange = { name = it },
+            placeholder = stringResource(R.string.playlist_name_hint),
+            showClearButton = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
@@ -612,8 +591,9 @@ private fun SheetActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .clip(SquircleShape(14.dp))
+            .liquidPressFeedback(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

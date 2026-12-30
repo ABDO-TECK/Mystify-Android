@@ -29,13 +29,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +49,6 @@ import com.mystify.android.ui.theme.LocalMystifyColors
  * Full 3-dot Liquid Glass options sheet for Liked Songs, Playlists, and Albums
  * mirroring upstream `crates/mystify/src/menus/options.rs`.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionActionSheet(
     title: String,
@@ -81,28 +77,12 @@ fun CollectionActionSheet(
     onShare: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.popup.copy(alpha = 0.96f),
-        contentColor = colors.text,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 40.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(colors.tone(0.26f)),
-            )
-        },
-    ) {
+    LiquidGlassSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
@@ -183,7 +163,7 @@ fun CollectionActionSheet(
             }
             SheetRow(Icons.Rounded.Link, stringResource(R.string.p91_copy_link), colors.text) { onDismiss(); onCopyLink() }
             SheetRow(Icons.Rounded.Share, stringResource(R.string.p91_share), colors.text) { onDismiss(); onShare() }
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }
@@ -199,7 +179,7 @@ private fun SheetRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(SquircleShape(14.dp))
-            .clickable(onClick = onClick)
+            .liquidPressFeedback(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

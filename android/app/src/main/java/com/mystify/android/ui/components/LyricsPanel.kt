@@ -47,8 +47,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,7 +83,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.mystify.android.R
 import com.mystify.android.core.LyricLineItem
 import com.mystify.android.core.LyricsData
@@ -241,10 +238,16 @@ fun formatCopyableLyrics(lines: List<LyricLineItem>): String =
         }
     }.joinToString("\n")
 
-private fun copyText(context: Context, text: String, label: String) {
+private fun copyText(
+    context: Context,
+    toastHost: LiquidToastHostState?,
+    text: String,
+    label: String,
+) {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
     cm.setPrimaryClip(ClipData.newPlainText("Mystify Lyrics", text))
-    Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
+    if (toastHost != null) toastHost.show(label)
+    else Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
 }
 
 @Composable
@@ -266,6 +269,7 @@ fun LyricsPanel(
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
+    val toastHost = LocalLiquidToastHost.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val powerSaver = remember(context) {
@@ -410,32 +414,24 @@ fun LyricsPanel(
                                 if (l.words.lowercase().contains(q)) i to l else null
                             }
                         }
-                        OutlinedTextField(
+                        LiquidGlassTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text(stringResource(R.string.p91_find_in_lyrics), color = colors.faint) },
-                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted) },
+                            placeholder = stringResource(R.string.p91_find_in_lyrics),
+                            leadingIcon = Icons.Rounded.Search,
                             trailingIcon = {
                                 Icon(
                                     Icons.Rounded.Close,
                                     contentDescription = stringResource(R.string.cancel),
                                     tint = colors.muted,
-                                    modifier = Modifier.clickable {
-                                        searchQuery = ""
-                                        searchOpen = false
-                                    },
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .liquidPressFeedback(onClick = {
+                                            searchQuery = ""
+                                            searchOpen = false
+                                        }),
                                 )
                             },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = colors.accent,
-                                unfocusedBorderColor = colors.tone(0.18f),
-                                focusedTextColor = colors.text,
-                                unfocusedTextColor = colors.text,
-                                focusedContainerColor = colors.tone(0.06f),
-                                unfocusedContainerColor = colors.tone(0.04f),
-                            ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -457,16 +453,16 @@ fun LyricsPanel(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(SquircleShape(12.dp))
                                             .background(colors.tone(0.05f))
-                                            .clickable {
+                                            .liquidPressFeedback(onClick = {
                                                 if (lyrics.isSynced) {
                                                     userResumeAtMs = 0L
                                                     onSeekToMs((line.startMs - offsetMs).coerceAtLeast(0L))
                                                 }
                                                 searchOpen = false
                                                 searchQuery = ""
-                                            }
+                                            })
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -550,7 +546,7 @@ fun LyricsPanel(
                                                         onSeekToMs((row.line.startMs - offsetMs).coerceAtLeast(0L))
                                                     }
                                                 },
-                                                onLongClick = { copyText(context, row.line.words, copiedLabel) },
+                                                onLongClick = { copyText(context, toastHost, row.line.words, copiedLabel) },
                                             )
                                         }
                                     }
@@ -590,7 +586,7 @@ fun LyricsPanel(
                         }
                         LyricsIconPill(Icons.Rounded.ContentCopy, stringResource(R.string.p91_copy_lyrics), false) {
                             val text = formatCopyableLyrics(lyrics.lines)
-                            if (text.isNotEmpty()) copyText(context, text, copiedAllLabel)
+                            if (text.isNotEmpty()) copyText(context, toastHost, text, copiedAllLabel)
                         }
                         if (lyrics.isSynced) {
                             LyricsOptionPill(
@@ -918,66 +914,53 @@ private fun SongOffsetDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
-    Dialog(onDismissRequest = onDismiss) {
-        LiquidGlassSurface(
+    LiquidGlassModal(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.p91_song_offset_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
+                Text(formatTimingOffset(offsetMs), style = MaterialTheme.typography.labelLarge, color = colors.accent)
+            }
+        },
+        buttons = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MystifyGlassButton(
+                    label = stringResource(R.string.p91_reset),
+                    onClick = { onChange(0L) },
+                    style = GlassButtonStyle.Glass,
+                    modifier = Modifier.weight(1f),
+                )
+                MystifyGlassButton(
+                    label = stringResource(R.string.p91_done),
+                    onClick = onDismiss,
+                    style = GlassButtonStyle.Prominent,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
+    ) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 24.dp,
-            padding = 18.dp,
-            material = GlassMaterialPreset.THICK,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            listOf("-0.5s" to -500L, "-0.05s" to -50L, "+0.05s" to 50L, "+0.5s" to 500L).forEach { (lbl, delta) ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(SquircleShape(10.dp))
+                        .background(colors.tone(0.10f))
+                        .liquidPressFeedback(onClick = { onChange((offsetMs + delta).coerceIn(-5000L, 5000L)) }),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(stringResource(R.string.p91_song_offset_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
-                    Text(formatTimingOffset(offsetMs), style = MaterialTheme.typography.labelLarge, color = colors.accent)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    listOf("-0.5s" to -500L, "-0.05s" to -50L, "+0.05s" to 50L, "+0.5s" to 500L).forEach { (lbl, delta) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.tone(0.10f))
-                                .clickable { onChange((offsetMs + delta).coerceIn(-5000L, 5000L)) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(lbl, style = MaterialTheme.typography.labelLarge, color = colors.text)
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.tone(0.10f))
-                            .clickable { onChange(0L) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(R.string.p91_reset), style = MaterialTheme.typography.labelLarge, color = colors.text)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(R.string.p91_done), style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                    }
+                    Text(lbl, style = MaterialTheme.typography.labelLarge, color = colors.text)
                 }
             }
         }

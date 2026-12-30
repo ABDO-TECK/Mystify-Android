@@ -44,16 +44,13 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -97,15 +94,40 @@ import com.mystify.android.playback.OfflineDownloadState
 import com.mystify.android.playback.OfflineDownloadWorker
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.CollectionActionSheet
+import com.mystify.android.ui.components.DownloadProgressRing
+import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.GlassMaterialPreset
+import com.mystify.android.ui.components.LiquidGlassModal
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidGlassTextField
+import com.mystify.android.ui.components.LocalInsideContentBackdrop
+import com.mystify.android.ui.components.LocalLiquidBackdrop
+import com.mystify.android.ui.components.LocalLiquidToastHost
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.MystifyIconButton
+import com.mystify.android.ui.components.MystifyPlayButton
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.TrackRowItem
+import com.mystify.android.ui.components.liquidBackdropSource
+import com.mystify.android.ui.components.liquidOuterShadow
+import com.mystify.android.ui.components.liquidPressFeedback
+import com.mystify.android.ui.components.mystifyCoverOutline
+import com.mystify.android.ui.components.rememberLiquidBackdropState
 import com.mystify.android.ui.theme.LocalMystifyColors
+import com.mystify.android.ui.theme.LocalMystifySkin
+import com.mystify.android.ui.theme.MystifySkin
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 
 @Composable
-private fun DetailTopWash(rawColor: Int?, content: @Composable () -> Unit) {
+private fun DetailTopWash(
+    rawColor: Int?,
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     val colors = LocalMystifyColors.current
+    val detailBackdrop = rememberLiquidBackdropState()
     val washColor = remember(rawColor, colors.accent) {
         if (rawColor != null) Color(0xFF000000.toInt() or (rawColor and 0xFFFFFF)).copy(alpha = 0.30f)
         else colors.accent.copy(alpha = 0.16f)
@@ -113,11 +135,26 @@ private fun DetailTopWash(rawColor: Int?, content: @Composable () -> Unit) {
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(320.dp)
-                .background(Brush.verticalGradient(listOf(washColor, Color.Transparent)))
-        )
-        content()
+                .fillMaxSize()
+                .liquidBackdropSource(detailBackdrop),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(320.dp)
+                    .background(Brush.verticalGradient(listOf(washColor, Color.Transparent)))
+            )
+            CompositionLocalProvider(LocalInsideContentBackdrop provides true) {
+                content()
+            }
+        }
+        // Floating header refracting real scrolling cover art & track rows underneath.
+        CompositionLocalProvider(
+            LocalLiquidBackdrop provides detailBackdrop,
+            LocalInsideContentBackdrop provides false,
+        ) {
+            BackHeaderBar(title = title, onBack = onBack)
+        }
     }
 }
 
@@ -131,24 +168,33 @@ private fun BackHeaderBar(title: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(colors.tone(0.10f))
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back), tint = colors.text)
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+        MystifyIconButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            size = 40.dp,
+            iconSize = 20.dp,
+            floatingGlass = true,
         )
+        if (title.isNotBlank()) {
+            LiquidGlassSurface(
+                modifier = Modifier.weight(1f, fill = false),
+                cornerRadius = 999.dp,
+                isCapsule = true,
+                padding = 0.dp,
+                material = GlassMaterialPreset.REGULAR,
+                useBackdrop = true,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+        }
     }
 }
 
@@ -181,14 +227,15 @@ fun AlbumDetailScreen(
         loading = false
     }
 
-    DetailTopWash(rawColor = album?.color) {
+    DetailTopWash(
+        rawColor = album?.color,
+        title = album?.title?.ifEmpty { titleHint } ?: titleHint,
+        onBack = onBack,
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding),
+            contentPadding = PaddingValues(top = 64.dp, bottom = bottomPadding),
         ) {
-            item {
-                BackHeaderBar(title = album?.title?.ifEmpty { titleHint } ?: titleHint, onBack = onBack)
-            }
             val data = album
             if (loading && data == null) {
                 item { LoadingSpinner() }
@@ -284,8 +331,16 @@ fun PlaylistDetailScreen(
     onQuickDiscoverSeed: (String) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
+    val skin = LocalMystifySkin.current
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
     val context = LocalContext.current
+    val toastHost = LocalLiquidToastHost.current
     val scope = rememberCoroutineScope()
+
+    fun notifyToast(msg: String) {
+        if (toastHost != null) toastHost.show(msg)
+        else Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
 
     var playlist by remember(uri) { mutableStateOf<PlaylistPageData?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
@@ -354,7 +409,7 @@ fun PlaylistDetailScreen(
         val url = spotifyShareUrl(targetUri)
         context.getSystemService(ClipboardManager::class.java)
             ?.setPrimaryClip(ClipData.newPlainText("Spotify Link", url))
-        Toast.makeText(context, context.getString(R.string.p91_link_copied), Toast.LENGTH_SHORT).show()
+        notifyToast(context.getString(R.string.p91_link_copied))
     }
 
     fun shareLink(targetUri: String, label: String) {
@@ -368,87 +423,111 @@ fun PlaylistDetailScreen(
     }
 
     if (showSortDialog) {
-        AlertDialog(
+        LiquidGlassModal(
             onDismissRequest = { showSortDialog = false },
-            containerColor = colors.popup,
-            titleContentColor = colors.text,
-            textContentColor = colors.muted,
-            title = { Text(stringResource(R.string.p91_sort_order)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        PlaylistSortKey.CUSTOM to R.string.p91_sort_custom,
-                        PlaylistSortKey.TITLE to R.string.p91_sort_title,
-                        PlaylistSortKey.ARTIST to R.string.p91_sort_artist,
-                        PlaylistSortKey.ALBUM to R.string.p91_sort_album,
-                        PlaylistSortKey.DURATION to R.string.p91_sort_duration,
-                    ).forEach { (key, labelRes) ->
-                        val selected = sortOption.key == key
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.05f))
-                                .clickable {
-                                    sortOption = if (selected) {
-                                        sortOption.copy(ascending = !sortOption.ascending)
-                                    } else {
-                                        PlaylistSortOption(key = key, ascending = true)
-                                    }
-                                    showSortDialog = false
+            title = {
+                Text(
+                    stringResource(R.string.p91_sort_order),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+            },
+            buttons = {
+                MystifyGlassButton(
+                    label = stringResource(R.string.p91_done),
+                    onClick = { showSortDialog = false },
+                    style = GlassButtonStyle.Prominent,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val itemShape = if (isGlass) SquircleShape(12.dp) else RoundedCornerShape(12.dp)
+                listOf(
+                    PlaylistSortKey.CUSTOM to R.string.p91_sort_custom,
+                    PlaylistSortKey.TITLE to R.string.p91_sort_title,
+                    PlaylistSortKey.ARTIST to R.string.p91_sort_artist,
+                    PlaylistSortKey.ALBUM to R.string.p91_sort_album,
+                    PlaylistSortKey.DURATION to R.string.p91_sort_duration,
+                ).forEach { (key, labelRes) ->
+                    val selected = sortOption.key == key
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(itemShape)
+                            .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.05f))
+                            .liquidPressFeedback(onClick = {
+                                sortOption = if (selected) {
+                                    sortOption.copy(ascending = !sortOption.ascending)
+                                } else {
+                                    PlaylistSortOption(key = key, ascending = true)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(stringResource(labelRes), color = colors.text, style = MaterialTheme.typography.bodyLarge)
-                            if (selected) {
-                                Text(
-                                    text = if (sortOption.ascending) "↑" else "↓",
-                                    color = colors.accent,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
+                                showSortDialog = false
+                            })
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(labelRes), color = colors.text, style = MaterialTheme.typography.bodyLarge)
+                        if (selected) {
+                            Text(
+                                text = if (sortOption.ascending) "↑" else "↓",
+                                color = colors.accent,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSortDialog = false }) {
-                    Text(stringResource(R.string.p91_done), color = colors.accent)
-                }
-            },
-        )
+            }
+        }
     }
 
     if (showRemoveDialog && currentData != null) {
-        AlertDialog(
+        LiquidGlassModal(
             onDismissRequest = { showRemoveDialog = false },
-            containerColor = colors.popup,
-            titleContentColor = colors.text,
-            textContentColor = colors.muted,
-            title = { Text(stringResource(R.string.p91_remove_download)) },
-            text = { Text(stringResource(R.string.p91_remove_download_confirm, currentData.title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showRemoveDialog = false
-                    scope.launch {
-                        MystifyNative.removeOfflinePlaylist(currentData.uri)
-                        offlineDownloaded = false
-                        offlinePinnedCount = 0
-                        offlineTotalCount = 0
-                        Toast.makeText(context, context.getString(R.string.p91_download_removed), Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Text(stringResource(R.string.p91_remove_download), color = colors.danger)
+            title = {
+                Text(
+                    stringResource(R.string.p91_remove_download),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+            },
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    MystifyGlassButton(
+                        label = stringResource(R.string.cancel),
+                        onClick = { showRemoveDialog = false },
+                        style = GlassButtonStyle.Glass,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MystifyGlassButton(
+                        label = stringResource(R.string.p91_remove_download),
+                        onClick = {
+                            showRemoveDialog = false
+                            scope.launch {
+                                MystifyNative.removeOfflinePlaylist(currentData.uri)
+                                offlineDownloaded = false
+                                offlinePinnedCount = 0
+                                offlineTotalCount = 0
+                                notifyToast(context.getString(R.string.p91_download_removed))
+                            }
+                        },
+                        style = GlassButtonStyle.Tinted,
+                        tintColor = colors.danger,
+                        modifier = Modifier.weight(1.3f),
+                    )
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showRemoveDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = colors.text)
-                }
-            },
-        )
+        ) {
+            Text(
+                stringResource(R.string.p91_remove_download_confirm, currentData.title),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.muted,
+            )
+        }
     }
 
     if (showMenu && currentData != null) {
@@ -472,7 +551,7 @@ fun PlaylistDetailScreen(
                     for (t in toQueue) {
                         if (t.uri.isNotEmpty() && MystifyNative.queueTrack(t.uri, playNext = false).ok) queued++
                     }
-                    Toast.makeText(context, context.getString(R.string.p91_queued_count, queued), Toast.LENGTH_SHORT).show()
+                    notifyToast(context.getString(R.string.p91_queued_count, queued))
                 }
             },
             onFindInList = { searchOpen = true },
@@ -480,7 +559,7 @@ fun PlaylistDetailScreen(
             onDownload = { onDownloadOffline(currentData) },
             onCancelDownload = {
                 OfflineDownloadWorker.cancel(context, currentData.uri)
-                Toast.makeText(context, context.getString(R.string.p91_download_canceled), Toast.LENGTH_SHORT).show()
+                notifyToast(context.getString(R.string.p91_download_canceled))
             },
             onSyncDownload = { onDownloadOffline(currentData) },
             onRemoveDownload = { showRemoveDialog = true },
@@ -495,14 +574,15 @@ fun PlaylistDetailScreen(
         )
     }
 
-    DetailTopWash(rawColor = currentData?.color) {
+    DetailTopWash(
+        rawColor = currentData?.color,
+        title = currentData?.title?.ifEmpty { titleHint } ?: titleHint,
+        onBack = onBack,
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding),
+            contentPadding = PaddingValues(top = 64.dp, bottom = bottomPadding),
         ) {
-            item {
-                BackHeaderBar(title = currentData?.title?.ifEmpty { titleHint } ?: titleHint, onBack = onBack)
-            }
             val data = currentData
             if (loading && data == null) {
                 item { LoadingSpinner() }
@@ -517,11 +597,13 @@ fun PlaylistDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         if (data.isLikedSongs && data.artUrl.isNullOrEmpty()) {
+                            val likedShape = if (isGlass) SquircleShape(22.dp) else RoundedCornerShape(16.dp)
                             Box(
                                 modifier = Modifier
                                     .size(180.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))),
+                                    .clip(likedShape)
+                                    .background(Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent)))
+                                    .mystifyCoverOutline(colors, likedShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))
@@ -554,65 +636,39 @@ fun PlaylistDetailScreen(
                         Text(meta, style = MaterialTheme.typography.bodyMedium, color = colors.faint)
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // Action bar: 4-state Download, Play/Shuffle, 3-dot Menu
+                        // Action bar: 4-state Download ring, Play/Shuffle, 3-dot Menu
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            // 4-state offline download button
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        when {
-                                            dlProgress.isActive -> colors.accent.copy(alpha = 0.22f)
-                                            offlineDownloaded && !hasPendingSync -> colors.accent
-                                            else -> colors.tone(0.10f)
+                            DownloadProgressRing(
+                                isDownloading = dlProgress.isActive,
+                                isDownloaded = offlineDownloaded,
+                                hasPendingSync = hasPendingSync,
+                                progressFraction = dlProgress.fraction,
+                                totalKnown = dlProgress.total > 0,
+                                onClick = {
+                                    when {
+                                        dlProgress.isActive -> {
+                                            OfflineDownloadWorker.cancel(context, data.uri)
+                                            notifyToast(context.getString(R.string.p91_download_canceled))
                                         }
-                                    )
-                                    .border(
-                                        width = if (hasPendingSync || dlProgress.isActive) 1.5.dp else 0.dp,
-                                        color = if (hasPendingSync || dlProgress.isActive) colors.accent else Color.Transparent,
-                                        shape = CircleShape,
-                                    )
-                                    .clickable {
-                                        when {
-                                            dlProgress.isActive -> {
-                                                OfflineDownloadWorker.cancel(context, data.uri)
-                                                Toast.makeText(context, context.getString(R.string.p91_download_canceled), Toast.LENGTH_SHORT).show()
-                                            }
-                                            offlineDownloaded && !hasPendingSync -> showRemoveDialog = true
-                                            else -> onDownloadOffline(data)
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                when {
-                                    dlProgress.isActive -> Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.p91_cancel_download), tint = colors.accent)
-                                    offlineDownloaded && !hasPendingSync -> Icon(Icons.Rounded.DownloadDone, contentDescription = stringResource(R.string.p91_remove_download), tint = colors.ink)
-                                    offlineDownloaded && hasPendingSync -> Icon(Icons.Rounded.Sync, contentDescription = stringResource(R.string.p91_sync_new_tracks), tint = colors.accent)
-                                    else -> Icon(Icons.Rounded.DownloadForOffline, contentDescription = stringResource(R.string.p7_download_offline), tint = colors.accent)
-                                }
-                            }
+                                        offlineDownloaded && !hasPendingSync -> showRemoveDialog = true
+                                        else -> onDownloadOffline(data)
+                                    }
+                                },
+                            )
                             PlayShuffleButtons(
                                 onPlay = { onPlayContext(data.uri, data.title, 0, false) },
                                 onShuffle = { onPlayContext(data.uri, data.title, 0, true) },
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.tone(0.10f))
-                                    .clickable { showMenu = true },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = stringResource(R.string.action_more),
-                                    tint = colors.text,
-                                )
-                            }
+                            MystifyIconButton(
+                                icon = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.action_more),
+                                onClick = { showMenu = true },
+                                size = 46.dp,
+                                iconSize = 22.dp,
+                            )
                         }
 
                         // Live Download Progress Banner + Cancel Button
@@ -650,7 +706,7 @@ fun PlaylistDetailScreen(
                                                 .background(colors.danger.copy(alpha = 0.14f))
                                                 .clickable {
                                                     OfflineDownloadWorker.cancel(context, data.uri)
-                                                    Toast.makeText(context, context.getString(R.string.p91_download_canceled), Toast.LENGTH_SHORT).show()
+                                                    notifyToast(context.getString(R.string.p91_download_canceled))
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
@@ -699,32 +755,24 @@ fun PlaylistDetailScreen(
 
                         // Inline Search Filter Bar
                         AnimatedVisibility(visible = searchOpen) {
-                            OutlinedTextField(
+                            LiquidGlassTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text(stringResource(R.string.p91_find_in_list), color = colors.faint) },
-                                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted) },
+                                placeholder = stringResource(R.string.p91_find_in_list),
+                                leadingIcon = Icons.Rounded.Search,
                                 trailingIcon = {
                                     Icon(
                                         Icons.Rounded.Close,
                                         contentDescription = stringResource(R.string.cancel),
                                         tint = colors.muted,
-                                        modifier = Modifier.clickable {
-                                            searchQuery = ""
-                                            searchOpen = false
-                                        },
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .liquidPressFeedback(onClick = {
+                                                searchQuery = ""
+                                                searchOpen = false
+                                            }),
                                     )
                                 },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = colors.accent,
-                                    unfocusedBorderColor = colors.tone(0.16f),
-                                    focusedTextColor = colors.text,
-                                    unfocusedTextColor = colors.text,
-                                    focusedContainerColor = colors.tone(0.06f),
-                                    unfocusedContainerColor = colors.tone(0.04f),
-                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 12.dp),
@@ -733,11 +781,12 @@ fun PlaylistDetailScreen(
 
                         // Multi-select batch action bar
                         AnimatedVisibility(visible = selectMode) {
+                            val batchShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(14.dp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 10.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(batchShape)
                                     .background(colors.accent.copy(alpha = 0.14f))
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -759,7 +808,7 @@ fun PlaylistDetailScreen(
                                                 for (u in selectedUris) {
                                                     if (MystifyNative.queueTrack(u, playNext = false).ok) n++
                                                 }
-                                                Toast.makeText(context, context.getString(R.string.p91_queued_count, n), Toast.LENGTH_SHORT).show()
+                                                notifyToast(context.getString(R.string.p91_queued_count, n))
                                                 selectMode = false
                                                 selectedUris = emptySet()
                                             }
@@ -848,15 +897,16 @@ fun ArtistDetailScreen(
         loading = false
     }
 
-    DetailTopWash(rawColor = artist?.color) {
+    DetailTopWash(
+        rawColor = artist?.color,
+        title = artist?.name?.ifEmpty { titleHint } ?: titleHint,
+        onBack = onBack,
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding),
+            contentPadding = PaddingValues(top = 64.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                BackHeaderBar(title = artist?.name?.ifEmpty { titleHint } ?: titleHint, onBack = onBack)
-            }
             val data = artist
             if (loading && data == null) {
                 item { LoadingSpinner() }
@@ -894,20 +944,12 @@ fun ArtistDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (isFollowing == true) colors.accent.copy(alpha = 0.2f) else colors.tone(0.10f))
-                                    .border(1.dp, if (isFollowing == true) colors.accent else colors.tone(0.2f), CircleShape)
-                                    .clickable { onToggleFollow(data.uri, data.name, !(isFollowing ?: false)) }
-                                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(if (isFollowing == true) R.string.following else R.string.follow),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (isFollowing == true) colors.accent else colors.text,
-                                )
-                            }
+                            MystifyGlassButton(
+                                label = stringResource(if (isFollowing == true) R.string.following else R.string.follow),
+                                onClick = { onToggleFollow(data.uri, data.name, !(isFollowing ?: false)) },
+                                style = if (isFollowing == true) GlassButtonStyle.Tinted else GlassButtonStyle.Glass,
+                                minHeight = 42.dp,
+                            )
                             PlayShuffleButtons(
                                 onPlay = { onPlayContext(data.uri, data.name, 0, false) },
                                 onShuffle = { onPlayContext(data.uri, data.name, 0, true) },
@@ -1005,15 +1047,16 @@ fun ShowDetailScreen(
         loading = false
     }
 
-    DetailTopWash(rawColor = show?.color) {
+    DetailTopWash(
+        rawColor = show?.color,
+        title = show?.name?.ifEmpty { titleHint } ?: titleHint,
+        onBack = onBack,
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding),
+            contentPadding = PaddingValues(top = 64.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
-                BackHeaderBar(title = show?.name?.ifEmpty { titleHint } ?: titleHint, onBack = onBack)
-            }
             val data = show
             if (loading && data == null) {
                 item { LoadingSpinner() }
@@ -1131,11 +1174,28 @@ fun ShowDetailScreen(
 @Composable
 private fun CoverArtBox(artUrl: String?, size: Dp, round: Boolean) {
     val colors = LocalMystifyColors.current
+    val skin = LocalMystifySkin.current
+    val density = LocalDensity.current
+    val shape = remember(round, skin) {
+        when {
+            round -> CircleShape
+            skin == MystifySkin.LIQUID_GLASS -> SquircleShape(18.dp)
+            else -> RoundedCornerShape(10.dp)
+        }
+    }
     Box(
         modifier = Modifier
             .size(size)
-            .clip(if (round) CircleShape else RoundedCornerShape(18.dp))
-            .background(colors.raised),
+            .liquidOuterShadow(
+                shape = shape,
+                shadowColor = colors.scrim,
+                alpha = 0.36f,
+                radiusPx = with(density) { 16.dp.toPx() },
+                offsetYPx = with(density) { 8.dp.toPx() },
+            )
+            .clip(shape)
+            .background(colors.raised)
+            .mystifyCoverOutline(colors, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (!artUrl.isNullOrEmpty()) {
@@ -1162,37 +1222,18 @@ private fun DetailActionRow(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
 ) {
-    val colors = LocalMystifyColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (onSaveClick != null) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (isSaved == true) colors.accent.copy(alpha = 0.2f) else colors.tone(0.10f))
-                    .border(1.dp, if (isSaved == true) colors.accent else colors.tone(0.18f), CircleShape)
-                    .clickable(onClick = onSaveClick)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isSaved == true) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        contentDescription = null,
-                        tint = if (isSaved == true) colors.accent else colors.text,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(if (isSaved == true) R.string.saved else R.string.save),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (isSaved == true) colors.accent else colors.text,
-                    )
-                }
-            }
+            MystifyGlassButton(
+                label = stringResource(if (isSaved == true) R.string.saved else R.string.save),
+                onClick = onSaveClick,
+                style = if (isSaved == true) GlassButtonStyle.Tinted else GlassButtonStyle.Glass,
+                leadingIcon = if (isSaved == true) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                minHeight = 42.dp,
+            )
         }
         PlayShuffleButtons(onPlay = onPlay, onShuffle = onShuffle)
     }
@@ -1200,27 +1241,19 @@ private fun DetailActionRow(
 
 @Composable
 private fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
-    val colors = LocalMystifyColors.current
-    Box(
-        modifier = Modifier
-            .size(46.dp)
-            .clip(CircleShape)
-            .background(colors.tone(0.10f))
-            .clickable(onClick = onShuffle),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Shuffle, contentDescription = stringResource(R.string.action_shuffle), tint = colors.text)
-    }
-    Box(
-        modifier = Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(colors.playBg)
-            .clickable(onClick = onPlay),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.action_play), tint = colors.playColor, modifier = Modifier.size(30.dp))
-    }
+    MystifyIconButton(
+        icon = Icons.Rounded.Shuffle,
+        contentDescription = stringResource(R.string.action_shuffle),
+        onClick = onShuffle,
+        size = 46.dp,
+        iconSize = 22.dp,
+        isModeToggle = true,
+    )
+    MystifyPlayButton(
+        playing = false,
+        size = 52.dp,
+        onClick = onPlay,
+    )
 }
 
 @Composable
