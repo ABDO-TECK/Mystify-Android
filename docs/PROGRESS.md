@@ -1,28 +1,43 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 9.3 (`v0.9.3-beta.1` — مزامنة Spotify Connect الحية، إصلاح إعادة ظهور الإشعار، نسخة `release` الرسمية السريعة الموقَّعة، ومحرك `rust-glass` الحقيقي على كل الشاشات بما فيها تسجيل الدخول) ✅
+- **المرحلة المكتملة:** المرحلة 9.4 (`v0.9.4-beta.1` — إصلاح انهيار Account، تسريع بدء التشغيل وإزالة تأخير الأزرار، وضوح حالات Shuffle/Repeat/Download مع حلقة تقدم دائرية والنسبة المتبقية المتسقة، إعادة تنظيم الإعدادات والحساب، وتطهير الواجهة من كل المصطلحات التقنية + تطابق Liquid Glass الكامل) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.3:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.3-beta.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m3s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 4m22s — Run `52658064867`)
-- **حالة Release:** ✅ منشور (Run `52659054063`، 15m53s — `Permanent Beta keystore configured.`):
-  - `Mystify-Android-0.9.3-beta.1-release.apk` (**موقَّعة رسمياً** — `78.93 MiB`)
-  - `Mystify-Android-0.9.3-beta.1-debug.apk` (`85.26 MiB`)
-  - `Mystify-Android-0.9.2-beta.1-to-0.9.3-beta.1-release.delta` (`5.58 MiB` — **توفير 92.9%!**)
-  - `Mystify-Android-0.9.2-beta.1-to-0.9.3-beta.1-debug.delta` (`3.15 MiB` — **توفير 96.3%!**)
-  - `update-manifest.json` (`2,613 B`), `SHA256SUMS.txt` (`547 B`)
+- **إصدار المرحلة 9.4:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.4-beta.1 (`Pre-release`)
+- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m37s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 3m55s — Run `52754766431`)
+- **حالة Release:** ✅ منشور (Run `52756036242` — `Permanent Beta keystore configured.`):
+  - `Mystify-Android-0.9.4-beta.1-release.apk` (**موقَّعة رسمياً** — `79.02 MiB`)
+  - `Mystify-Android-0.9.4-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.35 MiB`)
+  - `Mystify-Android-0.9.3-beta.1-to-0.9.4-beta.1-release.delta` (`12.04 MiB` — **توفير 84.8%!**)
+  - `Mystify-Android-0.9.3-beta.1-to-0.9.4-beta.1-debug.delta` (`2.74 MiB` — **توفير 96.8%!**)
+  - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
-- **تعديلات قيد التجميع للإصدار القادم (غير منشورة بعد بناءً على طلب المالك — لم يُرفع رقم الإصدار):**
-  - **تطابق Liquid Glass الكامل عبر كل العناصر والشاشات الداخلية (`#17`, `#18`, `#19`)** ✅ — CI Run `52745495777` أخضر 100% (`Rust Core & Stress Tests` 2m8s + `Security & Policy Gates` 26s + `Android NDK + Compose Build, Lint & Stress Test` 7m22s)
 
 ---
 
-## تعديلات غير منشورة (مُتحقَّق منها في CI — بانتظار التجميع في الإصدار القادم)
-- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#17`, `#18`, `#19` مغلقة — CI Run `52745495777` ✅)
-- **الإصدار المنشور الحالي (لم يتغيّر):** `v0.9.3-beta.1` (`versionCode = 12`)
-- **Commits:** `12eb2a0` (`#17`)، `4e01136` (`#18`)، `e3a2678` و`7bbbd20` (`#19`)
-- **ما تم تنفيذه:**
+## المرحلة 9.4 — `v0.9.4-beta.1` (إصلاح انهيار Account، استجابة فورية للتشغيل والأزرار، حلقة التقدم، إعادة تنظيم الإعدادات، تطهير المصطلحات التقنية، وتطابق Liquid Glass الكامل)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#17`, `#18`, `#19`, `#20`, `#21`, `#22`, `#23` مغلقة)
+- **CI:** Run `52754766431` ✅ | **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.4-beta.1 (Run `52756036242` ✅ — توفير Delta `84.8%` release / `96.8%` debug)
+- **Commits:** `12eb2a0` (`#17`), `4e01136` (`#18`), `e3a2678` & `7bbbd20` (`#19`), `2a93a09`, `9ac0781`, `8f413be` (`#20`–`#23`)
+- **ما تم تنفيذه في إصلاحات `v0.9.4-beta.1` (`#20`–`#23`):**
+  - **إصلاح انهيار تبويب Account وعاصفة إعادة الرسم (`#20`):**
+    - فصل `MystifyBackground(Modifier.liquidBackdropSource(bgBackdropState)) {}` كطبقة شقيقة فارغة خلف `BoxWithConstraints` في `MainActivity.kt` (منع استدعاء `drawLayer` أثناء تسجيل نفس `GraphicsLayer` على الأب).
+    - إضافة حارس منع التداخل `isRecording` وعلم `hasRecorded` لمرة واحدة في `LiquidBackdrop.kt` (بدلاً من `frameTick++` المستمر)، وإضافة `canDrawBackdropLayer(...)` وحماية الأبعاد `<= 1f`.
+  - **تسريع بدء التشغيل الأولي وإزالة تأخير زر التشغيل/الإيقاف (`#21`):**
+    - تفعيل `SpClient::warm_up()` غير المتزامن في `build_active_auth_payload`، والبحث في `auth.track_index` أولاً داخل `nativePlayTrackUri` (محروس بـ `catch_unwind`).
+    - رفع `worker_threads` في `loader.rs` إلى `2` وخفض `START_BYTES` في `growing.rs` إلى `32 * 1024`.
+    - إضافة `applyOptimisticPlayerCommand(...)` و`dispatchPlayerCommand(...)` مع تحديث فوري للحالة ومزامنة `playerSnapshot()` بعد `40ms` وتكثيف التحديث إلى `250ms` أثناء العرض/التشغيل/التحميل.
+  - **وضوح حالات التفعيل وحلقة التقدم الدائرية والنسبة المتبقية المتسقة (`#22`):**
+    - إضافة `computeRemainingDownloadPercent(done, total, fraction)` الموحّدة بين الزر الدائري واللافتة وقائمة الـ 3 نقاط.
+    - ترقية `MystifyIconButton` (`isModeToggle`) بحواف وتوهج ونقطة سفلية واضحة عند التفعيل، وترقية `DownloadProgressRing` بسمك `3.4.dp` متحرك وشارة `%` المتبقية ولون `success` واضح عند الاكتمال.
+    - ربط حالات `isPlaying` و`isShuffleActive` الفعلية داخل `DetailScreens.kt` وعرض النسبة المتبقية وشريط التقدم داخل `CollectionActionSheet.kt`.
+  - **إعادة تنظيم الإعدادات والحساب وتطهير التطبيق من المصطلحات التقنية (`#23`):**
+    - تبسيط `AccountHubScreen.kt` (الملف الشخصي، اختصارات المكتبة، وقائمة الإعدادات والمظهر والإضافات والتحديثات) دون بطاقة التشخيص أو التكرار.
+    - إعادة تنظيم `SettingsHubScreen` في 6 تبويبات نظيفة (`الكل`، `المظهر`، `الصوت`، `الاتصال والإضافات`، `اللغة`، `حول التطبيق`) مع إتاحة جودة البث واختيار نمط الواجهة وإخفاء تقارير المشاكل إلا عند وجودها.
+    - إزالة المصطلحات التقنية وملاحظات التطوير (`PlayPlay v5`, `Keystore`, `Rust Core`, `JNI`, `AAudio`, `WSOLA`, `LUFS`, `FFT`, `Preamp`, `Binary Delta`, `GitHub Releases`, `APK`, `Beta Channel Lock`, `cached_badge`, `· RTL`) من الواجهة وملفات `values/strings.xml` و`values-ar/strings.xml`.
+    - إضافة اختبارات `Phase9_4FixesRegressionTest.kt` (بما فيها اختبار ضغط `10,000` دورة).
+- **تطابق Liquid Glass الكامل المشمول أيضاً في هذا الإصدار (`#17`, `#18`, `#19`):**
   - **مكتبة `rust-glass` الكاملة ونوافذ In-Window Overlays (`#17`):**
     - ترقية `GlassMaterialPreset` و`REAL_LIQUID_GLASS_AGSL` و`RealGlassConfig` بدعم `magnify` و`sideways` ونواة ضبابية 17-tap ثابتة التكلفة، وفرض قاعدة `glass-on-glass` عبر `LocalInsideGlassSurface`.
     - إنشاء `LiquidGlassControls.kt`: دوال الفيزياء المختبرة (`rubberBandOffset`، `computeDropletThumbScale`، `resolveSliderFraction`) ومكوّنات `LiquidGlassSlider` (`LENS`)، `LiquidGlassToggle` (`LENS`)، `LiquidGlassSegmented` (`LENS`)، `LiquidGlassTextField`، `MystifyIconButton`، `MystifyPlayButton`، `DownloadProgressRing`، و`NowPlayingBars`.
