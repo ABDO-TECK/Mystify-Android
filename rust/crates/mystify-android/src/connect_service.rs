@@ -614,7 +614,6 @@ async fn read_one_ws_frame<R: AsyncReadExt + Unpin>(reader: &mut R) -> Option<Ws
             0x00 if in_text_frag => {
                 frag_buf.extend_from_slice(&payload);
                 if fin {
-                    in_text_frag = false;
                     let text = String::from_utf8(std::mem::take(&mut frag_buf)).ok()?;
                     return Some(WsFrame::Text(text));
                 }
@@ -627,14 +626,80 @@ async fn read_one_ws_frame<R: AsyncReadExt + Unpin>(reader: &mut R) -> Option<Ws
     }
 }
 
-struct DealerLink {
-    writer: tokio::io::WriteHalf<reqwest::Upgraded>,
-    rx: mpsc::Receiver<WsFrame>,
-    reader_task: tokio::task::JoinHandle<()>,
+#[derive(Clone)]
+struct ConnectHttp {
     session: AuthSession,
     http: reqwest::Client,
     device_id: String,
     connection_id: String,
+}
+
+impl ConnectHttp {
+    async fn proto_request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Vec<u8>,
+    ) -> Result<Vec<u8>, &'static str> {
+        let token = self.session.token().await.map_err(|_| "Sign in again")?;
+        let resp = self
+            .http
+            .request(method, format!("{SPCLIENT_CONNECT_BASE}/{path}"))
+            .bearer_auth(&token)
+            .header("app-platform", "Win32")
+            .header("X-Spotify-Connection-Id", &self.connection_id)
+            .header("Content-Type", "application/x-protobuf")
+            .header("Accept", "application/x-protobuf")
+            .header(reqwest::header::CONTENT_LENGTH, body.len())
+            .body(body)
+            .send()
+            .await
+            .map_err(|_| "Connect unavailable")?;
+        match resp.status().as_u16() {
+            200..=299 => resp
+                .bytes()
+                .await
+                .map(|b| b.to_vec())
+                .map_err(|_| "Incomplete response"),
+            401 => {
+                let _ = self.session.refresh_after_unauthorized(&token).await;
+                Err("Refreshing session")
+            }
+            403 => Err("Connect access denied"),
+            429 => Err("Rate limited"),
+            _ => Err("Connect request failed"),
+        }
+    }
+
+    async fn put_state(&self, req: &PutStateRequest) -> Result<Cluster, &'static str> {
+        let body = req.encode();
+        let data = self
+            .proto_request(
+                reqwest::Method::PUT,
+                &format!("devices/{}", self.device_id),
+                body,
+            )
+            .await?;
+        Cluster::decode(&data).map_err(|_| "Invalid cluster")
+    }
+
+    async fn get_cluster(&self) -> Result<Cluster, &'static str> {
+        let data = self
+            .proto_request(
+                reqwest::Method::GET,
+                &format!("cluster?device_id={}", self.device_id),
+                Vec::new(),
+            )
+            .await?;
+        Cluster::decode(&data).map_err(|_| "Invalid cluster")
+    }
+}
+
+struct DealerLink {
+    writer: tokio::io::WriteHalf<reqwest::Upgraded>,
+    rx: mpsc::Receiver<WsFrame>,
+    reader_task: tokio::task::JoinHandle<()>,
+    client: ConnectHttp,
 }
 
 impl Drop for DealerLink {
@@ -724,10 +789,12 @@ impl DealerLink {
             writer,
             rx,
             reader_task,
-            session: session.clone(),
-            http,
-            device_id: device_id.to_string(),
-            connection_id,
+            client: ConnectHttp {
+                session: session.clone(),
+                http,
+                device_id: device_id.to_string(),
+                connection_id,
+            },
         })
     }
 
@@ -748,70 +815,12 @@ impl DealerLink {
         self.send_frame(0x01, text.as_bytes()).await
     }
 
-    async fn proto_request(
-        &self,
-        method: reqwest::Method,
-        path: &str,
-        body: Vec<u8>,
-    ) -> Result<Vec<u8>, &'static str> {
-        let token = self.session.token().await.map_err(|_| "Sign in again")?;
-        let resp = self
-            .http
-            .request(method, format!("{SPCLIENT_CONNECT_BASE}/{path}"))
-            .bearer_auth(&token)
-            .header("app-platform", "Win32")
-            .header("X-Spotify-Connection-Id", &self.connection_id)
-            .header("Content-Type", "application/x-protobuf")
-            .header("Accept", "application/x-protobuf")
-            .header(reqwest::header::CONTENT_LENGTH, body.len())
-            .body(body)
-            .send()
-            .await
-            .map_err(|_| "Connect unavailable")?;
-        match resp.status().as_u16() {
-            200..=299 => resp
-                .bytes()
-                .await
-                .map(|b| b.to_vec())
-                .map_err(|_| "Incomplete response"),
-            401 => {
-                let _ = self.session.refresh_after_unauthorized(&token).await;
-                Err("Refreshing session")
-            }
-            403 => Err("Connect access denied"),
-            429 => Err("Rate limited"),
-            _ => Err("Connect request failed"),
-        }
-    }
-
-    async fn put_state(&self, req: &PutStateRequest) -> Result<Cluster, &'static str> {
-        let body = req.encode();
-        let data = self
-            .proto_request(
-                reqwest::Method::PUT,
-                &format!("devices/{}", self.device_id),
-                body,
-            )
-            .await?;
-        Cluster::decode(&data).map_err(|_| "Invalid cluster")
-    }
-
-    async fn get_cluster(&self) -> Result<Cluster, &'static str> {
-        let data = self
-            .proto_request(
-                reqwest::Method::GET,
-                &format!("cluster?device_id={}", self.device_id),
-                Vec::new(),
-            )
-            .await?;
-        Cluster::decode(&data).map_err(|_| "Invalid cluster")
-    }
-
     async fn close(&mut self) {
         let _ = self
+            .client
             .proto_request(
                 reqwest::Method::DELETE,
-                &format!("devices/{}", self.device_id),
+                &format!("devices/{}", self.client.device_id),
                 Vec::new(),
             )
             .await;
@@ -826,16 +835,17 @@ impl DealerLink {
         snap_ref: &Arc<RwLock<LiveConnectSnapshot>>,
         publisher: &mut ConnectPublisher,
     ) -> Result<(), &'static str> {
-        let id = self.device_id.clone();
+        let id = self.client.device_id.clone();
+        let conn_id = self.client.connection_id.clone();
         let init = initial_put_state(&id, player.snapshot().volume);
-        let cluster = self.put_state(&init).await?;
+        let cluster = self.client.put_state(&init).await?;
         if cluster.devices.get(&id).is_none_or(|d| d.is_offline) {
             return Err("Device registration failed");
         }
         if publisher.registered(&cluster) {
             player.send(PlayerCommand::SetPaused(true));
         }
-        let mut remote_active = publish_live(snap_ref, &cluster, &id, &self.connection_id);
+        let mut remote_active = publish_live(snap_ref, &cluster, &id, &conn_id);
 
         let mut tick = tokio::time::interval(Duration::from_millis(250));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -863,6 +873,7 @@ impl DealerLink {
                     if publisher.update(snap) {
                         if publisher.request.put_state_reason == PutStateReason::BecameInactive {
                             let _ = self
+                                .client
                                 .proto_request(
                                     reqwest::Method::PUT,
                                     &format!("devices/{id}/inactive?notify=false"),
@@ -870,8 +881,8 @@ impl DealerLink {
                                 )
                                 .await;
                         } else {
-                            let c = self.put_state(&publisher.request).await?;
-                            remote_active = publish_live(snap_ref, &c, &id, &self.connection_id);
+                            let c = self.client.put_state(&publisher.request).await?;
+                            remote_active = publish_live(snap_ref, &c, &id, &conn_id);
                             if publisher.observe(&c) {
                                 player.send(PlayerCommand::SetPaused(true));
                             }
@@ -885,8 +896,8 @@ impl DealerLink {
                         };
                         if last_refresh.elapsed() >= every {
                             last_refresh = Instant::now();
-                            if let Ok(c) = self.get_cluster().await {
-                                remote_active = publish_live(snap_ref, &c, &id, &self.connection_id);
+                            if let Ok(c) = self.client.get_cluster().await {
+                                remote_active = publish_live(snap_ref, &c, &id, &conn_id);
                                 if publisher.observe(&c) {
                                     player.send(PlayerCommand::SetPaused(true));
                                 }
@@ -925,7 +936,7 @@ impl DealerLink {
                             };
                             if uri == "cluster" {
                                 if let Ok(update) = ClusterUpdate::decode(&bytes) {
-                                    remote_active = publish_live(snap_ref, &update.cluster, &id, &self.connection_id);
+                                    remote_active = publish_live(snap_ref, &update.cluster, &id, &conn_id);
                                     if publisher.observe(&update.cluster) {
                                         player.send(PlayerCommand::SetPaused(true));
                                     }
