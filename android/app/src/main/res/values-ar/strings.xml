@@ -336,4 +336,44 @@
     <!-- Phase 9.5 (v0.9.5-beta.1): Offline-first launch & Home Glass skeleton -->
     <string name="p95_offline_title">أنت غير متصل بالإنترنت</string>
     <string name="p95_offline_body">اتصل بالإنترنت لتصفح الرئيسية، أو استمع الآن مباشرةً من تنزيلاتك وملفاتك المحلية.</string>
+    <!-- Phase 9.6 (Upstream v0.9.10–v0.9.12): Playback, Visuals, Local Mixes & Stats Charts -->
+    <string name="p96_close">إغلاق</string>
+    <string name="p96_manual_crossfade">تداخل الصوت عند التخطي اليدوي</string>
+    <string name="p96_song_section_title">مقطع الأغنية</string>
+    <string name="p96_set_a">بداية A</string>
+    <string name="p96_set_b">نهاية B</string>
+    <string name="p96_loop_section">تكرار</string>
+    <string name="p96_clear_section">مسح</string>
+    <string name="p96_save_artwork">حفظ الغلاف</string>
+    <string name="p96_saving_artwork">جارٍ الحفظ…</string>
+    <string name="p96_artwork_saved">تم حفظ الغلاف في الصور</string>
+    <string name="p96_artwork_save_failed">تعذّر حفظ الغلاف</string>
+    <string name="p96_accent_scope_title">نطاق لون الواجهة</string>
+    <string name="p96_accent_whole_app">التطبيق بالكامل</string>
+    <string name="p96_accent_now_playing">المشغّل فقط</string>
+    <string name="p96_cover_shape_title">شكل الغلاف</string>
+    <string name="p96_cover_rounded">دائري الحواف</string>
+    <string name="p96_cover_circle">دائرة</string>
+    <string name="p96_vis_style_title">شكل الموجة الصوتية</string>
+    <string name="p96_vis_bars">أعمدة</string>
+    <string name="p96_vis_wave">موجة</string>
+    <string name="p96_vis_mirror">مرآة</string>
+    <string name="p96_vis_ring">حلقة</string>
+    <string name="p96_vis_palette_title">ألوان الموجة الصوتية</string>
+    <string name="p96_pal_cover">الغلاف</string>
+    <string name="p96_pal_white">أبيض</string>
+    <string name="p96_pal_rainbow">قوس قزح</string>
+    <string name="p96_pal_sunset">الغروب</string>
+    <string name="p96_local_for_you">مقترح لك</string>
+    <string name="p96_daily_activity">آخر 7 أيام</string>
+    <string name="p96_daily_avg">المتوسط %1$d د/يوم</string>
+    <string name="p96_time_of_day">أوقات الاستماع</string>
+    <string name="p96_day_of_week">أيام الأسبوع</string>
+    <string name="p96_tod_morning">الصباح</string>
+    <string name="p96_tod_afternoon">الظهيرة</string>
+    <string name="p96_tod_evening">المساء</string>
+    <string name="p96_tod_night">الليل</string>
+    <string name="p96_top_5">أفضل 5</string>
+    <string name="p96_top_10">أفضل 10</string>
+    <string name="p96_update_switched">يتوفّر تحديث أحدث. جارٍ بدء التحميل…</string>
 </resources>

@@ -15,17 +15,51 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mystify.android.core.VisualizerPalette
+import com.mystify.android.core.VisualizerStyle
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifyBrandColors
 import com.mystify.android.ui.theme.MystifySkin
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+private fun paletteColors(
+    palette: VisualizerPalette,
+    accent: Color,
+    isFlat: Boolean,
+): List<Color> = when (palette) {
+    VisualizerPalette.COVER -> listOf(
+        accent,
+        if (isFlat) accent else MystifyBrandColors.WaveTop,
+    )
+    VisualizerPalette.WHITE -> listOf(
+        Color.White.copy(alpha = 0.72f),
+        Color.White,
+    )
+    VisualizerPalette.RAINBOW -> listOf(
+        Color(0xFF5CF2C0),
+        Color(0xFF5CC8FF),
+        Color(0xFFB388FF),
+        Color(0xFFFF6B9E),
+        Color(0xFFFFC27A),
+    )
+    VisualizerPalette.SUNSET -> listOf(
+        Color(0xFFFF5E7E),
+        Color(0xFFFF8F5C),
+        Color(0xFFFFD166),
+    )
+}
 
 /**
- * 32-band live FFT spectrum visualizer matching Mystify's Liquid Glass gradient aesthetic,
- * with smooth peak-hold caps and idle baseline decay when paused.
+ * 32-band live FFT spectrum visualizer supporting 4 styles (`BARS`, `WAVE`, `MIRROR`, `RING`)
+ * and 4 palettes (`COVER`, `WHITE`, `RAINBOW`, `SUNSET`) matching upstream Mystify v0.9.10–v0.9.12.
  */
 @Composable
 fun SpectrumVisualizer(
@@ -33,6 +67,8 @@ fun SpectrumVisualizer(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
     height: Dp = 56.dp,
+    style: VisualizerStyle = VisualizerStyle.BARS,
+    palette: VisualizerPalette = VisualizerPalette.COVER,
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -47,47 +83,161 @@ fun SpectrumVisualizer(
         }
     }
 
+    val stops = paletteColors(palette, colors.accent, skin == MystifySkin.MYSTIFY_FLAT)
+    val alphaScale = if (isPlaying) 1f else 0.28f
+
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(height),
     ) {
-        val gap = 3.dp.toPx()
-        val totalGap = gap * (barCount - 1)
-        val barWidth = ((size.width - totalGap) / barCount).coerceAtLeast(2f)
-        val maxBarHeight = size.height - 4.dp.toPx()
-        val minBarHeight = 3.dp.toPx()
-        val radius = CornerRadius(barWidth * 0.5f, barWidth * 0.5f)
+        val w = size.width
+        val h = size.height
+        val horizontalBrush = Brush.horizontalGradient(
+            colors = stops.map { it.copy(alpha = 0.90f * alphaScale) },
+            startX = 0f,
+            endX = w,
+        )
 
-        val topColor = if (skin == MystifySkin.MYSTIFY_FLAT) colors.accent else MystifyBrandColors.WaveTop
-        val bottomColor = colors.accent
+        when (style) {
+            VisualizerStyle.BARS -> {
+                val gap = 3.dp.toPx()
+                val totalGap = gap * (barCount - 1)
+                val barWidth = ((w - totalGap) / barCount).coerceAtLeast(2f)
+                val maxBarHeight = h - 4.dp.toPx()
+                val minBarHeight = 3.dp.toPx()
+                val radius = CornerRadius(barWidth * 0.5f, barWidth * 0.5f)
+                val topColor = stops.last()
+                val bottomColor = stops.first()
 
-        for (i in 0 until barCount) {
-            val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
-            val barHeight = (minBarHeight + raw * (maxBarHeight - minBarHeight)).coerceAtMost(maxBarHeight)
-            val x = i * (barWidth + gap)
-            val y = size.height - barHeight
+                for (i in 0 until barCount) {
+                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val barHeight = (minBarHeight + raw * (maxBarHeight - minBarHeight)).coerceAtMost(maxBarHeight)
+                    val x = i * (barWidth + gap)
+                    val y = h - barHeight
+                    val barBrush = if (stops.size > 2) {
+                        val t = i.toFloat() / (barCount - 1).coerceAtLeast(1)
+                        val cIdx = (t * (stops.size - 1)).toInt().coerceIn(0, stops.lastIndex)
+                        Brush.verticalGradient(
+                            colors = listOf(stops[cIdx].copy(alpha = 0.92f * alphaScale), stops[cIdx].copy(alpha = 0.56f * alphaScale)),
+                            startY = y,
+                            endY = h,
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            colors = listOf(topColor.copy(alpha = 0.92f * alphaScale), bottomColor.copy(alpha = 0.62f * alphaScale)),
+                            startY = y,
+                            endY = h,
+                        )
+                    }
 
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(topColor.copy(alpha = if (isPlaying) 0.92f else 0.25f), bottomColor.copy(alpha = if (isPlaying) 0.65f else 0.16f)),
-                    startY = y,
-                    endY = size.height,
-                ),
-                topLeft = Offset(x, y),
-                size = Size(barWidth, barHeight),
-                cornerRadius = radius,
-            )
+                    drawRoundRect(
+                        brush = barBrush,
+                        topLeft = Offset(x, y),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = radius,
+                    )
 
-            val peak = peaks.getOrElse(i) { 0f }
-            if (isPlaying && peak > 0.06f) {
-                val peakY = (size.height - (minBarHeight + peak * (maxBarHeight - minBarHeight))).coerceIn(0f, size.height - 2.dp.toPx())
-                drawRoundRect(
-                    color = topColor.copy(alpha = 0.85f),
-                    topLeft = Offset(x, peakY),
-                    size = Size(barWidth, 2.dp.toPx()),
-                    cornerRadius = radius,
+                    val peak = peaks.getOrElse(i) { 0f }
+                    if (isPlaying && peak > 0.06f) {
+                        val peakY = (h - (minBarHeight + peak * (maxBarHeight - minBarHeight))).coerceIn(0f, h - 2.dp.toPx())
+                        drawRoundRect(
+                            color = topColor.copy(alpha = 0.85f),
+                            topLeft = Offset(x, peakY),
+                            size = Size(barWidth, 2.dp.toPx()),
+                            cornerRadius = radius,
+                        )
+                    }
+                }
+            }
+
+            VisualizerStyle.WAVE -> {
+                val strokePath = Path()
+                val fillPath = Path()
+                val baseline = h - 3.dp.toPx()
+                val maxAmp = (h - 6.dp.toPx()).coerceAtLeast(4f)
+                for (i in 0 until barCount) {
+                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val x = (i.toFloat() / (barCount - 1).coerceAtLeast(1)) * w
+                    val y = (baseline - raw * maxAmp).coerceIn(2f, baseline)
+                    if (i == 0) {
+                        strokePath.moveTo(x, y)
+                        fillPath.moveTo(x, h)
+                        fillPath.lineTo(x, y)
+                    } else {
+                        val prevRaw = if (isPlaying) (bars.getOrNull(i - 1) ?: 0f).coerceIn(0f, 1f) else 0f
+                        val prevX = ((i - 1).toFloat() / (barCount - 1).coerceAtLeast(1)) * w
+                        val prevY = (baseline - prevRaw * maxAmp).coerceIn(2f, baseline)
+                        val midX = (prevX + x) * 0.5f
+                        strokePath.cubicTo(midX, prevY, midX, y, x, y)
+                        fillPath.cubicTo(midX, prevY, midX, y, x, y)
+                    }
+                }
+                fillPath.lineTo(w, h)
+                fillPath.close()
+
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(stops.last().copy(alpha = 0.30f * alphaScale), Color.Transparent),
+                        startY = 0f,
+                        endY = h,
+                    ),
                 )
+                drawPath(
+                    path = strokePath,
+                    brush = horizontalBrush,
+                    style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+            }
+
+            VisualizerStyle.MIRROR -> {
+                val gap = 3.dp.toPx()
+                val totalGap = gap * (barCount - 1)
+                val barWidth = ((w - totalGap) / barCount).coerceAtLeast(2f)
+                val midY = h * 0.5f
+                val maxHalf = (h * 0.46f).coerceAtLeast(2f)
+                val minHalf = 2.dp.toPx()
+                val radius = CornerRadius(barWidth * 0.5f, barWidth * 0.5f)
+                for (i in 0 until barCount) {
+                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val half = (minHalf + raw * (maxHalf - minHalf)).coerceAtMost(maxHalf)
+                    val x = i * (barWidth + gap)
+                    drawRoundRect(
+                        brush = horizontalBrush,
+                        topLeft = Offset(x, midY - half),
+                        size = Size(barWidth, half * 2f),
+                        cornerRadius = radius,
+                    )
+                }
+            }
+
+            VisualizerStyle.RING -> {
+                val cx = w * 0.5f
+                val cy = h * 0.5f
+                val baseRadius = (min(w, h) * 0.28f).coerceAtLeast(6f)
+                val maxExtra = (min(w, h) * 0.20f).coerceAtLeast(4f)
+                drawCircle(
+                    color = stops.first().copy(alpha = 0.22f * alphaScale),
+                    radius = baseRadius,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 1.6.dp.toPx()),
+                )
+                val strokeW = 2.4.dp.toPx()
+                for (i in 0 until barCount) {
+                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val angle = (i.toDouble() / barCount.toDouble()) * 2.0 * PI - PI * 0.5
+                    val r0 = baseRadius
+                    val r1 = baseRadius + 2.dp.toPx() + raw * maxExtra
+                    val cIdx = ((i.toFloat() / barCount) * stops.size).toInt().coerceIn(0, stops.lastIndex)
+                    drawLine(
+                        color = stops[cIdx].copy(alpha = 0.90f * alphaScale),
+                        start = Offset(cx + (cos(angle) * r0).toFloat(), cy + (sin(angle) * r0).toFloat()),
+                        end = Offset(cx + (cos(angle) * r1).toFloat(), cy + (sin(angle) * r1).toFloat()),
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round,
+                    )
+                }
             }
         }
     }

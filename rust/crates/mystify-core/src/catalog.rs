@@ -2616,10 +2616,10 @@ fn parse_imported_local_episode(it: &Value, data: &Value) -> Option<Track> {
         .and_then(|s| s.as_str())
         .unwrap_or("")
         .to_string();
-    let artist_name = if !publisher.is_empty() {
-        publisher
-    } else {
+    let artist_name = if !local_artist.is_empty() {
         local_artist
+    } else {
+        publisher
     };
     let artist_names = if artist_name.is_empty() {
         String::new()
@@ -2657,6 +2657,99 @@ fn parse_imported_local_episode(it: &Value, data: &Value) -> Option<Track> {
         color: None,
         playable,
         explicit: false,
+        track_number: 0,
+        disc_number: 0,
+        playcount: None,
+        added_at: parse_added_at(it),
+        narration: None,
+    })
+}
+
+fn parse_playlist_episode(it: &Value, data: &Value, fallback_uri: &str) -> Option<Track> {
+    let typename = data.get("__typename").and_then(|t| t.as_str()).unwrap_or("");
+    if typename != "Episode" && typename != "Chapter" {
+        return None;
+    }
+    let uri = data
+        .get("uri")
+        .and_then(|u| u.as_str())
+        .or_else(|| data.get("_uri").and_then(|u| u.as_str()))
+        .unwrap_or(fallback_uri);
+    if uri.is_empty() {
+        return None;
+    }
+    let title = data
+        .get("name")
+        .and_then(|n| n.as_str())
+        .unwrap_or("")
+        .to_string();
+    let pod = data
+        .pointer("/podcastV2/data")
+        .filter(|p| !p.is_null())
+        .or_else(|| data.pointer("/audiobookV2/data"))
+        .unwrap_or(&Value::Null);
+    let show_uri = pod
+        .get("uri")
+        .and_then(|u| u.as_str())
+        .unwrap_or("")
+        .to_string();
+    let show_name = pod
+        .get("name")
+        .and_then(|u| u.as_str())
+        .unwrap_or("")
+        .to_string();
+    let publisher = pod
+        .pointer("/publisher/name")
+        .and_then(|u| u.as_str())
+        .unwrap_or("")
+        .to_string();
+    let artist_names = if !show_name.is_empty() {
+        show_name.clone()
+    } else {
+        publisher
+    };
+    let artists = if artist_names.is_empty() {
+        Vec::new()
+    } else {
+        vec![ArtistRef {
+            uri: show_uri.clone(),
+            name: artist_names.clone(),
+        }]
+    };
+    let album = (!show_name.is_empty()).then(|| AlbumRef {
+        uri: show_uri,
+        name: show_name,
+    });
+    let duration_ms = data
+        .pointer("/episodeDuration/totalMilliseconds")
+        .or_else(|| data.pointer("/duration/totalMilliseconds"))
+        .and_then(|d| d.as_u64())
+        .unwrap_or(0);
+    let cover = data
+        .get("coverArt")
+        .filter(|c| !c.is_null())
+        .or_else(|| pod.get("coverArt").filter(|c| !c.is_null()))
+        .unwrap_or(&Value::Null);
+    let art = image_set_from_sources(cover);
+    let color = deep_color(cover);
+    let explicit = data
+        .pointer("/contentRating/label")
+        .and_then(|l| l.as_str())
+        .is_some_and(|l| l.eq_ignore_ascii_case("EXPLICIT"));
+    let playable = parse_playability(data)
+        .or_else(|| parse_playability(it))
+        .unwrap_or(true);
+    Some(Track {
+        uri: uri.to_string(),
+        title,
+        artists,
+        artist_names,
+        album,
+        duration_ms,
+        art,
+        color,
+        playable,
+        explicit,
         track_number: 0,
         disc_number: 0,
         playcount: None,
@@ -2841,10 +2934,22 @@ fn parse_graphql_playlist_page_at(
                 }
                 t.added_at = parse_added_at(it);
                 t
-            } else if typename == "Episode" {
-                let Some(t) = parse_imported_local_episode(it, data) else {
+            } else if typename == "Episode" || typename == "Chapter" {
+                let fallback = data
+                    .get("uri")
+                    .and_then(|u| u.as_str())
+                    .or(raw_uri)
+                    .unwrap_or("");
+                let Some(mut t) = parse_imported_local_episode(it, data)
+                    .or_else(|| parse_playlist_episode(it, data, fallback))
+                else {
                     continue;
                 };
+                if parse_playability(it) == Some(false)
+                    || item_v2.and_then(parse_playability) == Some(false)
+                {
+                    t.playable = false;
+                }
                 t
             } else {
                 continue;

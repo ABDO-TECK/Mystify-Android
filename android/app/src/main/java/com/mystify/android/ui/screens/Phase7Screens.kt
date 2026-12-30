@@ -95,7 +95,9 @@ import com.mystify.android.core.PlayHistoryEvent
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.StatsRankDelta
 import com.mystify.android.core.TrackItem
+import com.mystify.android.core.buildLocalForYouMixes
 import com.mystify.android.core.buildLocalMusicLibrary
+import com.mystify.android.core.computeListeningCharts
 import com.mystify.android.core.computeWeeklyRecap
 import com.mystify.android.core.formatBytesReadable
 import com.mystify.android.core.formatDurationMs
@@ -365,6 +367,7 @@ fun OfflineDownloadsScreen(
 
 private enum class LocalMusicTab(val labelRes: Int) {
     OVERVIEW(R.string.p91_local_tab_overview),
+    FOR_YOU(R.string.p96_local_for_you),
     SONGS(R.string.filter_songs),
     ALBUMS(R.string.filter_albums),
     ARTISTS(R.string.filter_artists),
@@ -392,6 +395,7 @@ fun LocalFilesScreen(
     var selectedArtist by remember { mutableStateOf<LocalArtistGroup?>(null) }
 
     val library = remember(tracks) { buildLocalMusicLibrary(tracks) }
+    val forYouMixes = remember(library.songs) { buildLocalForYouMixes(library.songs) }
 
     fun scan() {
         scope.launch {
@@ -586,6 +590,61 @@ fun LocalFilesScreen(
             }
         } else {
             when (activeTab) {
+                LocalMusicTab.FOR_YOU -> {
+                    if (forYouMixes.isEmpty()) {
+                        Text(stringResource(R.string.p7_local_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPadding),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(forYouMixes, key = { "loc_mix:${it.id}" }) { mix ->
+                                val startIdx = mix.tracks.firstOrNull()?.uri?.let { trackIndexMap[it] } ?: 0
+                                LiquidGlassSurface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onPlayContext("mystify:local:files", mix.title, startIdx, mix.id == "all_mix")
+                                        },
+                                    material = GlassMaterialPreset.CLEAR,
+                                    cornerRadius = 16.dp,
+                                    padding = 10.dp,
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .aspectRatio(1f)
+                                                .clip(SquircleShape(12.dp))
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(colors.accent.copy(alpha = 0.42f), colors.raised)
+                                                    )
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (!mix.artUrl.isNullOrEmpty()) {
+                                                AsyncImage(
+                                                    model = mix.artUrl,
+                                                    contentDescription = mix.title,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            } else {
+                                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(34.dp))
+                                            }
+                                        }
+                                        Text(mix.title, style = MaterialTheme.typography.bodyMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(mix.subtitle, style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 LocalMusicTab.ALBUMS -> {
                     if (library.albums.isEmpty()) {
                         Text(stringResource(R.string.p7_local_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
@@ -1273,10 +1332,12 @@ fun ListeningStatsScreen(
     var sharing by remember { mutableStateOf(false) }
     var weeklyMode by remember { mutableStateOf(allEvents.isNotEmpty()) }
     var weekOffset by remember { mutableIntStateOf(0) }
+    var topLimit by remember { mutableIntStateOf(5) }
 
     val recap = remember(allEvents, weekOffset) {
         computeWeeklyRecap(allEvents, weekOffset = weekOffset)
     }
+    val charts = remember(allEvents) { computeListeningCharts(allEvents) }
     val activeSummary = if (weeklyMode && allEvents.isNotEmpty()) recap.toSummary() else stats
 
     LazyColumn(
@@ -1422,6 +1483,140 @@ fun ListeningStatsScreen(
             }
         }
 
+        if (allEvents.isNotEmpty() && charts.daily.isNotEmpty()) {
+            item {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    padding = 16.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.p96_daily_activity), style = MaterialTheme.typography.titleMedium, color = colors.text)
+                            Text(
+                                text = stringResource(R.string.p96_daily_avg, charts.dailyAverageMinutes.toInt()),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent,
+                            )
+                        }
+                        val maxDaily = charts.daily.maxOfOrNull { it.minutes }?.coerceAtLeast(1L) ?: 1L
+                        val avgFrac = (charts.dailyAverageMinutes / maxDaily.toFloat()).coerceIn(0f, 1f)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp),
+                        ) {
+                            // Subtle average line across the daily activity bars.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = (18 + (avgFrac * 72)).dp)
+                                    .height(1.dp)
+                                    .align(Alignment.BottomCenter)
+                                    .background(colors.accent.copy(alpha = 0.45f)),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Bottom,
+                            ) {
+                                charts.daily.forEach { day ->
+                                    val barFrac = (day.minutes.toFloat() / maxDaily.toFloat()).coerceIn(0f, 1f)
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Bottom,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 16.dp, height = (4 + barFrac * 72).dp)
+                                                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                                .background(
+                                                    if (day.minutes > 0L) colors.accent.copy(alpha = 0.85f) else colors.tone(0.10f)
+                                                ),
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(day.label, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Time of Day proportional circles
+                        Text(stringResource(R.string.p96_time_of_day), style = MaterialTheme.typography.titleSmall, color = colors.text)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            charts.timeOfDay.forEach { bucket ->
+                                val labelRes = when (bucket.key) {
+                                    "morning" -> R.string.p96_tod_morning
+                                    "afternoon" -> R.string.p96_tod_afternoon
+                                    "evening" -> R.string.p96_tod_evening
+                                    else -> R.string.p96_tod_night
+                                }
+                                val circleSize = (22f + bucket.fraction * 30f).dp
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(54.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(circleSize)
+                                                .clip(CircleShape)
+                                                .background(colors.accent.copy(alpha = 0.25f + bucket.fraction * 0.60f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text("${bucket.plays}", style = MaterialTheme.typography.labelSmall, color = colors.text)
+                                        }
+                                    }
+                                    Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                }
+                            }
+                        }
+
+                        // Day of Week distribution bars
+                        Text(stringResource(R.string.p96_day_of_week), style = MaterialTheme.typography.titleSmall, color = colors.text)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            charts.dayOfWeek.forEach { dow ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(dow.label, style = MaterialTheme.typography.labelSmall, color = colors.muted, modifier = Modifier.size(width = 30.dp, height = 16.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(8.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.tone(0.08f)),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(dow.fraction.coerceIn(0f, 1f))
+                                                .height(8.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accent.copy(alpha = 0.85f)),
+                                        )
+                                    }
+                                    Text("${dow.plays}", style = MaterialTheme.typography.labelSmall, color = colors.faint, modifier = Modifier.size(width = 24.dp, height = 16.dp), textAlign = TextAlign.End)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (activeSummary.topTracks.isNotEmpty()) {
             item {
                 LiquidGlassSurface(
@@ -1429,9 +1624,27 @@ fun ListeningStatsScreen(
                     padding = 16.dp,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.p7_top_tracks), style = MaterialTheme.typography.titleMedium, color = colors.text)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.p7_top_tracks), style = MaterialTheme.typography.titleMedium, color = colors.text)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FacetPill(
+                                    label = stringResource(R.string.p96_top_5),
+                                    selected = topLimit == 5,
+                                    onClick = { topLimit = 5 },
+                                )
+                                FacetPill(
+                                    label = stringResource(R.string.p96_top_10),
+                                    selected = topLimit == 10,
+                                    onClick = { topLimit = 10 },
+                                )
+                            }
+                        }
                         if (weeklyMode && allEvents.isNotEmpty()) {
-                            recap.topTracks.forEach { entry ->
+                            recap.topTracks.take(topLimit).forEach { entry ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("${entry.rank}", style = MaterialTheme.typography.titleMedium, color = colors.accent)
                                     Column(Modifier.weight(1f)) {
@@ -1443,7 +1656,7 @@ fun ListeningStatsScreen(
                                 }
                             }
                         } else {
-                            activeSummary.topTracks.forEachIndexed { idx, entry ->
+                            activeSummary.topTracks.take(topLimit).forEachIndexed { idx, entry ->
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("${idx + 1}", style = MaterialTheme.typography.titleMedium, color = colors.accent)
                                     Column(Modifier.weight(1f)) {

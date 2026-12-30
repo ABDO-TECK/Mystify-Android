@@ -53,6 +53,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,14 +73,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mystify.android.R
+import com.mystify.android.core.ArtworkDownloader
 import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.CanvasData
+import com.mystify.android.core.CoverShapeStyle
 import com.mystify.android.core.EqSettings
 import com.mystify.android.core.LyricsData
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.SleepTimerMode
+import com.mystify.android.core.SongSectionLoop
 import com.mystify.android.core.TransitionsSettings
+import com.mystify.android.core.VisualizerPalette
+import com.mystify.android.core.VisualizerStyle
 import com.mystify.android.core.formatDurationMs
 import com.mystify.android.playback.OutputDeviceProfile
 import com.mystify.android.ui.components.AudioStudioSheet
@@ -127,6 +133,9 @@ fun StageScreen(
     audioQuality: AudioQualityOption,
     canvasEnabled: Boolean,
     visualizerEnabled: Boolean,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.BARS,
+    visualizerPalette: VisualizerPalette = VisualizerPalette.COVER,
+    coverShapeStyle: CoverShapeStyle = CoverShapeStyle.ROUNDED,
     showFurigana: Boolean,
     showRomanization: Boolean,
     lyricsOffsetMs: Long,
@@ -168,9 +177,24 @@ fun StageScreen(
     var showQualityDialog by remember { mutableStateOf(false) }
     var showAudioStudio by remember { mutableStateOf(false) }
     var showPitchPopup by remember { mutableStateOf(false) }
+    var showArtworkLightbox by remember { mutableStateOf(false) }
+    var savingArtwork by remember { mutableStateOf(false) }
+    var sectionLoop by remember(trackUri) { mutableStateOf(SongSectionLoop()) }
+    var lastSectionJumpAtMs by remember(trackUri) { mutableLongStateOf(0L) }
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubFraction by remember { mutableFloatStateOf(0f) }
     var spectrumBars by remember { mutableStateOf(List(32) { 0f }) }
+
+    // Song Sections (A-B Loop) automatic seek-back while playing.
+    LaunchedEffect(snapshot.positionMs, snapshot.playing, sectionLoop) {
+        if (!snapshot.playing) return@LaunchedEffect
+        val target = sectionLoop.shouldLoopSectionBack(snapshot.positionMs) ?: return@LaunchedEffect
+        val now = System.currentTimeMillis()
+        if (now - lastSectionJumpAtMs > 350L) {
+            lastSectionJumpAtMs = now
+            onCommand("seek", target)
+        }
+    }
 
     // Poll FFT spectrum ONLY while Stage or Audio Studio is open and playing.
     LaunchedEffect(snapshot.playing, visualizerEnabled, showAudioStudio) {
@@ -239,6 +263,65 @@ fun StageScreen(
             )
         }
 
+        if (showArtworkLightbox && !track?.artUrl.isNullOrEmpty()) {
+            val artUrl = track!!.artUrl!!
+            LiquidGlassModal(
+                onDismissRequest = { showArtworkLightbox = false },
+                title = {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                buttons = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MystifyGlassButton(
+                            label = stringResource(R.string.p96_close),
+                            onClick = { showArtworkLightbox = false },
+                            style = GlassButtonStyle.Glass,
+                            modifier = Modifier.weight(1f),
+                        )
+                        MystifyGlassButton(
+                            label = if (savingArtwork) stringResource(R.string.p96_saving_artwork) else stringResource(R.string.p96_save_artwork),
+                            onClick = {
+                                savingArtwork = true
+                                scope.launch {
+                                    val res = ArtworkDownloader.saveArtwork(context, artUrl, track.title)
+                                    savingArtwork = false
+                                    val msg = if (res.isSuccess) {
+                                        context.getString(R.string.p96_artwork_saved)
+                                    } else {
+                                        context.getString(R.string.p96_artwork_save_failed)
+                                    }
+                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            style = GlassButtonStyle.Prominent,
+                            enabled = !savingArtwork,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                },
+            ) {
+                AsyncImage(
+                    model = artUrl,
+                    contentDescription = track.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(if (isGlass) SquircleShape(18.dp) else RoundedCornerShape(12.dp))
+                        .background(colors.raised),
+                )
+            }
+        }
+
         if (showAudioStudio) {
             AudioStudioSheet(
                 snapshot = snapshot,
@@ -250,11 +333,13 @@ fun StageScreen(
                 spectrumBars = spectrumBars,
                 transitions = transitions,
                 sleepTimer = sleepTimer,
+                songSectionLoop = sectionLoop,
                 onDismiss = { showAudioStudio = false },
                 onPerDeviceEqToggle = onPerDeviceEqToggle,
                 onEqChange = onEqChange,
                 onTransitionsChange = onTransitionsChange,
                 onSetSleepTimer = onSetSleepTimer,
+                onSongSectionChange = { sectionLoop = it },
             )
         }
 
@@ -654,7 +739,11 @@ fun StageScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     val coverCorner = if (isGlass) 22.dp else 10.dp
-                    val coverShape = if (isGlass) SquircleShape(coverCorner) else RoundedCornerShape(coverCorner)
+                    val coverShape = when {
+                        coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
+                        isGlass -> SquircleShape(coverCorner)
+                        else -> RoundedCornerShape(coverCorner)
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.84f)
@@ -663,7 +752,10 @@ fun StageScreen(
                             .shadow(24.dp, coverShape, ambientColor = Color.Black.copy(alpha = 0.5f))
                             .clip(coverShape)
                             .background(colors.raised)
-                            .mystifyCoverOutline(colors, coverShape),
+                            .mystifyCoverOutline(colors, coverShape)
+                            .clickable(enabled = !track?.artUrl.isNullOrEmpty()) {
+                                showArtworkLightbox = true
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (!track?.artUrl.isNullOrEmpty()) {
@@ -760,6 +852,8 @@ fun StageScreen(
                             bars = spectrumBars,
                             isPlaying = snapshot.playing,
                             height = 36.dp,
+                            style = visualizerStyle,
+                            palette = visualizerPalette,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         Spacer(modifier = Modifier.height(10.dp))

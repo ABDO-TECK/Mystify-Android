@@ -367,7 +367,7 @@ fun computeListeningStats(events: List<PlayHistoryEvent>): ListeningStatsSummary
             )
         }
         .sortedWith(compareByDescending<TopRankedEntry> { it.playCount }.thenByDescending { it.totalMs })
-        .take(5)
+        .take(10)
 
     val topArtists = artistGroups.entries
         .map { (artist, list) ->
@@ -379,7 +379,7 @@ fun computeListeningStats(events: List<PlayHistoryEvent>): ListeningStatsSummary
             )
         }
         .sortedWith(compareByDescending<TopRankedEntry> { it.playCount }.thenByDescending { it.totalMs })
-        .take(5)
+        .take(10)
 
     return ListeningStatsSummary(
         totalPlays = events.size,
@@ -433,4 +433,185 @@ fun formatBytesReadable(bytes: Long): String {
         safe >= 1024L -> String.format(Locale.US, "%.0f KB", safe / 1024.0)
         else -> "$safe B"
     }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 9.6 (Upstream v0.9.10–v0.9.12): Local Auto Mixes & Listening Charts
+
+data class LocalAutoMix(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val tracks: List<TrackItem>,
+    val artUrl: String? = null,
+)
+
+/**
+ * Generates "For You" mixes from local files: artist mixes, album spotlights, and a full shuffle mix.
+ */
+fun buildLocalForYouMixes(tracks: List<TrackItem>): List<LocalAutoMix> {
+    if (tracks.isEmpty()) return emptyList()
+    val mixes = mutableListOf<LocalAutoMix>()
+
+    if (tracks.size >= 3) {
+        val shuffled = tracks.sortedBy { it.uri.hashCode() }
+        mixes.add(
+            LocalAutoMix(
+                id = "all_mix",
+                title = "Daily Mix",
+                subtitle = "${shuffled.size} local tracks",
+                tracks = shuffled,
+                artUrl = shuffled.firstOrNull { !it.artUrl.isNullOrEmpty() }?.artUrl,
+            )
+        )
+    }
+
+    val byArtist = tracks
+        .filter { it.artists.isNotBlank() }
+        .groupBy { it.artists.substringBefore(',').trim() }
+        .entries
+        .filter { it.key.isNotEmpty() && it.value.size >= 2 }
+        .sortedByDescending { it.value.size }
+        .take(4)
+    for ((artist, list) in byArtist) {
+        mixes.add(
+            LocalAutoMix(
+                id = "artist:${artist.lowercase(Locale.ROOT)}",
+                title = "$artist Mix",
+                subtitle = "${list.size} songs",
+                tracks = list,
+                artUrl = list.firstOrNull { !it.artUrl.isNullOrEmpty() }?.artUrl,
+            )
+        )
+    }
+
+    val byAlbum = tracks
+        .filter { it.album.isNotBlank() }
+        .groupBy { it.album.trim() }
+        .entries
+        .filter { it.key.isNotEmpty() && it.value.size >= 2 }
+        .sortedByDescending { it.value.size }
+        .take(3)
+    for ((album, list) in byAlbum) {
+        mixes.add(
+            LocalAutoMix(
+                id = "album:${album.lowercase(Locale.ROOT)}",
+                title = album,
+                subtitle = list.firstOrNull()?.artists?.ifBlank { "Local album" } ?: "Local album",
+                tracks = list,
+                artUrl = list.firstOrNull { !it.artUrl.isNullOrEmpty() }?.artUrl,
+            )
+        )
+    }
+
+    return mixes
+}
+
+data class DailyActivityPoint(
+    val label: String,
+    val minutes: Long,
+    val plays: Int,
+)
+
+data class TimeOfDayBucket(
+    val key: String,
+    val plays: Int,
+    val fraction: Float,
+)
+
+data class DayOfWeekBucket(
+    val label: String,
+    val plays: Int,
+    val fraction: Float,
+)
+
+data class ListeningChartsData(
+    val daily: List<DailyActivityPoint> = emptyList(),
+    val dailyAverageMinutes: Float = 0f,
+    val timeOfDay: List<TimeOfDayBucket> = emptyList(),
+    val dayOfWeek: List<DayOfWeekBucket> = emptyList(),
+)
+
+/**
+ * Computes 7-day daily activity + average line, Time of Day proportional buckets,
+ * and Day of Week bar distribution from local [PlayHistoryEvent] entries.
+ */
+fun computeListeningCharts(
+    events: List<PlayHistoryEvent>,
+    nowMs: Long = System.currentTimeMillis(),
+): ListeningChartsData {
+    if (events.isEmpty()) return ListeningChartsData()
+    val dayLabels = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    val cal = java.util.Calendar.getInstance()
+    cal.timeInMillis = nowMs
+    cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+    cal.set(java.util.Calendar.MINUTE, 0)
+    cal.set(java.util.Calendar.SECOND, 0)
+    cal.set(java.util.Calendar.MILLISECOND, 0)
+    val startOfToday = cal.timeInMillis
+    val dayMs = 86_400_000L
+
+    val dailyMs = LongArray(7)
+    val dailyPlays = IntArray(7)
+    val todCounts = IntArray(4) // 0=Morning(5-11), 1=Afternoon(12-16), 2=Evening(17-21), 3=Night(22-4)
+    val dowCounts = IntArray(7) // Calendar.SUNDAY..SATURDAY -> 0..6
+
+    val tmpCal = java.util.Calendar.getInstance()
+    for (ev in events) {
+        if (ev.playedAtMs <= 0L) continue
+        val ageDays = ((startOfToday + dayMs - 1L - ev.playedAtMs) / dayMs).toInt()
+        if (ageDays in 0..6) {
+            val slot = 6 - ageDays
+            dailyMs[slot] += ev.durationMs.coerceAtLeast(0L)
+            dailyPlays[slot]++
+        }
+        tmpCal.timeInMillis = ev.playedAtMs
+        val hour = tmpCal.get(java.util.Calendar.HOUR_OF_DAY)
+        val todIdx = when (hour) {
+            in 5..11 -> 0
+            in 12..16 -> 1
+            in 17..21 -> 2
+            else -> 3
+        }
+        todCounts[todIdx]++
+        val dowIdx = (tmpCal.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+        dowCounts[dowIdx]++
+    }
+
+    val dailyPoints = (0..6).map { i ->
+        tmpCal.timeInMillis = startOfToday - (6 - i) * dayMs
+        val dow = (tmpCal.get(java.util.Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+        DailyActivityPoint(
+            label = dayLabels[dow],
+            minutes = dailyMs[i] / 60_000L,
+            plays = dailyPlays[i],
+        )
+    }
+    val avgMin = dailyPoints.map { it.minutes }.average().toFloat()
+
+    val maxTod = todCounts.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val todKeys = arrayOf("morning", "afternoon", "evening", "night")
+    val todBuckets = todKeys.mapIndexed { idx, key ->
+        TimeOfDayBucket(
+            key = key,
+            plays = todCounts[idx],
+            fraction = todCounts[idx].toFloat() / maxTod.toFloat(),
+        )
+    }
+
+    val maxDow = dowCounts.maxOrNull()?.coerceAtLeast(1) ?: 1
+    val dowBuckets = dayLabels.mapIndexed { idx, lbl ->
+        DayOfWeekBucket(
+            label = lbl,
+            plays = dowCounts[idx],
+            fraction = dowCounts[idx].toFloat() / maxDow.toFloat(),
+        )
+    }
+
+    return ListeningChartsData(
+        daily = dailyPoints,
+        dailyAverageMinutes = avgMin,
+        timeOfDay = todBuckets,
+        dayOfWeek = dowBuckets,
+    )
 }

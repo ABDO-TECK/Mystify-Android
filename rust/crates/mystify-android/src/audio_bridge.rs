@@ -131,6 +131,7 @@ pub struct TransitionsConfigJson {
     pub gapless: bool,
     pub crossfade_ms: u64,
     pub smart_crossfade: bool,
+    pub manual_crossfade: bool,
     pub normalize_lufs: Option<f32>,
 }
 
@@ -140,6 +141,7 @@ impl Default for TransitionsConfigJson {
             gapless: true,
             crossfade_ms: 0,
             smart_crossfade: false,
+            manual_crossfade: false,
             normalize_lufs: None,
         }
     }

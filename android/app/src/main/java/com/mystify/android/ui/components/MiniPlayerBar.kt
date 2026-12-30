@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mystify.android.R
+import com.mystify.android.core.CoverShapeStyle
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
@@ -56,6 +59,7 @@ fun MiniPlayerBar(
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    coverShapeStyle: CoverShapeStyle = CoverShapeStyle.ROUNDED,
 ) {
     val track = snapshot.nowPlaying ?: return
     val colors = LocalMystifyColors.current
@@ -138,35 +142,68 @@ fun MiniPlayerBar(
             )
         }
         Column(modifier = Modifier.fillMaxWidth()) {
+            val fullBleedCover = isGlass && coverShapeStyle == CoverShapeStyle.ROUNDED
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                val coverShape = if (isGlass) SquircleShape(10.dp) else RoundedCornerShape(6.dp)
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(coverShape)
-                        .background(colors.raised)
-                        .mystifyCoverOutline(colors, coverShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (!track.artUrl.isNullOrEmpty()) {
-                        AsyncImage(
-                            model = track.artUrl,
-                            contentDescription = track.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(44.dp),
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(id = R.drawable.mystify_logo),
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                        )
+                if (fullBleedCover) {
+                    val leftEdgeShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 4.dp, bottomEnd = 4.dp)
+                    Box(
+                        modifier = Modifier
+                            .width(64.dp)
+                            .fillMaxHeight()
+                            .clip(leftEdgeShape)
+                            .background(colors.raised),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!track.artUrl.isNullOrEmpty()) {
+                            AsyncImage(
+                                model = track.artUrl,
+                                contentDescription = track.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxHeight().width(64.dp),
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.mystify_logo),
+                                contentDescription = null,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+                    }
+                } else {
+                    val coverShape = when {
+                        coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
+                        isGlass -> SquircleShape(10.dp)
+                        else -> RoundedCornerShape(6.dp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .size(44.dp)
+                            .clip(coverShape)
+                            .background(colors.raised)
+                            .mystifyCoverOutline(colors, coverShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!track.artUrl.isNullOrEmpty()) {
+                            AsyncImage(
+                                model = track.artUrl,
+                                contentDescription = track.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = R.drawable.mystify_logo),
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                 }
 
@@ -213,6 +250,7 @@ fun MiniPlayerBar(
 
                 Box(
                     modifier = Modifier
+                        .padding(end = 12.dp)
                         .size(36.dp)
                         .clip(CircleShape)
                         .background(colors.tone(0.10f))

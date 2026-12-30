@@ -195,6 +195,7 @@ data class TransitionsSettings(
     val gapless: Boolean = true,
     val crossfadeSecs: Int = 0,
     val smartCrossfade: Boolean = false,
+    val manualCrossfade: Boolean = false,
     val normalizeAudio: Boolean = false,
     val targetLufs: Float = -14f,
 ) {
@@ -202,6 +203,7 @@ data class TransitionsSettings(
         .put("gapless", gapless)
         .put("crossfade_ms", (crossfadeSecs.coerceIn(0, 12)) * 1000L)
         .put("smart_crossfade", smartCrossfade)
+        .put("manual_crossfade", manualCrossfade)
         .put("normalize_lufs", if (normalizeAudio) targetLufs.toDouble() else JSONObject.NULL)
         .toString()
 
@@ -216,11 +218,96 @@ data class TransitionsSettings(
                     gapless = obj.optBoolean("gapless", true),
                     crossfadeSecs = (ms / 1000L).toInt().coerceIn(0, 12),
                     smartCrossfade = obj.optBoolean("smart_crossfade", false),
+                    manualCrossfade = obj.optBoolean("manual_crossfade", false),
                     normalizeAudio = !normNull,
                     targetLufs = if (!normNull) obj.optDouble("normalize_lufs", -14.0).toFloat() else -14f,
                 )
             }.getOrDefault(TransitionsSettings())
         }
+    }
+}
+
+/**
+ * Song Sections (A-B Loop) model matching upstream Mystify v0.9.10–v0.9.12 playback tools.
+ */
+data class SongSectionLoop(
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+    val enabled: Boolean = false,
+) {
+    val hasValidRange: Boolean
+        get() = startMs != null && endMs != null && endMs - startMs >= 1_000L
+
+    fun withStart(posMs: Long): SongSectionLoop {
+        val clamped = posMs.coerceAtLeast(0L)
+        val keepEnd = endMs?.takeIf { it - clamped >= 1_000L }
+        return copy(startMs = clamped, endMs = keepEnd, enabled = enabled && keepEnd != null)
+    }
+
+    fun withEnd(posMs: Long, durationMs: Long): SongSectionLoop {
+        val upper = if (durationMs > 0L) posMs.coerceIn(0L, durationMs) else posMs.coerceAtLeast(0L)
+        val a = startMs ?: 0L
+        if (upper - a < 1_000L) return this
+        return copy(startMs = a, endMs = upper, enabled = true)
+    }
+
+    fun toggleEnabled(): SongSectionLoop =
+        if (hasValidRange) copy(enabled = !enabled) else this
+
+    fun clear(): SongSectionLoop = SongSectionLoop()
+
+    /**
+     * Returns [startMs] when playback should jump back to the beginning of the active section.
+     */
+    fun shouldLoopSectionBack(positionMs: Long): Long? {
+        if (!enabled || !hasValidRange) return null
+        val a = startMs ?: return null
+        val b = endMs ?: return null
+        return if (positionMs >= b) a else null
+    }
+}
+
+enum class VisualizerStyle(val id: String) {
+    BARS("bars"),
+    WAVE("wave"),
+    MIRROR("mirror"),
+    RING("ring");
+
+    companion object {
+        fun fromId(raw: String?): VisualizerStyle =
+            entries.firstOrNull { it.id == raw } ?: BARS
+    }
+}
+
+enum class VisualizerPalette(val id: String) {
+    COVER("cover"),
+    WHITE("white"),
+    RAINBOW("rainbow"),
+    SUNSET("sunset");
+
+    companion object {
+        fun fromId(raw: String?): VisualizerPalette =
+            entries.firstOrNull { it.id == raw } ?: COVER
+    }
+}
+
+enum class DynamicAccentScope(val id: String) {
+    WHOLE_APP("whole_app"),
+    NOW_PLAYING_ONLY("now_playing");
+
+    companion object {
+        fun fromId(raw: String?): DynamicAccentScope =
+            entries.firstOrNull { it.id == raw } ?: WHOLE_APP
+    }
+}
+
+enum class CoverShapeStyle(val id: String) {
+    ROUNDED("rounded"),
+    CIRCLE("circle");
+
+    companion object {
+        fun fromId(raw: String?): CoverShapeStyle =
+            entries.firstOrNull { it.id == raw } ?: ROUNDED
     }
 }
 

@@ -20,7 +20,7 @@ const SPCLIENT_CONNECT_BASE: &str = "https://spclient.wg.spotify.com/connect-sta
 const WEB_PLAYER_BASE: &str = "https://api.spotify.com/v1/me/player";
 const OBSERVER_DEVICE_ID: &str = "mystify_android_obs";
 const DEALER_CACHE_TTL: Duration = Duration::from_secs(8 * 60);
-const DEVICES_CACHE_TTL: Duration = Duration::from_secs(15);
+const DEVICES_CACHE_TTL: Duration = Duration::from_secs(5);
 const RATE_LIMIT_BACKOFF: Duration = Duration::from_secs(45);
 
 struct ConnectCache {
@@ -275,6 +275,28 @@ fn mark_web_api_rate_limited() {
     }
 }
 
+/// Merges idle Web API Connect speakers into the primary cluster list without duplicating IDs,
+/// preserving `is_active` from either source when the primary entry was inactive.
+pub fn merge_connect_devices(
+    mut primary: Vec<ConnectDeviceJson>,
+    extra: Vec<ConnectDeviceJson>,
+) -> Vec<ConnectDeviceJson> {
+    for dev in extra {
+        if let Some(existing) = primary.iter_mut().find(|d| d.id == dev.id) {
+            if !existing.is_active && dev.is_active {
+                existing.is_active = true;
+            }
+            if existing.volume_percent == 0 && dev.volume_percent > 0 {
+                existing.volume_percent = dev.volume_percent;
+            }
+        } else {
+            primary.push(dev);
+        }
+    }
+    primary.sort_by(|a, b| b.is_active.cmp(&a.is_active).then_with(|| a.name.cmp(&b.name)));
+    primary
+}
+
 pub async fn list_connect_devices(
     api: &ApiClient,
     live: Option<&crate::connect_service::LiveConnectSnapshot>,
@@ -322,7 +344,21 @@ pub async fn list_connect_devices(
     {
         if (200..300).contains(&status) {
             if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
-                let parsed = parse_connect_state_cluster_value(&v);
+                let mut parsed = parse_connect_state_cluster_value(&v);
+                if !is_web_api_rate_limited() {
+                    match api.get_json(&format!("{WEB_PLAYER_BASE}/devices")).await {
+                        Ok(web_v) => {
+                            let extra = parse_connect_devices_value(&web_v);
+                            if !extra.is_empty() {
+                                parsed = merge_connect_devices(parsed, extra);
+                            }
+                        }
+                        Err(SpotifyError::Status { status: 429, .. }) => {
+                            mark_web_api_rate_limited();
+                        }
+                        Err(_) => {}
+                    }
+                }
                 if let Ok(mut cache) = CONNECT_CACHE.lock() {
                     cache.devices = Some((parsed.clone(), Instant::now()));
                 }
@@ -666,5 +702,41 @@ mod tests {
         let msg = friendly_connect_error(429, "fallback");
         assert!(!msg.contains('{'));
         assert!(msg.to_lowercase().contains("rate limit") || msg.to_lowercase().contains("busy"));
+    }
+
+    #[test]
+    fn merge_connect_devices_adds_idle_speakers_and_preserves_active() {
+        let primary = vec![ConnectDeviceJson {
+            id: "dev-1".into(),
+            name: "Phone".into(),
+            kind: "Phone".into(),
+            is_active: false,
+            is_restricted: false,
+            volume_percent: 0,
+        }];
+        let extra = vec![
+            ConnectDeviceJson {
+                id: "dev-1".into(),
+                name: "Phone".into(),
+                kind: "Phone".into(),
+                is_active: true,
+                is_restricted: false,
+                volume_percent: 60,
+            },
+            ConnectDeviceJson {
+                id: "spk-2".into(),
+                name: "Kitchen Speaker".into(),
+                kind: "Speaker".into(),
+                is_active: false,
+                is_restricted: false,
+                volume_percent: 35,
+            },
+        ];
+        let merged = merge_connect_devices(primary, extra);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].id, "dev-1");
+        assert!(merged[0].is_active);
+        assert_eq!(merged[0].volume_percent, 60);
+        assert_eq!(merged[1].id, "spk-2");
     }
 }

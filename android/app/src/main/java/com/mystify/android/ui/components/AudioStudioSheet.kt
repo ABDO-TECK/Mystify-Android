@@ -66,6 +66,7 @@ import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PRO_FREQ_LABELS
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.SleepTimerMode
+import com.mystify.android.core.SongSectionLoop
 import com.mystify.android.core.TransitionsSettings
 import com.mystify.android.core.formatDbValue
 import com.mystify.android.core.formatRemainingTime
@@ -93,11 +94,13 @@ fun AudioStudioSheet(
     spectrumBars: List<Float>,
     transitions: TransitionsSettings,
     sleepTimer: SleepTimerMode,
+    songSectionLoop: SongSectionLoop = SongSectionLoop(),
     onDismiss: () -> Unit,
     onPerDeviceEqToggle: (Boolean) -> Unit,
     onEqChange: (EqSettings) -> Unit,
     onTransitionsChange: (TransitionsSettings) -> Unit,
     onSetSleepTimer: (SleepTimerMode) -> Unit,
+    onSongSectionChange: (SongSectionLoop) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     val scope = rememberCoroutineScope()
@@ -161,7 +164,9 @@ fun AudioStudioSheet(
                     StudioTab.MIX -> MixTransitionsTabContent(
                         snapshot = snapshot,
                         transitions = transitions,
+                        songSectionLoop = songSectionLoop,
                         onTransitionsChange = onTransitionsChange,
+                        onSongSectionChange = onSongSectionChange,
                         onStopPreview = {
                             scope.launch { MystifyNative.playerCommand("stop_mix_preview", 0L) }
                         },
@@ -572,7 +577,9 @@ private fun SleepTimerTabContent(
 private fun MixTransitionsTabContent(
     snapshot: PlayerSnapshot,
     transitions: TransitionsSettings,
+    songSectionLoop: SongSectionLoop,
     onTransitionsChange: (TransitionsSettings) -> Unit,
+    onSongSectionChange: (SongSectionLoop) -> Unit,
     onStopPreview: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -605,6 +612,20 @@ private fun MixTransitionsTabContent(
         )
     }
 
+    if (transitions.crossfadeSecs > 0) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(stringResource(R.string.p96_manual_crossfade), style = MaterialTheme.typography.bodyMedium, color = colors.text)
+            LiquidGlassToggle(
+                checked = transitions.manualCrossfade,
+                onCheckedChange = { onTransitionsChange(transitions.copy(manualCrossfade = it)) },
+            )
+        }
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -627,6 +648,62 @@ private fun MixTransitionsTabContent(
             checked = transitions.normalizeAudio,
             onCheckedChange = { onTransitionsChange(transitions.copy(normalizeAudio = it)) },
         )
+    }
+
+    HorizontalDivider(color = colors.tone(0.08f))
+
+    // Song Sections (A-B Loop)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(14.dp))
+            .background(colors.tone(0.05f))
+            .border(1.dp, if (songSectionLoop.enabled) colors.accent.copy(alpha = 0.55f) else colors.tone(0.10f), SquircleShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.p96_song_section_title), style = MaterialTheme.typography.titleSmall, color = colors.text)
+            val rangeLabel = buildString {
+                append(songSectionLoop.startMs?.let { formatRemainingTime(it) } ?: "--:--")
+                append(" → ")
+                append(songSectionLoop.endMs?.let { formatRemainingTime(it) } ?: "--:--")
+            }
+            Text(rangeLabel, style = MaterialTheme.typography.labelLarge, color = if (songSectionLoop.enabled) colors.accent else colors.muted)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            StudioPill(
+                label = stringResource(R.string.p96_set_a),
+                selected = songSectionLoop.startMs != null,
+                onClick = { onSongSectionChange(songSectionLoop.withStart(snapshot.positionMs)) },
+                modifier = Modifier.weight(1f),
+            )
+            StudioPill(
+                label = stringResource(R.string.p96_set_b),
+                selected = songSectionLoop.endMs != null,
+                onClick = { onSongSectionChange(songSectionLoop.withEnd(snapshot.positionMs, snapshot.durationMs)) },
+                modifier = Modifier.weight(1f),
+            )
+            StudioPill(
+                label = stringResource(R.string.p96_loop_section),
+                selected = songSectionLoop.enabled,
+                onClick = { onSongSectionChange(songSectionLoop.toggleEnabled()) },
+                modifier = Modifier.weight(1f),
+            )
+            StudioPill(
+                label = stringResource(R.string.p96_clear_section),
+                selected = false,
+                onClick = { onSongSectionChange(songSectionLoop.clear()) },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 
     HorizontalDivider(color = colors.tone(0.08f))
@@ -796,21 +873,24 @@ private fun StudioPill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalMystifyColors.current
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(CircleShape)
             .background(if (selected) colors.accent else colors.tone(0.08f))
             .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) colors.ink else colors.text,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

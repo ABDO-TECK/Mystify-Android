@@ -80,6 +80,7 @@ import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PlaylistPageData
 import com.mystify.android.core.PlaylistSortKey
 import com.mystify.android.core.PlaylistSortOption
+import com.mystify.android.core.cycleSortOption
 import com.mystify.android.core.ShowPageData
 import com.mystify.android.core.TrackItem
 import com.mystify.android.core.computePlaylistStats
@@ -471,11 +472,7 @@ fun PlaylistDetailScreen(
                             .clip(itemShape)
                             .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.05f))
                             .liquidPressFeedback(onClick = {
-                                sortOption = if (selected) {
-                                    sortOption.copy(ascending = !sortOption.ascending)
-                                } else {
-                                    PlaylistSortOption(key = key, ascending = true)
-                                }
+                                sortOption = cycleSortOption(sortOption, key)
                                 showSortDialog = false
                             })
                             .padding(horizontal = 12.dp, vertical = 10.dp),

@@ -336,4 +336,44 @@
     <!-- Phase 9.5 (v0.9.5-beta.1): Offline-first launch & Home Glass skeleton -->
     <string name="p95_offline_title">You’re offline</string>
     <string name="p95_offline_body">Connect to browse Home, or listen right now from your Downloads and Local Files.</string>
+    <!-- Phase 9.6 (Upstream v0.9.10–v0.9.12): Playback, Visuals, Local Mixes & Stats Charts -->
+    <string name="p96_close">Close</string>
+    <string name="p96_manual_crossfade">Crossfade on manual skip</string>
+    <string name="p96_song_section_title">Song section</string>
+    <string name="p96_set_a">Set A</string>
+    <string name="p96_set_b">Set B</string>
+    <string name="p96_loop_section">Loop</string>
+    <string name="p96_clear_section">Clear</string>
+    <string name="p96_save_artwork">Save artwork</string>
+    <string name="p96_saving_artwork">Saving…</string>
+    <string name="p96_artwork_saved">Artwork saved to Photos</string>
+    <string name="p96_artwork_save_failed">Could not save artwork</string>
+    <string name="p96_accent_scope_title">Color theme scope</string>
+    <string name="p96_accent_whole_app">Whole app</string>
+    <string name="p96_accent_now_playing">Now playing only</string>
+    <string name="p96_cover_shape_title">Artwork shape</string>
+    <string name="p96_cover_rounded">Rounded</string>
+    <string name="p96_cover_circle">Circle</string>
+    <string name="p96_vis_style_title">Visualizer style</string>
+    <string name="p96_vis_bars">Bars</string>
+    <string name="p96_vis_wave">Wave</string>
+    <string name="p96_vis_mirror">Mirror</string>
+    <string name="p96_vis_ring">Ring</string>
+    <string name="p96_vis_palette_title">Visualizer palette</string>
+    <string name="p96_pal_cover">Cover</string>
+    <string name="p96_pal_white">White</string>
+    <string name="p96_pal_rainbow">Rainbow</string>
+    <string name="p96_pal_sunset">Sunset</string>
+    <string name="p96_local_for_you">For you</string>
+    <string name="p96_daily_activity">Last 7 days</string>
+    <string name="p96_daily_avg">Avg %1$d min/day</string>
+    <string name="p96_time_of_day">Time of day</string>
+    <string name="p96_day_of_week">Day of week</string>
+    <string name="p96_tod_morning">Morning</string>
+    <string name="p96_tod_afternoon">Afternoon</string>
+    <string name="p96_tod_evening">Evening</string>
+    <string name="p96_tod_night">Night</string>
+    <string name="p96_top_5">Top 5</string>
+    <string name="p96_top_10">Top 10</string>
+    <string name="p96_update_switched">A newer update is ready. Starting download…</string>
 </resources>

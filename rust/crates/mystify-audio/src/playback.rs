@@ -366,6 +366,10 @@ struct Next {
     wait_for_input: bool,
     /// Keep both clocks advancing while "No transition" is still a draft.
     bypassed: bool,
+    /// Starts mixing as soon as the incoming decoder has buffered, ignoring `leave`.
+    immediate: bool,
+    /// Increments `handovers` when playback enters this song (false for manual skips).
+    notify_handover: bool,
 }
 
 /// What the callback plays.
@@ -399,12 +403,17 @@ impl Mix {
         }
     }
     fn position(&self) -> u64 {
+        if self.next.as_ref().is_some_and(|n| n.immediate && n.at == 0) {
+            return 0;
+        }
         self.shown().queue.lock().map_or(0, |q| q.tempo.position(q.played) as u64)
     }
     fn is_over(&self) -> bool {
-        // A song that follows without a pause takes over with the next buffer.
+        // A song that follows without a pause or starts an immediate skip crossfade
+        // takes over with the next buffer.
         let followed = self.next.as_ref().is_some_and(|next| {
-            next.blend.is_gapless() && next.song.queue.lock().is_ok_and(|q| q.error.is_none())
+            (next.blend.is_gapless() || next.immediate)
+                && next.song.queue.lock().is_ok_and(|q| q.error.is_none())
         });
         !self.is_mixing() && !followed && self.song.queue.lock().is_ok_and(|q| q.eof && q.samples.is_empty())
     }
@@ -431,8 +440,19 @@ impl Mix {
                 if next.at == 0 && next.wait_for_input && past >= 0. && !n.is_ready() {
                     break;
                 }
+                if next.immediate && next.at == 0 && q.eof && q.samples.is_empty() {
+                    if !n.is_ready() {
+                        break;
+                    }
+                    drop((q, n));
+                    if let Some(next) = self.next.take() {
+                        std::mem::replace(&mut self.song, next.song).stop();
+                    }
+                    continue;
+                }
+                let start_now = next.immediate && n.is_ready();
                 // After a seek to somewhere behind it, the chance is gone.
-                if next.at > 0 || (0. ..2.).contains(&past) && n.is_ready() {
+                if next.at > 0 || start_now || (0. ..2.).contains(&past) && n.is_ready() {
                     if next.at == 0 {
                         blender.begin();
                     }
@@ -459,7 +479,9 @@ impl Mix {
                         }
                         next.at += 1;
                     }
-                    self.handovers += (before == 0 && next.at > 0) as u64;
+                    if next.notify_handover && before == 0 && next.at > 0 {
+                        self.handovers += 1;
+                    }
                     done += (next.at - before) as usize * channels;
                     if next.at == before {
                         break;
@@ -473,7 +495,7 @@ impl Mix {
                     }
                     continue;
                 }
-                if past < 0. {
+                if past < 0. && !next.immediate {
                     count = q.tempo.frames_until(q.played, next.leave as f64, count / channels) * channels;
                 }
             }
@@ -496,7 +518,7 @@ impl Mix {
     /// Goes on with the shown song at another place. That ends a blend, and one to come stays.
     fn seek(&mut self, target: u64) -> Result<(), String> {
         self.cuts += 1;
-        if let Some(next) = self.next.take_if(|next| next.at > 0) {
+        if let Some(next) = self.next.take_if(|next| next.at > 0 || next.immediate) {
             std::mem::replace(&mut self.song, next.song).stop();
         }
         let mut q = self.song.queue.lock().map_err(|_| "audio queue unavailable")?;
@@ -1285,7 +1307,17 @@ impl Player {
         // slow tempos can be requested later without reserving 35s for every pair.
         let reserve = (u64::from(s.out_rate) * 16).max(frames(u64::from(blend.loop_ms)) + 1);
         let phrase = (length > 0).then(|| Phrase::new(s.out_rate, channels, length.min(reserve)));
-        let next = Next { song: song.clone(), blend, leave: frames(blend.leave_ms), length, at: 0, wait_for_input: false, bypassed: false };
+        let next = Next {
+            song: song.clone(),
+            blend,
+            leave: frames(blend.leave_ms),
+            length,
+            at: 0,
+            wait_for_input: false,
+            bypassed: false,
+            immediate: false,
+            notify_handover: true,
+        };
         let Ok(mut mix) = s.shared.mix.lock() else { return false };
         if mix.is_mixing() {
             return false;
@@ -1302,6 +1334,81 @@ impl Player {
         let out_rate = s.out_rate;
         thread::spawn(move || run_stream_producer(reader, song, out_rate, channels as u16));
         true
+    }
+
+    /// Immediately crossfades the currently playing song into `reader` on the same stream.
+    /// Returns `Err(reader)` when this output cannot host an immediate crossfade.
+    pub fn crossfade_now(
+        &self,
+        reader: StreamDecoder,
+        duration_ms: u64,
+        length_ms: u64,
+    ) -> Result<(), StreamDecoder> {
+        let PlayerInner::Stream(s) = &self.inner else {
+            return Err(reader);
+        };
+        if self.is_lost() || length_ms == 0 || reader.rate > s.out_rate * 5 / 4 {
+            return Err(reader);
+        }
+        let duration_ms = if duration_ms == 0 {
+            reader.duration_ms
+        } else {
+            duration_ms
+        };
+        let fade_ms = if duration_ms > 0 {
+            length_ms.min(duration_ms / 2).max(1)
+        } else {
+            length_ms
+        };
+        let out_rate = s.out_rate;
+        let length = (fade_ms * u64::from(out_rate) / 1000).max(1);
+        let Ok(mut mix) = s.shared.mix.lock() else {
+            return Err(reader);
+        };
+        let channels = mix.channels;
+        if let Some(prev) = mix.next.take() {
+            if prev.at > 0 || prev.immediate {
+                std::mem::replace(&mut mix.song, prev.song).stop();
+            } else {
+                prev.song.stop();
+            }
+        }
+        if let Ok(mut q) = mix.song.queue.lock() {
+            q.phrase = None;
+        }
+        let song = Arc::new(Song::new(out_rate, channels, duration_ms, reader.loudness));
+        if let Ok(mut q) = song.queue.lock() {
+            q.tempo = Tempo::normal(0);
+            q.generation = 1;
+        }
+        let blend = Blend {
+            leave_ms: 0,
+            enter_ms: 0,
+            length_ms: fade_ms,
+            speed: 1.,
+            volume: crate::mix::VolumeBlend::Smooth,
+            ..Default::default()
+        };
+        mix.next = Some(Next {
+            song: song.clone(),
+            blend,
+            leave: 0,
+            length,
+            at: 0,
+            wait_for_input: false,
+            bypassed: false,
+            immediate: true,
+            notify_handover: false,
+        });
+        mix.edits += 1;
+        s.shared.position_out.store(0, Ordering::Release);
+        s.shared.finished.store(false, Ordering::Relaxed);
+        s.shared.playing.store(true, Ordering::Relaxed);
+        s.shared.mixing.store(true, Ordering::Release);
+        drop(mix);
+        self.stream().set_paused(false);
+        thread::spawn(move || run_stream_producer(reader, song, out_rate, channels as u16));
+        Ok(())
     }
 
     /// Whether a cued blend can start even when it has no lead-in.
@@ -1953,7 +2060,17 @@ mod blends {
         out
     }
     fn next(song: Arc<Song>, blend: Blend) -> Next {
-        Next { song, blend, leave: 44_100, length: 22_050, at: 0, wait_for_input: false, bypassed: false }
+        Next {
+            song,
+            blend,
+            leave: 44_100,
+            length: 22_050,
+            at: 0,
+            wait_for_input: false,
+            bypassed: false,
+            immediate: false,
+            notify_handover: true,
+        }
     }
 
     #[test]

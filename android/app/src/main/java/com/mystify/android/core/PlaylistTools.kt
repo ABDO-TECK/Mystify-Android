@@ -18,6 +18,26 @@ data class PlaylistSortOption(
     val ascending: Boolean = true,
 )
 
+/**
+ * 3-state sort cycle matching upstream Mystify v0.9.10–v0.9.12:
+ * clicking an unselected key sorts ascending; clicking again sorts descending;
+ * clicking a third time resets back to [PlaylistSortKey.CUSTOM].
+ */
+fun cycleSortOption(current: PlaylistSortOption, tappedKey: PlaylistSortKey): PlaylistSortOption {
+    if (tappedKey == PlaylistSortKey.CUSTOM) {
+        return if (current.key == PlaylistSortKey.CUSTOM) {
+            current.copy(ascending = !current.ascending)
+        } else {
+            PlaylistSortOption(key = PlaylistSortKey.CUSTOM, ascending = true)
+        }
+    }
+    return when {
+        current.key != tappedKey -> PlaylistSortOption(key = tappedKey, ascending = true)
+        current.ascending -> current.copy(ascending = false)
+        else -> PlaylistSortOption(key = PlaylistSortKey.CUSTOM, ascending = true)
+    }
+}
+
 data class PlaylistStatsSummary(
     val trackCount: Int,
     val uniqueArtists: Int,

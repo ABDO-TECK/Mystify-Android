@@ -67,6 +67,10 @@ pub(crate) struct Engine {
     pub(crate) preview_holds_main: bool,
     /// True once `reset_track` or `follow_blend` has actually started playing a track in the current session.
     pub(crate) pitch_track_started: bool,
+    /// Crossfade immediately on manual skip / track selection when crossfade is on.
+    pub(crate) manual_crossfade: bool,
+    /// Keep `self.player` alive across the pending load so the next track can crossfade into it.
+    pub(crate) keep_player_for_crossfade: bool,
 }
 
 impl Engine {
@@ -117,6 +121,8 @@ impl Engine {
             preview: None,
             preview_holds_main: false,
             pitch_track_started: false,
+            manual_crossfade: false,
+            keep_player_for_crossfade: false,
         }
     }
 
@@ -473,6 +479,7 @@ impl Engine {
     }
 
     pub(crate) fn fade_player(&mut self) {
+        self.keep_player_for_crossfade = false;
         // The next track can load while the old one fades out.
         let next = self.pending.as_ref().filter(|t| t.narration.is_none());
         if let Some(uri) = next.map(|t| t.uri.clone()) {
@@ -487,6 +494,34 @@ impl Engine {
             player.fade_out(Duration::from_millis(190));
         }
         self.end_blend();
+    }
+
+    pub(crate) fn can_manual_crossfade(&self) -> bool {
+        self.manual_crossfade
+            && self.queue.crossfade_ms > 0
+            && !self.casting
+            && self.state.is_playing()
+            && self.player.is_some()
+            && self.pending_seek.is_none()
+            && self.pending.as_ref().is_some_and(|t| t.narration.is_none())
+    }
+
+    pub(crate) fn prepare_manual_crossfade(&mut self) {
+        if let Some(uri) = self.pending.as_ref().filter(|t| t.narration.is_none()).map(|t| t.uri.clone()) {
+            self.start_load(&uri);
+        }
+        if self.state.ab_repeat_available || self.state.ab_repeat != AbRepeat::Off {
+            self.state.ab_repeat_available = false;
+            self.state.ab_repeat.clear();
+            self.publish();
+        }
+        self.coming = None;
+        self.bypassed_from = None;
+        self.state.mixing_from = None;
+        if let Some(player) = &self.player {
+            let _ = player.drop_next();
+        }
+        self.keep_player_for_crossfade = true;
     }
 
     /// How long the player bar shows for a song: cut at the point where a mix takes over, so
@@ -738,6 +773,10 @@ impl Engine {
     }
 
     pub(crate) fn fail(&mut self, message: String) {
+        self.keep_player_for_crossfade = false;
+        if self.player.is_some() {
+            self.fade_player();
+        }
         self.state.ab_repeat_available = false;
         self.state.ab_repeat.clear();
         self.state.audio_loading = false;
@@ -925,6 +964,34 @@ impl Engine {
 
     pub(crate) fn play_stream(&mut self, track: Track, format: u32, audio: StreamDecoder) {
         let sample_rate = audio.sample_rate();
+        let keep = std::mem::take(&mut self.keep_player_for_crossfade);
+        let audio = if keep
+            && self.manual_crossfade
+            && self.queue.crossfade_ms > 0
+            && self.pending_seek.is_none()
+        {
+            if let Some(existing) = self.player.take() {
+                match existing.crossfade_now(audio, track.duration_ms, self.queue.crossfade_ms) {
+                    Ok(()) => {
+                        self.start_output(Ok(existing), track.duration_ms, format, sample_rate);
+                        return;
+                    }
+                    Err(audio) => {
+                        existing.fade_out(Duration::from_millis(190));
+                        drop(existing);
+                        self.end_blend();
+                        audio
+                    }
+                }
+            } else {
+                audio
+            }
+        } else {
+            if self.player.is_some() {
+                self.fade_player();
+            }
+            audio
+        };
         let output = AudioOutput::play_decoder(
             audio, track.duration_ms, self.output.as_deref(), self.eq.clone(), self.state.volume * self.sleep_gain, &stream_title(&track),
         );
@@ -955,6 +1022,7 @@ impl Engine {
         self.state.audio_loading = false;
         self.state.playing = true;
         self.state.paused = false;
+        self.state.mixing = player.is_mixing();
         self.state.position_ms = 0;
         self.state.duration_ms = shown_ms;
         // Actual playable outputs share the existing seek API, regardless of source.
@@ -984,9 +1052,12 @@ impl Engine {
             self.state.from_context = self.queue.started(track, self.sessions.once.is_some());
         }
         self.publish();
+        let was_mixing = player.is_mixing();
         self.player = Some(player);
         self.run_active(duration_ms);
-        self.end_blend();
+        if !was_mixing || self.player.is_none() {
+            self.end_blend();
+        }
     }
 
     fn reset_track(&mut self, track: &Track) {
@@ -1030,6 +1101,10 @@ impl Engine {
     /// Select the next item without opening the laptop speakers. The cast worker
     /// owns decoding and playback. Returning to the PC resumes this parked item.
     fn select_for_cast(&mut self, track: Track) {
+        self.keep_player_for_crossfade = false;
+        if self.player.is_some() {
+            self.fade_player();
+        }
         self.release_load(None);
         self.pending_seek = None;
         self.reopening_output = false;
@@ -1053,7 +1128,7 @@ impl Engine {
         }
         if self.queue.auto_advance && !self.sleep_at_end {
             let repeat = self.queue.repeat == RepeatMode::Track && self.state.now_playing.as_ref()
-                .is_some_and(|t| !self.queue.listening.is_snoozed(&t.uri));
+                .is_some_and(|t| !self.queue.is_blocked(t));
             let next = if repeat { self.state.now_playing.clone() } else { self.queue.next_track(true) };
             if let Some(track) = next {
                 self.select_for_cast(track);
@@ -1096,6 +1171,10 @@ impl Engine {
                     self.state.audio_loading = true;
                 }
                 PlayerCommand::TogglePause | PlayerCommand::SetPaused(true) => {
+                    self.keep_player_for_crossfade = false;
+                    if self.player.is_some() {
+                        self.fade_player();
+                    }
                     held = self.pending.take().or_else(|| self.state.now_playing.clone());
                     self.state.now_playing = held.clone();
                     self.state.duration_ms = held.as_ref().map_or(0, |t| t.duration_ms);
@@ -1106,6 +1185,10 @@ impl Engine {
                     interrupted = true;
                 }
                 PlayerCommand::Stop => {
+                    self.keep_player_for_crossfade = false;
+                    if self.player.is_some() {
+                        self.fade_player();
+                    }
                     self.pending = None;
                     self.pending_seek = None;
                     self.autoplay = None;
@@ -1173,7 +1256,38 @@ impl Engine {
             }
             PlayerCommand::SetLocalHistory(on) => self.set_local_history(on),
             PlayerCommand::SetSnoozes(until) => return self.set_snoozes(until),
+            PlayerCommand::SetHiddenTracks(tracks) => {
+                // A prepared handover may have started since the last published snapshot.
+                self.follow_blend();
+                self.queue.set_hidden_tracks(tracks);
+                if self.coming.as_ref().is_some_and(|song| self.queue.is_hidden(&song.track)) {
+                    if self.player.as_ref().is_none_or(|player| player.drop_next()) {
+                        self.coming = None;
+                    } else {
+                        self.follow_blend();
+                    }
+                }
+                let current = self.pending.as_ref().or(self.state.now_playing.as_ref());
+                let from_context = self.sessions.once.is_none() && if self.pending.is_some() {
+                    self.queue.from_context()
+                } else {
+                    self.state.from_context
+                };
+                if from_context && current.is_some_and(|track| self.queue.is_hidden(track))
+                    && (self.state.playing || self.state.audio_loading || self.pending.is_some())
+                {
+                    if !self.apply_meta_command(PlayerCommand::Next) {
+                        self.park_paused(self.state.position_ms);
+                        self.sync_queue_state();
+                        self.publish();
+                    }
+                    return true;
+                }
+                self.sync_queue_state();
+                self.publish();
+            }
             PlayerCommand::SetSmartCrossfade(on) => self.queue.listening.smart_crossfade = on,
+            PlayerCommand::SetManualCrossfade(on) => self.manual_crossfade = on,
             PlayerCommand::SetPauseOnDisconnect(on) => {
                 mystify_audio::playback::protect_output(on);
                 self.pause_on_disconnect = on;
@@ -1507,6 +1621,10 @@ impl Engine {
     }
 
     pub(crate) fn play_audio(&mut self, track: Track, format: u32, mut audio: DecodedAudio) {
+        self.keep_player_for_crossfade = false;
+        if self.player.is_some() {
+            self.fade_player();
+        }
         // Level DJ narration before master volume, outside music EQ/effects.
         level_narration(&mut audio.samples);
         let output = AudioOutput::play_owned(audio.samples, audio.sample_rate, audio.channels,
@@ -1633,7 +1751,11 @@ impl Engine {
                     }
                     PlayerCommand::Next => {
                         if self.apply_meta_command(PlayerCommand::Next) {
-                            self.fade_player();
+                            if self.can_manual_crossfade() {
+                                self.prepare_manual_crossfade();
+                            } else {
+                                self.fade_player();
+                            }
                             return;
                         } else if self.next_from_autoplay() {
                             return;
@@ -1662,7 +1784,11 @@ impl Engine {
                             self.pending_seek = None;
                             self.auto_skips = 0;
                             self.pending_auto = false;
-                            self.fade_player();
+                            if self.can_manual_crossfade() {
+                                self.prepare_manual_crossfade();
+                            } else {
+                                self.fade_player();
+                            }
                             return;
                         } else {
                             if let Some(player) = self.player.as_ref() {
@@ -1673,9 +1799,19 @@ impl Engine {
                         }
                     }
                     other => {
+                        let allow_crossfade = matches!(
+                            &other,
+                            PlayerCommand::PlayContext { .. }
+                                | PlayerCommand::PlayTrack(_)
+                                | PlayerCommand::PlayUpcoming(_)
+                        );
                         let changes_track = self.apply_meta_command(other);
                         if changes_track {
-                            self.fade_player();
+                            if allow_crossfade && self.can_manual_crossfade() {
+                                self.prepare_manual_crossfade();
+                            } else {
+                                self.fade_player();
+                            }
                             return;
                         }
                     }
@@ -1778,7 +1914,7 @@ impl Engine {
                 }
                 // Repeat-one restarts in place.
                 if self.queue.auto_advance && self.queue.repeat == RepeatMode::Track
-                    && !self.state.now_playing.as_ref().is_some_and(|t| self.queue.listening.is_snoozed(&t.uri)) {
+                    && !self.state.now_playing.as_ref().is_some_and(|t| self.queue.is_blocked(t)) {
                     let _ = player.seek_ms(0);
                     player.resume();
                     self.state.position_ms = 0;
@@ -1913,9 +2049,15 @@ impl Engine {
             self.fail("Audio output error: the output device keeps disconnecting".into());
             return;
         }
-        // Mostly it was a restart, which takes the server a moment.
+        // First disconnect (e.g. Bluetooth turned off) switches over almost immediately;
+        // only back off if the output keeps vanishing repeatedly.
         if !cfg!(test) {
-            std::thread::sleep(Duration::from_secs(1));
+            let wait_ms = match self.device_losses.len() {
+                1 => 60,
+                2 => 250,
+                _ => 750,
+            };
+            std::thread::sleep(Duration::from_millis(wait_ms));
         }
         self.pending = self.state.now_playing.clone();
         self.pending_auto = false;

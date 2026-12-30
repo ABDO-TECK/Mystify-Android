@@ -291,6 +291,7 @@ pub enum PlayerCommand {
     EndClips,
     SetShuffleMode(ShuffleMode),
     SetSmartCrossfade(bool),
+    SetManualCrossfade(bool),
     SetPauseOnDisconnect(bool),
     SetKeepQueue(bool),
     /// Temporary multiplier, independent of the user's saved volume.
@@ -299,6 +300,8 @@ pub enum PlayerCommand {
     SleepAtEnd(bool),
     /// Track URI to expiration in Unix seconds.
     SetSnoozes(HashMap<String, u64>),
+    /// Playlist URI to hidden track URIs. Also suppresses queued copies while that context plays.
+    SetHiddenTracks(HashMap<String, HashSet<String>>),
     /// Most recent first.
     SetRecentTracks(Vec<String>),
     /// Whether local recency tracking (used by Fresh shuffle) is enabled.

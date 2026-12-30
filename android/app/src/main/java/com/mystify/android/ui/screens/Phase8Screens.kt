@@ -95,6 +95,10 @@ import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.CastSessionStatus
 import com.mystify.android.core.CastSpeaker
 import com.mystify.android.core.ConnectDevice
+import com.mystify.android.core.CoverShapeStyle
+import com.mystify.android.core.DynamicAccentScope
+import com.mystify.android.core.VisualizerPalette
+import com.mystify.android.core.VisualizerStyle
 import com.mystify.android.core.CrashReportEntry
 import com.mystify.android.core.CrashReporter
 import com.mystify.android.core.JamSessionInfo
@@ -1307,8 +1311,12 @@ fun SettingsHubScreen(
     activeSkin: MystifySkin,
     audioQuality: AudioQualityOption,
     dynamicAccentEnabled: Boolean,
+    dynamicAccentScope: DynamicAccentScope = DynamicAccentScope.WHOLE_APP,
+    coverShapeStyle: CoverShapeStyle = CoverShapeStyle.ROUNDED,
     canvasEnabled: Boolean,
     visualizerEnabled: Boolean,
+    visualizerStyle: VisualizerStyle = VisualizerStyle.BARS,
+    visualizerPalette: VisualizerPalette = VisualizerPalette.COVER,
     activeDeviceLabel: String,
     eqSummary: String,
     activeLanguageTag: String,
@@ -1321,8 +1329,12 @@ fun SettingsHubScreen(
     onOpenCast: () -> Unit,
     onOpenPlugins: () -> Unit,
     onDynamicAccentChange: (Boolean) -> Unit,
+    onDynamicAccentScopeChange: (DynamicAccentScope) -> Unit = {},
+    onCoverShapeStyleChange: (CoverShapeStyle) -> Unit = {},
     onCanvasChange: (Boolean) -> Unit,
     onVisualizerChange: (Boolean) -> Unit,
+    onVisualizerStyleChange: (VisualizerStyle) -> Unit = {},
+    onVisualizerPaletteChange: (VisualizerPalette) -> Unit = {},
     onSelectLanguage: (String) -> Unit,
     onCheckUpdates: () -> Unit = {},
     updateChecking: Boolean = false,
@@ -1536,6 +1548,44 @@ fun SettingsHubScreen(
                             checked = dynamicAccentEnabled,
                             onCheckedChange = onDynamicAccentChange,
                         )
+                        if (dynamicAccentEnabled) {
+                            Text(
+                                text = stringResource(R.string.p96_accent_scope_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.muted,
+                            )
+                            LiquidGlassSegmented(
+                                options = listOf(
+                                    stringResource(R.string.p96_accent_whole_app),
+                                    stringResource(R.string.p96_accent_now_playing),
+                                ),
+                                selectedIndex = if (dynamicAccentScope == DynamicAccentScope.WHOLE_APP) 0 else 1,
+                                onSelect = { idx ->
+                                    onDynamicAccentScopeChange(
+                                        if (idx == 0) DynamicAccentScope.WHOLE_APP else DynamicAccentScope.NOW_PLAYING_ONLY
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.p96_cover_shape_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.muted,
+                        )
+                        LiquidGlassSegmented(
+                            options = listOf(
+                                stringResource(R.string.p96_cover_rounded),
+                                stringResource(R.string.p96_cover_circle),
+                            ),
+                            selectedIndex = if (coverShapeStyle == CoverShapeStyle.ROUNDED) 0 else 1,
+                            onSelect = { idx ->
+                                onCoverShapeStyleChange(
+                                    if (idx == 0) CoverShapeStyle.ROUNDED else CoverShapeStyle.CIRCLE
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         ToggleSettingRow(
                             icon = Icons.Rounded.Movie,
                             title = stringResource(R.string.canvas_toggle_title),
@@ -1565,6 +1615,40 @@ fun SettingsHubScreen(
                             checked = visualizerEnabled,
                             onCheckedChange = onVisualizerChange,
                         )
+                        if (visualizerEnabled) {
+                            Text(
+                                text = stringResource(R.string.p96_vis_style_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.muted,
+                            )
+                            LiquidGlassSegmented(
+                                options = listOf(
+                                    stringResource(R.string.p96_vis_bars),
+                                    stringResource(R.string.p96_vis_wave),
+                                    stringResource(R.string.p96_vis_mirror),
+                                    stringResource(R.string.p96_vis_ring),
+                                ),
+                                selectedIndex = VisualizerStyle.entries.indexOf(visualizerStyle),
+                                onSelect = { idx -> onVisualizerStyleChange(VisualizerStyle.entries[idx]) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = stringResource(R.string.p96_vis_palette_title),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.muted,
+                            )
+                            LiquidGlassSegmented(
+                                options = listOf(
+                                    stringResource(R.string.p96_pal_cover),
+                                    stringResource(R.string.p96_pal_white),
+                                    stringResource(R.string.p96_pal_rainbow),
+                                    stringResource(R.string.p96_pal_sunset),
+                                ),
+                                selectedIndex = VisualizerPalette.entries.indexOf(visualizerPalette),
+                                onSelect = { idx -> onVisualizerPaletteChange(VisualizerPalette.entries[idx]) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }

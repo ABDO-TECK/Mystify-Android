@@ -2130,6 +2130,8 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSetTran
             auth.player
                 .send(PlayerCommand::SetSmartCrossfade(cfg.smart_crossfade));
             auth.player
+                .send(PlayerCommand::SetManualCrossfade(cfg.manual_crossfade));
+            auth.player
                 .set_level(cfg.normalize_lufs.filter(|v| v.is_finite()));
             Some(serde_json::json!({ "ok": true }).to_string())
         })

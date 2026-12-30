@@ -59,7 +59,11 @@ import com.mystify.android.core.UpdateOffer
 import com.mystify.android.core.UpdateProgress
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.CatalogCard
+import com.mystify.android.core.CoverShapeStyle
+import com.mystify.android.core.DynamicAccentScope
 import com.mystify.android.core.EqSettings
+import com.mystify.android.core.VisualizerPalette
+import com.mystify.android.core.VisualizerStyle
 import com.mystify.android.core.HistoryStore
 import com.mystify.android.core.KeystoreManager
 import com.mystify.android.core.LibraryItemData
@@ -198,8 +202,12 @@ class MainActivity : ComponentActivity() {
         val initialGlassOpacity = prefs.getFloat("glass_opacity", 1f).coerceIn(0.4f, 1.4f)
         val initialLanguageTag = prefs.getString("app_language", "").orEmpty()
         val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
+        val initialDynamicAccentScope = DynamicAccentScope.fromId(prefs.getString("dynamic_accent_scope", null))
+        val initialCoverShapeStyle = CoverShapeStyle.fromId(prefs.getString("cover_shape_style", null))
         val initialCanvasEnabled = prefs.getBoolean("canvas_enabled", true)
         val initialVisualizerEnabled = prefs.getBoolean("visualizer_enabled", true)
+        val initialVisualizerStyle = VisualizerStyle.fromId(prefs.getString("visualizer_style", null))
+        val initialVisualizerPalette = VisualizerPalette.fromId(prefs.getString("visualizer_palette", null))
         val initialPerDeviceEq = prefs.getBoolean("per_device_eq", true)
         val initialTransitions = TransitionsSettings.parse(prefs.getString("transitions_json", null))
         val initialDevice = currentActiveOutputDevice(applicationContext)
@@ -220,8 +228,12 @@ class MainActivity : ComponentActivity() {
             val pluginStore = remember { PluginStore(File(applicationContext.filesDir, "plugins.json")) }
             var plugins by remember { mutableStateOf(pluginStore.load()) }
             var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
+            var dynamicAccentScope by remember { mutableStateOf(initialDynamicAccentScope) }
+            var coverShapeStyle by remember { mutableStateOf(initialCoverShapeStyle) }
             var canvasEnabled by remember { mutableStateOf(initialCanvasEnabled) }
             var visualizerEnabled by remember { mutableStateOf(initialVisualizerEnabled) }
+            var visualizerStyle by remember { mutableStateOf(initialVisualizerStyle) }
+            var visualizerPalette by remember { mutableStateOf(initialVisualizerPalette) }
             var perDeviceEqEnabled by remember { mutableStateOf(initialPerDeviceEq) }
             var eqSettings by remember { mutableStateOf(initialEq) }
             var appliedPreampDb by remember { mutableFloatStateOf(0f) }
@@ -839,7 +851,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val dynamicAccentColor = if (dynamicAccentEnabled) snapshot.nowPlaying?.color else null
+            val dynamicAccentColor = if (dynamicAccentEnabled && dynamicAccentScope == DynamicAccentScope.WHOLE_APP) {
+                snapshot.nowPlaying?.color
+            } else {
+                null
+            }
             val activeGalleryTheme = findGalleryTheme(selectedGalleryId)
             val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
             val mergedCssText = remember(customCss, plugins, currentHour) {
@@ -1145,8 +1161,12 @@ class MainActivity : ComponentActivity() {
                                         activeSkin = activeSkin,
                                         audioQuality = audioQuality,
                                         dynamicAccentEnabled = dynamicAccentEnabled,
+                                        dynamicAccentScope = dynamicAccentScope,
+                                        coverShapeStyle = coverShapeStyle,
                                         canvasEnabled = canvasEnabled,
                                         visualizerEnabled = visualizerEnabled,
+                                        visualizerStyle = visualizerStyle,
+                                        visualizerPalette = visualizerPalette,
                                         activeDeviceLabel = activeDevice.label,
                                         eqSummary = if (eqSettings.enabled) eqSettings.presetName else getString(R.string.p94_eq_off),
                                         activeLanguageTag = activeLanguageTag,
@@ -1170,6 +1190,14 @@ class MainActivity : ComponentActivity() {
                                             dynamicAccentEnabled = it
                                             persistAppearance(activeSkin, selectedPresetId, it)
                                         },
+                                        onDynamicAccentScopeChange = { scopeOpt ->
+                                            dynamicAccentScope = scopeOpt
+                                            prefs.edit().putString("dynamic_accent_scope", scopeOpt.id).apply()
+                                        },
+                                        onCoverShapeStyleChange = { shapeOpt ->
+                                            coverShapeStyle = shapeOpt
+                                            prefs.edit().putString("cover_shape_style", shapeOpt.id).apply()
+                                        },
                                         onCanvasChange = {
                                             canvasEnabled = it
                                             prefs.edit().putBoolean("canvas_enabled", it).apply()
@@ -1177,6 +1205,14 @@ class MainActivity : ComponentActivity() {
                                         onVisualizerChange = {
                                             visualizerEnabled = it
                                             prefs.edit().putBoolean("visualizer_enabled", it).apply()
+                                        },
+                                        onVisualizerStyleChange = { st ->
+                                            visualizerStyle = st
+                                            prefs.edit().putString("visualizer_style", st.id).apply()
+                                        },
+                                        onVisualizerPaletteChange = { pal ->
+                                            visualizerPalette = pal
+                                            prefs.edit().putString("visualizer_palette", pal.id).apply()
                                         },
                                         onSelectLanguage = { tag ->
                                             if (tag != activeLanguageTag) {
@@ -1317,6 +1353,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenStage = { stageOpen = true },
                                         onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
                                         onNext = { dispatchPlayerCommand("next", 0L) },
+                                        coverShapeStyle = coverShapeStyle,
                                     )
                                 }
                                 if (!useRail) {
@@ -1361,13 +1398,21 @@ class MainActivity : ComponentActivity() {
                             readyApk = readyUpdateApk,
                             errorMessage = updateError,
                             onStartDownload = {
-                                val currentOffer = updateOffer ?: return@LiquidGlassUpdateSheet
+                                var targetOffer = updateOffer ?: return@LiquidGlassUpdateSheet
                                 updateDownloading = true
                                 updateError = null
                                 scope.launch {
+                                    // Re-check for a newer release before downloading so users jump straight to latest.
+                                    val fresh = AppUpdater.checkForBetaUpdate(applicationContext)
+                                    val freshOffer = fresh.offer
+                                    if (fresh.hasUpdate && freshOffer != null && freshOffer.versionCode > targetOffer.versionCode) {
+                                        targetOffer = freshOffer
+                                        updateOffer = freshOffer
+                                        showToast(getString(R.string.p96_update_switched))
+                                    }
                                     val result = AppUpdater.downloadAndVerifyUpdate(
                                         context = applicationContext,
-                                        offer = currentOffer,
+                                        offer = targetOffer,
                                     ) { p -> updateProgress = p }
                                     updateDownloading = false
                                     result.onSuccess { apk ->
@@ -1525,11 +1570,22 @@ class MainActivity : ComponentActivity() {
                             animationSpec = MystifySprings.smooth(),
                         ),
                     ) {
+                        MystifyTheme(
+                            skin = activeSkin,
+                            preset = activePreset,
+                            dynamicAccentColor = if (dynamicAccentEnabled) snapshot.nowPlaying?.color else null,
+                            galleryTheme = activeGalleryTheme,
+                            cssOverrides = cssOverrides,
+                            glassOpacityScale = glassOpacity,
+                        ) {
                         StageScreen(
                             snapshot = snapshot,
                             audioQuality = audioQuality,
                             canvasEnabled = canvasEnabled,
                             visualizerEnabled = visualizerEnabled,
+                            visualizerStyle = visualizerStyle,
+                            visualizerPalette = visualizerPalette,
+                            coverShapeStyle = coverShapeStyle,
                             showFurigana = showFurigana,
                             showRomanization = showRomanization,
                             lyricsOffsetMs = currentLyricsOffsetMs,
@@ -1575,6 +1631,7 @@ class MainActivity : ComponentActivity() {
                             onTransitionsChange = { updated -> applyAndPersistTransitions(updated) },
                             onSetSleepTimer = { mode -> sleepTimer = mode },
                         )
+                        }
                     }
                 } else {
                     LoginScreen(
