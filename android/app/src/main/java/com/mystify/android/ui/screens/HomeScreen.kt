@@ -155,15 +155,6 @@ fun HomeScreen(
                     }
                 }
 
-                if (data?.cached == true) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.cached_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.faint,
-                    )
-                }
-
                 if (!data?.chips.isNullOrEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(

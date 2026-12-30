@@ -91,6 +91,7 @@ import androidx.core.content.FileProvider
 import com.mystify.android.BuildConfig
 import com.mystify.android.R
 import com.mystify.android.core.APP_LANGUAGES
+import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.CastSessionStatus
 import com.mystify.android.core.CastSpeaker
 import com.mystify.android.core.ConnectDevice
@@ -104,6 +105,7 @@ import com.mystify.android.core.mergeActivePluginCss
 import com.mystify.android.playback.StatsCardRenderer
 import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.LiquidGlassModal
+import com.mystify.android.ui.components.LiquidGlassSegmented
 import com.mystify.android.ui.components.LiquidGlassSlider
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.LiquidGlassTextField
@@ -807,7 +809,7 @@ fun CastConnectScreen(
                                     Text(dev.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         buildString {
-                                            append(if (dev.sonos) "Sonos" else "UPnP/DLNA")
+                                            append(if (dev.sonos) "Sonos" else "Speaker")
                                             if (dev.model.isNotEmpty()) append(" · ${dev.model}")
                                             if (dev.groupMembers > 1) append(" · +${dev.groupMembers - 1}")
                                         },
@@ -832,7 +834,7 @@ fun CastConnectScreen(
                                                 upnpVolume = (st.volumePercent / 100f).coerceIn(0f, 1f)
                                                 onShowMessage(castingMsg)
                                             } else {
-                                                onShowMessage(st.error ?: "UPnP cast failed")
+                                                onShowMessage(st.error ?: "Could not connect to speaker")
                                             }
                                         }
                                     }
@@ -1152,7 +1154,7 @@ fun PluginsScreen(
                                     name = name.trim(),
                                     version = "1.0.0",
                                     author = "Custom",
-                                    description = description.trim().ifEmpty { "Custom CSS hook plugin" },
+                                    description = description.trim().ifEmpty { "Custom style extension" },
                                     enabled = true,
                                     builtIn = false,
                                     cssHook = cssHook.trim(),
@@ -1289,20 +1291,21 @@ fun PluginsScreen(
 }
 
 // ---------------------------------------------------------------------------
-// 4. Searchable Settings Hub (7 Segmented Categories + 12 Languages + Crash Logs)
+// 4. Clean Organized Settings Hub (Appearance, Audio, Connections, Language, About)
 
 private enum class SettingsTab(val labelRes: Int) {
     ALL(R.string.filter_all),
     APPEARANCE(R.string.p8_tab_appearance),
     AUDIO(R.string.p8_tab_audio),
-    DEVICES(R.string.p8_tab_devices),
-    PLUGINS(R.string.p8_tab_plugins),
+    CONNECTIONS(R.string.p94_tab_connections),
     LANGUAGE(R.string.p8_tab_language),
-    DIAGNOSTICS(R.string.p8_tab_diagnostics),
+    ABOUT(R.string.p94_tab_about),
 }
 
 @Composable
 fun SettingsHubScreen(
+    activeSkin: MystifySkin,
+    audioQuality: AudioQualityOption,
     dynamicAccentEnabled: Boolean,
     canvasEnabled: Boolean,
     visualizerEnabled: Boolean,
@@ -1310,9 +1313,10 @@ fun SettingsHubScreen(
     eqSummary: String,
     activeLanguageTag: String,
     enabledPluginsCount: Int,
-    coreVersion: String?,
     bottomPadding: Dp,
     onBack: () -> Unit,
+    onSkinChange: (MystifySkin) -> Unit,
+    onSelectQuality: (AudioQualityOption) -> Unit,
     onOpenThemeStudio: () -> Unit,
     onOpenCast: () -> Unit,
     onOpenPlugins: () -> Unit,
@@ -1326,13 +1330,10 @@ fun SettingsHubScreen(
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var query by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf(SettingsTab.ALL) }
-    var playplayChecking by remember { mutableStateOf(false) }
-    var playplayStatus by remember { mutableStateOf<String?>(null) }
-    var playplayOk by remember { mutableStateOf<Boolean?>(null) }
+    var showQualityModal by remember { mutableStateOf(false) }
     var crashReports by remember { mutableStateOf<List<CrashReportEntry>>(emptyList()) }
     var expandedCrash by remember { mutableStateOf<CrashReportEntry?>(null) }
 
@@ -1345,6 +1346,59 @@ fun SettingsHubScreen(
         val tabMatch = selectedTab == SettingsTab.ALL || selectedTab == tab
         if (!tabMatch) return false
         return q.isEmpty() || keywords.contains(q)
+    }
+
+    if (showQualityModal) {
+        LiquidGlassModal(
+            onDismissRequest = { showQualityModal = false },
+            title = {
+                Text(
+                    stringResource(R.string.audio_quality_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+            },
+            buttons = {
+                MystifyGlassButton(
+                    label = stringResource(R.string.cancel),
+                    onClick = { showQualityModal = false },
+                    style = GlassButtonStyle.Glass,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AudioQualityOption.entries.forEach { opt ->
+                    val selected = opt == audioQuality
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(SquircleShape(14.dp))
+                            .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.05f))
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) colors.accent else Color.Transparent,
+                                shape = SquircleShape(14.dp),
+                            )
+                            .clickable {
+                                onSelectQuality(opt)
+                                showQualityModal = false
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(opt.label, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                            Text(opt.detail, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                        }
+                        if (selected) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.accent)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     expandedCrash?.let { report ->
@@ -1376,7 +1430,7 @@ fun SettingsHubScreen(
                                 val out = File(dir, report.filename)
                                 out.writeText(report.content)
                                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
-                                StatsCardRenderer.shareFileUri(context, uri, "text/plain", "Crash Report")
+                                StatsCardRenderer.shareFileUri(context, uri, "text/plain", "Issue Report")
                             }
                         },
                         style = GlassButtonStyle.Prominent,
@@ -1400,7 +1454,7 @@ fun SettingsHubScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         Phase8TopBar(
             title = stringResource(R.string.p8_settings_title),
-            subtitle = "Mystify v${BuildConfig.VERSION_NAME}",
+            subtitle = null,
             onBack = onBack,
         )
 
@@ -1454,10 +1508,21 @@ fun SettingsHubScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Appearance
-            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery css accent color dynamic canvas glass appearance")) {
+            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery accent color dynamic canvas glass appearance flat style")) {
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionHeading(Icons.Rounded.Palette, stringResource(R.string.p8_tab_appearance))
+                        LiquidGlassSegmented(
+                            options = listOf(
+                                stringResource(R.string.skin_liquid_glass),
+                                stringResource(R.string.skin_mystify_flat),
+                            ),
+                            selectedIndex = if (activeSkin == MystifySkin.LIQUID_GLASS) 0 else 1,
+                            onSelected = { idx ->
+                                onSkinChange(if (idx == 0) MystifySkin.LIQUID_GLASS else MystifySkin.MYSTIFY_FLAT)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         LauncherRow(
                             icon = Icons.Rounded.AutoAwesome,
                             title = stringResource(R.string.p8_theme_studio_title),
@@ -1482,11 +1547,17 @@ fun SettingsHubScreen(
                 }
             }
 
-            // Audio
-            if (showSection(SettingsTab.AUDIO, "audio eq visualizer fft sound studio output device")) {
+            // Playback & Audio
+            if (showSection(SettingsTab.AUDIO, "audio eq visualizer sound quality streaming output device playback")) {
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionHeading(Icons.Rounded.GraphicEq, stringResource(R.string.p8_tab_audio))
+                        LauncherRow(
+                            icon = Icons.Rounded.VolumeUp,
+                            title = stringResource(R.string.audio_quality_title),
+                            subtitle = "${audioQuality.label} · ${audioQuality.detail}",
+                            onClick = { showQualityModal = true },
+                        )
                         ToggleSettingRow(
                             icon = Icons.Rounded.GraphicEq,
                             title = stringResource(R.string.visualizer_toggle_title),
@@ -1498,26 +1569,17 @@ fun SettingsHubScreen(
                 }
             }
 
-            // Devices & Cast
-            if (showSection(SettingsTab.DEVICES, "cast connect sonos upnp dlna speaker devices lan")) {
+            // Devices & Extensions
+            if (showSection(SettingsTab.CONNECTIONS, "cast connect sonos speaker devices extensions themes plugins")) {
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SectionHeading(Icons.Rounded.Cast, stringResource(R.string.p8_tab_devices))
+                        SectionHeading(Icons.Rounded.Cast, stringResource(R.string.p94_tab_connections))
                         LauncherRow(
                             icon = Icons.Rounded.Devices,
                             title = stringResource(R.string.p8_cast_title),
                             subtitle = stringResource(R.string.p8_cast_subtitle),
                             onClick = onOpenCast,
                         )
-                    }
-                }
-            }
-
-            // Plugins
-            if (showSection(SettingsTab.PLUGINS, "plugins sandbox hooks amoled daylight extensions css")) {
-                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SectionHeading(Icons.Rounded.Extension, stringResource(R.string.p8_tab_plugins))
                         LauncherRow(
                             icon = Icons.Rounded.Extension,
                             title = stringResource(R.string.p8_plugins_title),
@@ -1528,8 +1590,8 @@ fun SettingsHubScreen(
                 }
             }
 
-            // 12-Language Picker
-            if (showSection(SettingsTab.LANGUAGE, "language locale arabic english spanish french german portuguese italian russian japanese korean chinese turkish rtl")) {
+            // Language Picker
+            if (showSection(SettingsTab.LANGUAGE, "language locale arabic english spanish french german portuguese italian russian japanese korean chinese turkish")) {
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         SectionHeading(Icons.Rounded.Language, stringResource(R.string.p8_language_title))
@@ -1550,7 +1612,7 @@ fun SettingsHubScreen(
                                     Text(lang.nativeName, style = MaterialTheme.typography.bodyLarge, color = colors.text)
                                     if (lang.englishName != lang.nativeName) {
                                         Text(
-                                            text = lang.englishName + if (lang.isRtl) " · RTL" else "",
+                                            text = lang.englishName,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.muted,
                                         )
@@ -1565,94 +1627,52 @@ fun SettingsHubScreen(
                 }
             }
 
-            // Diagnostics & Crash Reporter
-            if (showSection(SettingsTab.DIAGNOSTICS, "diagnostics update beta delta crash log report rust playplay keystore version security")) {
+            // About & Updates (clean end-user view)
+            if (showSection(SettingsTab.ABOUT, "update version about help support report")) {
+                val clearedMsg = stringResource(R.string.p94_issue_reports_cleared)
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHeading(Icons.Rounded.Memory, stringResource(R.string.p8_tab_diagnostics))
+                        SectionHeading(Icons.Rounded.AutoAwesome, stringResource(R.string.p94_tab_about))
                         LauncherRow(
                             icon = Icons.Rounded.AutoAwesome,
                             title = if (updateChecking) stringResource(R.string.p9_checking_updates) else stringResource(R.string.p9_check_updates),
-                            subtitle = "Mystify v${BuildConfig.VERSION_NAME} · Beta Channel Lock",
+                            subtitle = "Mystify ${BuildConfig.VERSION_NAME}",
                             onClick = { if (!updateChecking) onCheckUpdates() },
                         )
-                        InfoPairRow(Icons.Rounded.Lock, stringResource(R.string.keystore_status_label), stringResource(R.string.keystore_status_ok), colors.success)
-                        InfoPairRow(Icons.Rounded.VerifiedUser, stringResource(R.string.rust_core_title), coreVersion ?: stringResource(R.string.rust_core_fallback), if (coreVersion != null) colors.text else colors.danger)
+                        InfoPairRow(
+                            icon = Icons.Rounded.VerifiedUser,
+                            label = stringResource(R.string.p94_app_version),
+                            value = BuildConfig.VERSION_NAME,
+                            valueColor = colors.text,
+                        )
 
-                        val passedLabel = stringResource(R.string.playplay_ok)
-                        val failedLabel = stringResource(R.string.playplay_fail)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(colors.accent)
-                                    .clickable(enabled = !playplayChecking) {
-                                        playplayChecking = true
-                                        scope.launch {
-                                            val res = MystifyNative.verifyPlayPlay()
-                                            playplayOk = res.ok
-                                            playplayStatus = if (res.ok) "$passedLabel (${res.detail ?: "PlayPlay v5"})" else "$failedLabel: ${res.error ?: ""}"
-                                            playplayChecking = false
-                                        }
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                        if (crashReports.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                if (playplayChecking) CircularProgressIndicator(color = colors.ink, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                                else Text(stringResource(R.string.verify_playplay), style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                            }
-                            if (playplayStatus != null) {
-                                Text(
-                                    text = playplayStatus!!,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (playplayOk == true) colors.success else colors.danger,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                LauncherRow(
+                                    icon = Icons.Rounded.BugReport,
+                                    title = stringResource(R.string.p94_share_issue_report),
+                                    subtitle = crashReports.first().timestampLabel,
+                                    onClick = { expandedCrash = crashReports.first() },
                                 )
                             }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            SectionHeading(Icons.Rounded.BugReport, stringResource(R.string.p8_crash_reports_title))
-                            if (crashReports.isNotEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.p7_clear_history),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.danger,
-                                    modifier = Modifier.clickable {
+                            Text(
+                                text = stringResource(R.string.p7_clear_history),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.danger,
+                                modifier = Modifier
+                                    .align(Alignment.End)
+                                    .clickable {
                                         CrashReporter.clearReports(context)
                                         crashReports = emptyList()
-                                        onShowMessage("Crash logs cleared")
-                                    },
-                                )
-                            }
-                        }
-                        if (crashReports.isEmpty()) {
-                            Text(stringResource(R.string.p8_no_crashes), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                        } else {
-                            crashReports.forEach { entry ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(SquircleShape(10.dp))
-                                        .background(colors.tone(0.05f))
-                                        .clickable { expandedCrash = entry }
-                                        .padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(entry.timestampLabel, style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowForwardIos, contentDescription = null, tint = colors.muted, modifier = Modifier.size(14.dp))
-                                }
-                            }
+                                        onShowMessage(clearedMsg)
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
                         }
                     }
                 }

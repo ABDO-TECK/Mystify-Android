@@ -378,20 +378,9 @@ fun StageScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                val badge = buildString {
-                                    if (snapshot.formatLabel.isNotEmpty()) append(snapshot.formatLabel)
-                                    if (snapshot.audioBackend.isNotEmpty()) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append(snapshot.audioBackend)
-                                    }
-                                    if (canvasEnabled && canvas?.hasCanvas == true) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append("Canvas")
-                                    }
-                                }
-                                if (badge.isNotEmpty()) {
+                                if (canvasEnabled && canvas?.hasCanvas == true) {
                                     Text(
-                                        text = badge,
+                                        text = "Canvas",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.accent,
                                         maxLines = 1,

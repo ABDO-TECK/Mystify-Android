@@ -174,14 +174,6 @@ fun LibraryScreen(
                     }
                 }
             }
-            if (library?.cached == true) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.cached_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.faint,
-                )
-            }
             Spacer(modifier = Modifier.height(12.dp))
             Row(
                 modifier = Modifier

@@ -73,6 +73,7 @@ import com.mystify.android.core.SleepTimerMode
 import com.mystify.android.core.TrackItem
 import com.mystify.android.core.TransitionsSettings
 import com.mystify.android.core.UserProfileInfo
+import com.mystify.android.core.applyOptimisticPlayerCommand
 import com.mystify.android.core.computeListeningStats
 import com.mystify.android.core.computeSleepFadeGain
 import com.mystify.android.core.mergeActivePluginCss
@@ -509,9 +510,17 @@ class MainActivity : ComponentActivity() {
                     card.uri.startsWith("spotify:show:") || card.uri.startsWith("spotify:audiobook:") ->
                         openRoute(AppRoute.Show(card.uri, card.title))
                     card.track != null || card.uri.startsWith("spotify:track:") || card.uri.startsWith("spotify:episode:") -> {
-                        scope.launch {
-                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                            MystifyNative.playTrackUri(card.track?.uri ?: card.uri)
+                        val targetUri = card.track?.uri ?: card.uri
+                        if (card.track != null) {
+                            playTrack(card.track)
+                        } else {
+                            snapshot = snapshot.copy(audioLoading = true, playing = true, paused = false)
+                            scope.launch {
+                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                MystifyNative.playTrackUri(targetUri)
+                                val refreshed = MystifyNative.playerSnapshot()
+                                if (refreshed != snapshot) snapshot = refreshed
+                            }
                         }
                     }
                 }
@@ -527,25 +536,80 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun dispatchPlayerCommand(action: String, value: Long = 0L) {
+                val prevPlaying = snapshot.playing
+                snapshot = applyOptimisticPlayerCommand(snapshot, action, value)
+                if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand(action, prevPlaying)) {
+                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                }
+                scope.launch {
+                    MystifyNative.playerCommand(action, value)
+                    delay(40L)
+                    val refreshed = MystifyNative.playerSnapshot()
+                    if (refreshed != snapshot) {
+                        snapshot = refreshed
+                    }
+                }
+            }
+
             fun playContext(uri: String, label: String, index: Int, shuffle: Boolean) {
+                val wasShuffled = snapshot.shuffle
+                snapshot = snapshot.copy(
+                    audioLoading = true,
+                    playing = true,
+                    paused = false,
+                    contextUri = uri,
+                    contextLabel = label,
+                    shuffle = if (shuffle) true else wasShuffled,
+                )
                 scope.launch {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                    if (shuffle && !snapshot.shuffle) {
+                    if (shuffle && !wasShuffled) {
                         MystifyNative.playerCommand("toggle_shuffle", 0L)
                     }
                     val res = MystifyNative.playContext(uri, label, index)
                     if (!res.ok) {
                         showToast(getString(R.string.toast_action_failed, res.error ?: ""))
                     }
+                    val refreshed = MystifyNative.playerSnapshot()
+                    if (refreshed != snapshot) snapshot = refreshed
                 }
             }
 
             fun playTrack(track: TrackItem) {
+                snapshot = snapshot.copy(
+                    hasTrack = true,
+                    nowPlaying = track,
+                    audioLoading = true,
+                    playing = true,
+                    paused = false,
+                )
                 scope.launch {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     val res = MystifyNative.playTrackUri(track.uri)
                     if (!res.ok) {
                         showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                    }
+                    val refreshed = MystifyNative.playerSnapshot()
+                    if (refreshed != snapshot) snapshot = refreshed
+                }
+            }
+
+            fun triggerUpdateCheck() {
+                if (updateChecking) return
+                updateChecking = true
+                scope.launch {
+                    val res = AppUpdater.checkForBetaUpdate(applicationContext)
+                    updateChecking = false
+                    when {
+                        res.ok && res.offer != null -> {
+                            updateOffer = res.offer
+                            readyUpdateApk = null
+                            updateError = null
+                            showUpdateSheet = true
+                        }
+                        res.ok && res.upToDate -> showToast(getString(R.string.p9_up_to_date))
+                        else -> showToast(res.error ?: getString(R.string.error_unreachable))
                     }
                 }
             }
@@ -645,7 +709,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             MystifyPlaybackService.startIfNeeded(applicationContext)
                         }
-                        delay(if (next.playing || next.audioLoading) 600L else 1800L)
+                        delay(if (stageOpen || next.playing || next.audioLoading) 250L else 1000L)
                     }
                 }
             }
@@ -746,11 +810,19 @@ class MainActivity : ComponentActivity() {
                         LocalLiquidBackdrop provides backdropState,
                     ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                    MystifyBackground(
+                    Box(
                         modifier = Modifier
-                            .then(if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier)
-                            .liquidBackdropSource(bgBackdropState),
+                            .fillMaxSize()
+                            .then(if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier),
                     ) {
+                        // Dedicated empty sibling backdrop layer so in-content glass cards
+                        // NEVER record their own ancestor GraphicsLayer (prevents Account crash).
+                        MystifyBackground(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .liquidBackdropSource(bgBackdropState),
+                        ) {}
+
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -816,6 +888,8 @@ class MainActivity : ComponentActivity() {
                                             activeMenu = MenuContext(t)
                                         },
                                         onOpenArtist = { artistUri -> openRoute(AppRoute.Artist(artistUri)) },
+                                        onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
+                                        onToggleShuffle = { dispatchPlayerCommand("toggle_shuffle", 0L) },
                                     )
                                     is AppRoute.Playlist -> PlaylistDetailScreen(
                                         uri = targetRoute.uri,
@@ -843,6 +917,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                         },
                                         onQuickDiscoverSeed = { seed -> openRoute(AppRoute.QuickDiscover(seed)) },
+                                        onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
+                                        onToggleShuffle = { dispatchPlayerCommand("toggle_shuffle", 0L) },
                                         onTrackMore = { t, pl ->
                                             ensureSavedChecked(t.uri)
                                             activeMenu = MenuContext(t, pl)
@@ -901,9 +977,12 @@ class MainActivity : ComponentActivity() {
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayTrackUri = { u ->
+                                            snapshot = snapshot.copy(audioLoading = true, playing = true, paused = false)
                                             scope.launch {
                                                 MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                                                 MystifyNative.playTrackUri(u)
+                                                val refreshed = MystifyNative.playerSnapshot()
+                                                if (refreshed != snapshot) snapshot = refreshed
                                             }
                                         },
                                     )
@@ -919,9 +998,12 @@ class MainActivity : ComponentActivity() {
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayTrackUri = { u ->
+                                            snapshot = snapshot.copy(audioLoading = true, playing = true, paused = false)
                                             scope.launch {
                                                 MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                                                 MystifyNative.playTrackUri(u)
+                                                val refreshed = MystifyNative.playerSnapshot()
+                                                if (refreshed != snapshot) snapshot = refreshed
                                             }
                                         },
                                         onClearHistory = {
@@ -990,16 +1072,27 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                     is AppRoute.Settings -> SettingsHubScreen(
+                                        activeSkin = activeSkin,
+                                        audioQuality = audioQuality,
                                         dynamicAccentEnabled = dynamicAccentEnabled,
                                         canvasEnabled = canvasEnabled,
                                         visualizerEnabled = visualizerEnabled,
                                         activeDeviceLabel = activeDevice.label,
-                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else "EQ Off",
+                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else getString(R.string.p94_eq_off),
                                         activeLanguageTag = activeLanguageTag,
                                         enabledPluginsCount = plugins.count { it.enabled },
-                                        coreVersion = coreVersion,
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
+                                        onSkinChange = {
+                                            activeSkin = it
+                                            selectedGalleryId = null
+                                            prefs.edit().remove("gallery_theme_id").apply()
+                                            persistAppearance(it, selectedPresetId, dynamicAccentEnabled)
+                                        },
+                                        onSelectQuality = { opt ->
+                                            audioQuality = opt
+                                            scope.launch { MystifyNative.setAudioQuality(opt.index) }
+                                        },
                                         onOpenThemeStudio = { openRoute(AppRoute.ThemeStudio) },
                                         onOpenCast = { openRoute(AppRoute.CastConnect()) },
                                         onOpenPlugins = { openRoute(AppRoute.Plugins) },
@@ -1022,25 +1115,7 @@ class MainActivity : ComponentActivity() {
                                                 recreate()
                                             }
                                         },
-                                        onCheckUpdates = {
-                                            if (!updateChecking) {
-                                                updateChecking = true
-                                                scope.launch {
-                                                    val res = AppUpdater.checkForBetaUpdate(applicationContext)
-                                                    updateChecking = false
-                                                    when {
-                                                        res.ok && res.offer != null -> {
-                                                            updateOffer = res.offer
-                                                            readyUpdateApk = null
-                                                            updateError = null
-                                                            showUpdateSheet = true
-                                                        }
-                                                        res.ok && res.upToDate -> showToast(getString(R.string.p9_up_to_date))
-                                                        else -> showToast(res.error ?: "Update check failed")
-                                                    }
-                                                }
-                                            }
-                                        },
+                                        onCheckUpdates = ::triggerUpdateCheck,
                                         updateChecking = updateChecking,
                                         onShowMessage = ::showToast,
                                     )
@@ -1113,42 +1188,21 @@ class MainActivity : ComponentActivity() {
                                     )
                                     MainTab.ACCOUNT -> AccountHubScreen(
                                         profile = profile,
-                                        activeSkin = activeSkin,
-                                        selectedPresetId = selectedPresetId,
-                                        dynamicAccentEnabled = dynamicAccentEnabled,
-                                        canvasEnabled = canvasEnabled,
-                                        visualizerEnabled = visualizerEnabled,
                                         activeDeviceLabel = activeDevice.label,
-                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else "EQ Off",
-                                        coreVersion = coreVersion,
+                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else getString(R.string.p94_eq_off),
+                                        updateChecking = updateChecking,
                                         bottomPadding = bottomSpace,
                                         onOpenLikedSongs = {
                                             openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
                                         },
+                                        onOpenDownloads = { openRoute(AppRoute.Downloads) },
+                                        onOpenLocalFiles = { openRoute(AppRoute.LocalFiles) },
+                                        onOpenStats = { openRoute(AppRoute.ListeningStats) },
                                         onOpenSettings = { openRoute(AppRoute.Settings) },
                                         onOpenCast = { openRoute(AppRoute.CastConnect()) },
                                         onOpenThemeStudio = { openRoute(AppRoute.ThemeStudio) },
                                         onOpenPlugins = { openRoute(AppRoute.Plugins) },
-                                        onDynamicAccentChange = {
-                                            dynamicAccentEnabled = it
-                                            persistAppearance(activeSkin, selectedPresetId, it)
-                                        },
-                                        onCanvasChange = {
-                                            canvasEnabled = it
-                                            prefs.edit().putBoolean("canvas_enabled", it).apply()
-                                        },
-                                        onVisualizerChange = {
-                                            visualizerEnabled = it
-                                            prefs.edit().putBoolean("visualizer_enabled", it).apply()
-                                        },
-                                        onSkinChange = {
-                                            activeSkin = it
-                                            persistAppearance(it, selectedPresetId, dynamicAccentEnabled)
-                                        },
-                                        onPresetSelect = {
-                                            selectedPresetId = it
-                                            persistAppearance(activeSkin, it, dynamicAccentEnabled)
-                                        },
+                                        onCheckUpdates = ::triggerUpdateCheck,
                                         onSignOut = {
                                             scope.launch {
                                                 undoJob?.cancel()
@@ -1185,16 +1239,8 @@ class MainActivity : ComponentActivity() {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
                                         onOpenStage = { stageOpen = true },
-                                        onTogglePlay = {
-                                            if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand("toggle", snapshot.playing)) {
-                                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                            }
-                                            scope.launch { MystifyNative.playerCommand("toggle", 0L) }
-                                        },
-                                        onNext = {
-                                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                            scope.launch { MystifyNative.playerCommand("next", 0L) }
-                                        },
+                                        onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
+                                        onNext = { dispatchPlayerCommand("next", 0L) },
                                     )
                                 }
                                 if (!useRail) {
@@ -1216,20 +1262,9 @@ class MainActivity : ComponentActivity() {
                                     ExpandedNowPlayingPane(
                                         snapshot = snapshot,
                                         onOpenStage = { if (snapshot.hasTrack) stageOpen = true },
-                                        onPrev = {
-                                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                            scope.launch { MystifyNative.playerCommand("previous", 0L) }
-                                        },
-                                        onTogglePlay = {
-                                            if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand("toggle", snapshot.playing)) {
-                                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                            }
-                                            scope.launch { MystifyNative.playerCommand("toggle", 0L) }
-                                        },
-                                        onNext = {
-                                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                            scope.launch { MystifyNative.playerCommand("next", 0L) }
-                                        },
+                                        onPrev = { dispatchPlayerCommand("previous", 0L) },
+                                        onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
+                                        onNext = { dispatchPlayerCommand("next", 0L) },
                                         modifier = Modifier.padding(end = 10.dp, top = 10.dp, bottom = 10.dp),
                                     )
                                 }
@@ -1434,12 +1469,7 @@ class MainActivity : ComponentActivity() {
                                 stageOpen = false
                                 openRoute(AppRoute.CastConnect())
                             },
-                            onCommand = { action, value ->
-                                if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand(action, snapshot.playing)) {
-                                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                }
-                                scope.launch { MystifyNative.playerCommand(action, value) }
-                            },
+                            onCommand = { action, value -> dispatchPlayerCommand(action, value) },
                             onSelectQuality = { opt ->
                                 audioQuality = opt
                                 scope.launch { MystifyNative.setAudioQuality(opt.index) }

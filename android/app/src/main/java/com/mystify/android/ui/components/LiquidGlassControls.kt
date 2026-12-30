@@ -50,6 +50,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.mystify.android.core.computeRemainingDownloadPercent
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -936,15 +939,18 @@ fun MystifyIconButton(
     val resolvedTint = when {
         prominent -> colors.ink
         active -> activeTint ?: colors.accent
+        isModeToggle -> tint ?: colors.muted
         else -> tint ?: colors.text
     }.let { if (enabled) it else it.copy(alpha = 0.4f) }
 
     val bgBrush = when {
         prominent -> Brush.verticalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.88f)))
-        isModeToggle && isGlass && active -> Brush.linearGradient(
-            listOf(colors.text.copy(alpha = 0.16f), colors.accent.copy(alpha = 0.14f))
+        isModeToggle && active -> Brush.verticalGradient(
+            listOf(colors.accent.copy(alpha = 0.34f), colors.accent.copy(alpha = 0.16f))
         )
-        isModeToggle -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+        isModeToggle -> Brush.verticalGradient(
+            listOf(colors.tone(0.08f), colors.tone(0.04f))
+        )
         active && !floatingGlass -> Brush.verticalGradient(
             listOf(colors.accent.copy(alpha = 0.24f), colors.accent.copy(alpha = 0.14f))
         )
@@ -957,12 +963,15 @@ fun MystifyIconButton(
         else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
     }
 
+    val borderWidth = if (isModeToggle && active) 1.25.dp else 0.85.dp
     val borderBrush = when {
         prominent -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.10f)))
-        isModeToggle && isGlass && active -> Brush.verticalGradient(
-            listOf(colors.accent.copy(alpha = 0.42f), colors.accent.copy(alpha = 0.22f))
+        isModeToggle && active -> Brush.verticalGradient(
+            listOf(colors.accent.copy(alpha = 0.82f), colors.accent.copy(alpha = 0.48f))
         )
-        isModeToggle -> null
+        isModeToggle -> Brush.verticalGradient(
+            listOf(colors.tone(0.18f), colors.tone(0.10f))
+        )
         active -> Brush.verticalGradient(
             listOf(colors.accent.copy(alpha = 0.50f), colors.accent.copy(alpha = 0.22f))
         )
@@ -978,7 +987,7 @@ fun MystifyIconButton(
             .clip(shape)
             .then(if (useRealBackdrop) Modifier else Modifier.background(bgBrush, shape))
             .then(
-                if (borderBrush != null) Modifier.border(0.85.dp, borderBrush, shape)
+                if (borderBrush != null) Modifier.border(borderWidth, borderBrush, shape)
                 else Modifier
             )
             .liquidPressFeedback(enabled = enabled, onClick = onClick),
@@ -1004,14 +1013,14 @@ fun MystifyIconButton(
             modifier = Modifier.size(iconSize),
         )
 
-        if (isModeToggle && !isGlass && active) {
+        if (isModeToggle && active) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 4.dp)
-                    .size(4.dp)
+                    .padding(bottom = 3.5.dp)
+                    .size(5.dp)
                     .clip(CircleShape)
-                    .background(colors.accent),
+                    .background(activeTint ?: colors.accent),
             )
         }
 
@@ -1109,13 +1118,25 @@ fun DownloadProgressRing(
     totalKnown: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 46.dp,
+    size: Dp = 48.dp,
+    doneCount: Int = 0,
+    totalCount: Int = 0,
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
     val powerSaver = remember(context) {
         context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
     }
+    val smoothProgress by animateFloatAsState(
+        targetValue = progressFraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 220),
+        label = "dlSweep",
+    )
+    val remainingPct = computeRemainingDownloadPercent(
+        done = doneCount,
+        total = totalCount,
+        fraction = progressFraction,
+    )
     val spinDeg = if (isDownloading && !totalKnown && !powerSaver) {
         val tr = rememberInfiniteTransition(label = "dlRingSpin")
         val deg by tr.animateFloat(
@@ -1130,72 +1151,103 @@ fun DownloadProgressRing(
     }
 
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(
-                when {
-                    isDownloading -> colors.accent.copy(alpha = 0.16f)
-                    isDownloaded && !hasPendingSync -> colors.accent
-                    else -> colors.tone(0.10f)
-                }
-            )
-            .border(
-                width = if (hasPendingSync) 1.5.dp else 0.85.dp,
-                color = when {
-                    hasPendingSync -> colors.accent
-                    isDownloaded && !isDownloading -> Color.Transparent
-                    else -> colors.tone(0.20f)
-                },
-                shape = CircleShape,
-            )
-            .liquidPressFeedback(onClick = onClick),
+        modifier = modifier.size(size + if (isDownloading && totalKnown) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (isDownloading) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
-                val strokeW = 2.6.dp.toPx()
-                val inset = strokeW * 0.5f
-                val arcSize = Size(this.size.width - strokeW, this.size.height - strokeW)
-                drawArc(
-                    color = colors.tone(0.26f),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(
+                    when {
+                        isDownloading -> colors.accent.copy(alpha = 0.20f)
+                        isDownloaded && !hasPendingSync -> colors.success
+                        isDownloaded && hasPendingSync -> colors.accent.copy(alpha = 0.22f)
+                        else -> colors.tone(0.08f)
+                    }
                 )
-                val sweep = if (totalKnown) (progressFraction.coerceIn(0.02f, 1f) * 355f) else 86f
-                drawArc(
-                    color = colors.success,
-                    startAngle = if (totalKnown) -90f else spinDeg,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                .border(
+                    width = when {
+                        isDownloading -> 0.dp
+                        hasPendingSync -> 1.5.dp
+                        isDownloaded -> 0.dp
+                        else -> 0.9.dp
+                    },
+                    color = when {
+                        hasPendingSync -> colors.accent
+                        isDownloaded -> Color.Transparent
+                        else -> colors.tone(0.18f)
+                    },
+                    shape = CircleShape,
+                )
+                .liquidPressFeedback(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isDownloading) {
+                Canvas(modifier = Modifier.fillMaxSize().padding(2.dp)) {
+                    val strokeW = 3.4.dp.toPx()
+                    val inset = strokeW * 0.5f
+                    val arcSize = Size(this.size.width - strokeW, this.size.height - strokeW)
+                    drawArc(
+                        color = colors.tone(0.26f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                    val sweep = if (totalKnown) (smoothProgress.coerceIn(0.03f, 1f) * 356f) else 92f
+                    drawArc(
+                        color = colors.accent,
+                        startAngle = if (totalKnown) -90f else spinDeg,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                }
+            }
+
+            val icon = when {
+                isDownloading -> Icons.Rounded.Close
+                isDownloaded && !hasPendingSync -> Icons.Rounded.DownloadDone
+                isDownloaded && hasPendingSync -> Icons.Rounded.Sync
+                else -> Icons.Rounded.DownloadForOffline
+            }
+            val iconTint = when {
+                isDownloading -> colors.accent
+                isDownloaded && !hasPendingSync -> colors.ink
+                isDownloaded && hasPendingSync -> colors.accent
+                else -> colors.muted
+            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(if (isDownloading) 18.dp else 22.dp),
+            )
+        }
+
+        if (isDownloading && totalKnown) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "$remainingPct%",
+                    color = colors.ink,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                 )
             }
         }
-
-        val icon = when {
-            isDownloading -> Icons.Rounded.Close
-            isDownloaded && !hasPendingSync -> Icons.Rounded.DownloadDone
-            isDownloaded && hasPendingSync -> Icons.Rounded.Sync
-            else -> Icons.Rounded.DownloadForOffline
-        }
-        val iconTint = when {
-            isDownloading -> colors.accent
-            isDownloaded && !hasPendingSync -> colors.ink
-            else -> colors.accent
-        }
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(if (isDownloading) 18.dp else 22.dp),
-        )
     }
 }
 

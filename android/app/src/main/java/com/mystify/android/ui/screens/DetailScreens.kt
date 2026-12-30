@@ -83,6 +83,7 @@ import com.mystify.android.core.PlaylistSortOption
 import com.mystify.android.core.ShowPageData
 import com.mystify.android.core.TrackItem
 import com.mystify.android.core.computePlaylistStats
+import com.mystify.android.core.computeRemainingDownloadPercent
 import com.mystify.android.core.filterTracks
 import com.mystify.android.core.formatCompactCount
 import com.mystify.android.core.formatDurationMs
@@ -210,6 +211,8 @@ fun AlbumDetailScreen(
     onToggleSave: (String, String, Boolean) -> Unit,
     onTrackMore: (TrackItem) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onTogglePlay: () -> Unit = {},
+    onToggleShuffle: () -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     var album by remember(uri) { mutableStateOf<AlbumPageData?>(null) }
@@ -281,11 +284,20 @@ fun AlbumDetailScreen(
                             Text(meta, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
                         Spacer(modifier = Modifier.height(16.dp))
+                        val isAlbumActive = snapshot.contextUri == data.uri
                         DetailActionRow(
                             isSaved = isSaved,
+                            isPlaying = isAlbumActive && snapshot.playing,
+                            isShuffleActive = snapshot.shuffle,
                             onSaveClick = { onToggleSave(data.uri, data.title, !(isSaved ?: false)) },
-                            onPlay = { onPlayContext(data.uri, data.title, 0, false) },
-                            onShuffle = { onPlayContext(data.uri, data.title, 0, true) },
+                            onPlay = {
+                                if (isAlbumActive) onTogglePlay()
+                                else onPlayContext(data.uri, data.title, 0, false)
+                            },
+                            onShuffle = {
+                                if (isAlbumActive) onToggleShuffle()
+                                else onPlayContext(data.uri, data.title, 0, true)
+                            },
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                     }
@@ -329,6 +341,8 @@ fun PlaylistDetailScreen(
     onDownloadOffline: (PlaylistPageData) -> Unit,
     onTrackMore: (TrackItem, PlaylistPageData) -> Unit,
     onQuickDiscoverSeed: (String) -> Unit = {},
+    onTogglePlay: () -> Unit = {},
+    onToggleShuffle: () -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -537,6 +551,9 @@ fun PlaylistDetailScreen(
             isDownloading = dlProgress.isActive,
             isDownloaded = offlineDownloaded,
             hasPendingSync = hasPendingSync,
+            downloadFraction = dlProgress.fraction,
+            downloadDone = dlProgress.done,
+            downloadTotal = dlProgress.total,
             showStatsToggle = baseTracks.isNotEmpty(),
             statsVisible = showStats,
             supportsDiscovery = true,
@@ -637,6 +654,7 @@ fun PlaylistDetailScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         // Action bar: 4-state Download ring, Play/Shuffle, 3-dot Menu
+                        val isPlaylistActive = snapshot.contextUri == data.uri
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -647,6 +665,8 @@ fun PlaylistDetailScreen(
                                 hasPendingSync = hasPendingSync,
                                 progressFraction = dlProgress.fraction,
                                 totalKnown = dlProgress.total > 0,
+                                doneCount = dlProgress.done,
+                                totalCount = dlProgress.total,
                                 onClick = {
                                     when {
                                         dlProgress.isActive -> {
@@ -659,8 +679,16 @@ fun PlaylistDetailScreen(
                                 },
                             )
                             PlayShuffleButtons(
-                                onPlay = { onPlayContext(data.uri, data.title, 0, false) },
-                                onShuffle = { onPlayContext(data.uri, data.title, 0, true) },
+                                isPlaying = isPlaylistActive && snapshot.playing,
+                                isShuffleActive = snapshot.shuffle,
+                                onPlay = {
+                                    if (isPlaylistActive) onTogglePlay()
+                                    else onPlayContext(data.uri, data.title, 0, false)
+                                },
+                                onShuffle = {
+                                    if (isPlaylistActive) onToggleShuffle()
+                                    else onPlayContext(data.uri, data.title, 0, true)
+                                },
                             )
                             MystifyIconButton(
                                 icon = Icons.Rounded.MoreVert,
@@ -688,9 +716,19 @@ fun PlaylistDetailScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
+                                        val remainingPct = computeRemainingDownloadPercent(
+                                            done = dlProgress.done,
+                                            total = dlProgress.total,
+                                            fraction = dlProgress.fraction,
+                                        )
                                         Text(
                                             text = if (dlProgress.total > 0) {
-                                                stringResource(R.string.p91_downloading_progress, dlProgress.done, dlProgress.total)
+                                                stringResource(
+                                                    R.string.p94_downloading_remaining_count,
+                                                    dlProgress.done,
+                                                    dlProgress.total,
+                                                    remainingPct,
+                                                )
                                             } else {
                                                 stringResource(R.string.p91_downloading_preparing)
                                             },
@@ -950,7 +988,10 @@ fun ArtistDetailScreen(
                                 style = if (isFollowing == true) GlassButtonStyle.Tinted else GlassButtonStyle.Glass,
                                 minHeight = 42.dp,
                             )
+                            val isArtistActive = snapshot.contextUri == data.uri
                             PlayShuffleButtons(
+                                isPlaying = isArtistActive && snapshot.playing,
+                                isShuffleActive = snapshot.shuffle,
                                 onPlay = { onPlayContext(data.uri, data.name, 0, false) },
                                 onShuffle = { onPlayContext(data.uri, data.name, 0, true) },
                             )
@@ -1088,8 +1129,11 @@ fun ShowDetailScreen(
                             )
                         }
                         Spacer(modifier = Modifier.height(14.dp))
+                        val isShowActive = snapshot.contextUri == data.uri
                         DetailActionRow(
                             isSaved = isSaved,
+                            isPlaying = isShowActive && snapshot.playing,
+                            isShuffleActive = snapshot.shuffle,
                             onSaveClick = { onToggleSave(data.uri, data.name, !(isSaved ?: false)) },
                             onPlay = { onPlayContext(data.uri, data.name, 0, false) },
                             onShuffle = { onPlayContext(data.uri, data.name, 0, true) },
@@ -1218,6 +1262,8 @@ private fun CoverArtBox(artUrl: String?, size: Dp, round: Boolean) {
 @Composable
 private fun DetailActionRow(
     isSaved: Boolean?,
+    isPlaying: Boolean = false,
+    isShuffleActive: Boolean = false,
     onSaveClick: (() -> Unit)?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -1235,22 +1281,33 @@ private fun DetailActionRow(
                 minHeight = 42.dp,
             )
         }
-        PlayShuffleButtons(onPlay = onPlay, onShuffle = onShuffle)
+        PlayShuffleButtons(
+            isPlaying = isPlaying,
+            isShuffleActive = isShuffleActive,
+            onPlay = onPlay,
+            onShuffle = onShuffle,
+        )
     }
 }
 
 @Composable
-private fun PlayShuffleButtons(onPlay: () -> Unit, onShuffle: () -> Unit) {
+private fun PlayShuffleButtons(
+    isPlaying: Boolean = false,
+    isShuffleActive: Boolean = false,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
     MystifyIconButton(
         icon = Icons.Rounded.Shuffle,
         contentDescription = stringResource(R.string.action_shuffle),
         onClick = onShuffle,
         size = 46.dp,
         iconSize = 22.dp,
+        active = isShuffleActive,
         isModeToggle = true,
     )
     MystifyPlayButton(
-        playing = false,
+        playing = isPlaying,
         size = 52.dp,
         onClick = onPlay,
     )

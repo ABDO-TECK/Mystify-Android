@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +40,16 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
+ * Pure guard preventing recursive or degenerate `GraphicsLayer` backdrop draws.
+ */
+fun canDrawBackdropLayer(
+    width: Int,
+    height: Int,
+    hasRecorded: Boolean,
+    isRecording: Boolean,
+): Boolean = width > 0 && height > 0 && hasRecorded && !isRecording
+
+/**
  * Shared backdrop capture holder enabling glass surfaces to refract the REAL rendered pixels
  * behind them, matching `vendor/rust-glass/src/gpu/glass.wgsl`.
  */
@@ -50,11 +59,18 @@ class LiquidBackdropState internal constructor(
 ) {
     var rootOffset: Offset by mutableStateOf(Offset.Zero)
     var rootSize: IntSize by mutableStateOf(IntSize.Zero)
-    var frameTick: Int by mutableIntStateOf(0)
+    var hasRecorded: Boolean by mutableStateOf(false)
+        internal set
+    var isRecording: Boolean = false
         internal set
 
     val isReady: Boolean
-        get() = rootSize.width > 0 && rootSize.height > 0 && frameTick > 0
+        get() = canDrawBackdropLayer(
+            width = rootSize.width,
+            height = rootSize.height,
+            hasRecorded = hasRecorded,
+            isRecording = isRecording,
+        )
 }
 
 /**
@@ -98,10 +114,21 @@ fun Modifier.liquidBackdropSource(state: LiquidBackdropState): Modifier =
             state.rootSize = coords.size
         }
         .drawWithContent {
-            state.layer.record {
-                this@drawWithContent.drawContent()
+            if (size.width <= 1f || size.height <= 1f || state.isRecording) {
+                drawContent()
+                return@drawWithContent
             }
-            state.frameTick++
+            state.isRecording = true
+            try {
+                state.layer.record {
+                    this@drawWithContent.drawContent()
+                }
+            } finally {
+                state.isRecording = false
+            }
+            if (!state.hasRecorded) {
+                state.hasRecorded = true
+            }
             drawLayer(state.layer)
         }
 
@@ -118,6 +145,7 @@ fun Modifier.liquidOuterShadow(
 ): Modifier {
     if (alpha <= 0.01f || radiusPx <= 0.5f) return this
     return this.drawBehind {
+        if (size.width <= 1f || size.height <= 1f) return@drawBehind
         val outline = shape.createOutline(size, layoutDirection, this)
         val clipShapePath = Path().apply {
             when (outline) {
@@ -528,11 +556,8 @@ fun RealLiquidGlassBackdropLayer(
                 if (backdrop.isReady) {
                     val dx = backdrop.rootOffset.x - localOffset.value.x
                     val dy = backdrop.rootOffset.y - localOffset.value.y
-                    val tick = backdrop.frameTick
-                    if (tick >= 0) {
-                        translate(left = dx, top = dy) {
-                            drawLayer(backdrop.layer)
-                        }
+                    translate(left = dx, top = dy) {
+                        drawLayer(backdrop.layer)
                     }
                 }
             },

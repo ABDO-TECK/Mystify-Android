@@ -11,8 +11,8 @@ use std::time::Duration;
 use symphonia::core::io::MediaSource;
 
 /// Data a reader waits for before it starts, so the first packets decode
-/// without stuttering.
-pub const START_BYTES: u64 = 64 * 1024;
+/// without stuttering while keeping cold-start latency low on mobile.
+pub const START_BYTES: u64 = 32 * 1024;
 /// Data a reader waits for after it ran dry, so playback does not stutter on
 /// every arriving chunk.
 const REFILL_BYTES: u64 = 192 * 1024;

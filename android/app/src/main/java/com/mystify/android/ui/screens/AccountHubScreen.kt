@@ -1,11 +1,9 @@
 package com.mystify.android.ui.screens
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,28 +15,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,72 +39,60 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mystify.android.BuildConfig
 import com.mystify.android.R
-import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.UserProfileInfo
 import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.LiquidGlassModal
 import com.mystify.android.ui.components.LiquidGlassSurface
-import com.mystify.android.ui.components.LiquidGlassToggle
 import com.mystify.android.ui.components.MystifyGlassButton
 import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifyLook
-import com.mystify.android.ui.theme.MystifyPalette
-import com.mystify.android.ui.theme.MystifyPreset
+import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
-import com.mystify.android.ui.theme.MystifySprings
-import kotlinx.coroutines.launch
 
+/**
+ * Clean end-user Account & Shortcuts Hub (zero duplicated appearance toggles,
+ * zero developer diagnostics or internal jargon).
+ */
 @Composable
 fun AccountHubScreen(
     profile: UserProfileInfo,
-    activeSkin: MystifySkin,
-    selectedPresetId: String?,
-    dynamicAccentEnabled: Boolean,
-    canvasEnabled: Boolean,
-    visualizerEnabled: Boolean,
     activeDeviceLabel: String,
     eqSummary: String,
-    coreVersion: String?,
+    updateChecking: Boolean = false,
     bottomPadding: Dp,
     onOpenLikedSongs: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onOpenLocalFiles: () -> Unit,
+    onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenCast: () -> Unit,
     onOpenThemeStudio: () -> Unit,
     onOpenPlugins: () -> Unit,
-    onDynamicAccentChange: (Boolean) -> Unit,
-    onCanvasChange: (Boolean) -> Unit,
-    onVisualizerChange: (Boolean) -> Unit,
-    onSkinChange: (MystifySkin) -> Unit,
-    onPresetSelect: (String?) -> Unit,
+    onCheckUpdates: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val look = LocalMystifyLook.current
-    val scope = rememberCoroutineScope()
-
+    val activeSkin = LocalMystifySkin.current
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var playplayChecking by remember { mutableStateOf(false) }
-    var playplayStatus by remember { mutableStateOf<String?>(null) }
-    var playplayOk by remember { mutableStateOf<Boolean?>(null) }
 
     if (showLogoutDialog) {
         LiquidGlassModal(
@@ -160,13 +141,13 @@ fun AccountHubScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomPadding)),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(look.gap),
     ) {
-        // Account Header Card
+        // 1. Clean Profile Header Card
         LiquidGlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = if (activeSkin == MystifySkin.LIQUID_GLASS) 30.dp else 12.dp,
-            padding = 20.dp,
+            cornerRadius = if (activeSkin == MystifySkin.LIQUID_GLASS) 28.dp else 14.dp,
+            padding = 18.dp,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -180,7 +161,7 @@ fun AccountHubScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(54.dp)
                             .clip(CircleShape)
                             .background(colors.accent.copy(alpha = 0.22f))
                             .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape),
@@ -191,7 +172,7 @@ fun AccountHubScreen(
                                 model = profile.avatarUrl,
                                 contentDescription = profile.displayName,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(52.dp),
+                                modifier = Modifier.size(54.dp),
                             )
                         } else {
                             Image(
@@ -216,27 +197,24 @@ fun AccountHubScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (profile.product.isNotEmpty()) {
-                                SmallBadge(
-                                    text = profile.product.replaceFirstChar { it.uppercase() },
-                                    bg = colors.accent,
-                                    fg = colors.ink,
-                                )
+                        if (profile.product.isNotEmpty() || profile.country.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (profile.product.isNotEmpty()) {
+                                    SmallBadge(
+                                        text = profile.product.replaceFirstChar { it.uppercase() },
+                                        bg = colors.accent,
+                                        fg = colors.ink,
+                                    )
+                                }
+                                if (profile.country.isNotEmpty()) {
+                                    SmallBadge(
+                                        text = profile.country.uppercase(),
+                                        bg = colors.tone(0.12f),
+                                        fg = colors.text,
+                                    )
+                                }
                             }
-                            if (profile.country.isNotEmpty()) {
-                                SmallBadge(
-                                    text = profile.country.uppercase(),
-                                    bg = colors.tone(0.12f),
-                                    fg = colors.text,
-                                )
-                            }
-                            SmallBadge(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                bg = colors.tone(0.10f),
-                                fg = colors.muted,
-                            )
                         }
                     }
                 }
@@ -251,9 +229,7 @@ fun AccountHubScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(look.gap))
-
-        // Quick Shortcut to Liked Songs
+        // 2. Liked Songs + Quick Library Shortcuts
         LiquidGlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -293,279 +269,97 @@ fun AccountHubScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(look.gap))
-
-        // Phase 8 Quick Hub Cards: Settings, Devices & Cast, Theme Studio, Plugins
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            HubQuickCard(
-                icon = Icons.Rounded.Settings,
-                label = stringResource(R.string.p8_settings_title),
-                onClick = onOpenSettings,
-                modifier = Modifier.weight(1f),
-            )
-            HubQuickCard(
-                icon = Icons.Rounded.Cast,
-                label = stringResource(R.string.p8_cast_title),
-                onClick = onOpenCast,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            HubQuickCard(
-                icon = Icons.Rounded.Palette,
-                label = stringResource(R.string.p8_theme_studio_title),
-                onClick = onOpenThemeStudio,
-                modifier = Modifier.weight(1f),
-            )
-            HubQuickCard(
-                icon = Icons.Rounded.Extension,
-                label = stringResource(R.string.p8_plugins_title),
-                onClick = onOpenPlugins,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(look.gap))
-
-        // Core Diagnostics & PlayPlay v5 Self-Test Card
-        LiquidGlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            padding = 18.dp,
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Rounded.Memory, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.core_diagnostics_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                DiagnosticRow(
-                    icon = Icons.Rounded.Lock,
-                    label = stringResource(R.string.keystore_status_label),
-                    value = stringResource(R.string.keystore_status_ok),
-                    valueColor = colors.success,
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HubQuickCard(
+                    icon = Icons.Rounded.DownloadDone,
+                    label = stringResource(R.string.p7_downloads),
+                    onClick = onOpenDownloads,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                DiagnosticRow(
-                    icon = Icons.Rounded.VerifiedUser,
-                    label = stringResource(R.string.rust_core_title),
-                    value = coreVersion ?: stringResource(R.string.rust_core_fallback),
-                    valueColor = if (coreVersion != null) colors.text else colors.danger,
+                HubQuickCard(
+                    icon = Icons.Rounded.Folder,
+                    label = stringResource(R.string.p7_local_files),
+                    onClick = onOpenLocalFiles,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    val passedLabel = stringResource(R.string.playplay_ok)
-                    val failedLabel = stringResource(R.string.playplay_fail)
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.accent)
-                            .clickable(enabled = !playplayChecking) {
-                                playplayChecking = true
-                                scope.launch {
-                                    val res = MystifyNative.verifyPlayPlay()
-                                    playplayOk = res.ok
-                                    playplayStatus = if (res.ok) {
-                                        "$passedLabel (${res.detail ?: "PlayPlay v5"})"
-                                    } else {
-                                        "$failedLabel: ${res.error ?: ""}"
-                                    }
-                                    playplayChecking = false
-                                }
-                            }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (playplayChecking) {
-                            CircularProgressIndicator(color = colors.ink, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                        } else {
-                            Text(stringResource(R.string.verify_playplay), style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                        }
-                    }
-
-                    if (playplayStatus != null) {
-                        Text(
-                            text = playplayStatus!!,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (playplayOk == true) colors.success else colors.danger,
-                            maxLines = 2,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 10.dp),
-                        )
-                    }
-                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                HubQuickCard(
+                    icon = Icons.Rounded.BarChart,
+                    label = stringResource(R.string.p7_stats),
+                    onClick = onOpenStats,
+                    modifier = Modifier.weight(1f),
+                )
+                HubQuickCard(
+                    icon = Icons.Rounded.Cast,
+                    label = stringResource(R.string.p8_cast_title),
+                    onClick = onOpenCast,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(look.gap))
-
-        // Skin, Dynamic Accent & Theme Studio
+        // 3. Personalization, Settings & Updates List
         LiquidGlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            padding = 18.dp,
+            padding = 8.dp,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Rounded.ColorLens, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                        Column {
-                            Text(stringResource(R.string.dynamic_accent_title), style = MaterialTheme.typography.bodyLarge, color = colors.text)
-                            Text(stringResource(R.string.dynamic_accent_desc), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                AccountMenuRow(
+                    icon = Icons.Rounded.Settings,
+                    title = stringResource(R.string.p8_settings_title),
+                    subtitle = "$activeDeviceLabel · $eqSummary",
+                    onClick = onOpenSettings,
+                )
+                HorizontalDivider(color = colors.tone(0.08f), modifier = Modifier.padding(horizontal = 12.dp))
+                AccountMenuRow(
+                    icon = Icons.Rounded.Palette,
+                    title = stringResource(R.string.p8_theme_studio_title),
+                    subtitle = stringResource(R.string.p8_theme_studio_subtitle),
+                    onClick = onOpenThemeStudio,
+                )
+                HorizontalDivider(color = colors.tone(0.08f), modifier = Modifier.padding(horizontal = 12.dp))
+                AccountMenuRow(
+                    icon = Icons.Rounded.Extension,
+                    title = stringResource(R.string.p8_plugins_title),
+                    subtitle = stringResource(R.string.p8_plugins_subtitle),
+                    onClick = onOpenPlugins,
+                )
+                HorizontalDivider(color = colors.tone(0.08f), modifier = Modifier.padding(horizontal = 12.dp))
+                AccountMenuRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = if (updateChecking) {
+                        stringResource(R.string.p9_checking_updates)
+                    } else {
+                        stringResource(R.string.p9_check_updates)
+                    },
+                    subtitle = "Mystify ${BuildConfig.VERSION_NAME}",
+                    trailing = if (updateChecking) {
+                        {
+                            CircularProgressIndicator(
+                                color = colors.accent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
-                    }
-                    LiquidGlassToggle(
-                        checked = dynamicAccentEnabled,
-                        onCheckedChange = onDynamicAccentChange,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Rounded.Movie, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                        Column {
-                            Text(stringResource(R.string.canvas_toggle_title), style = MaterialTheme.typography.bodyLarge, color = colors.text)
-                            Text(stringResource(R.string.canvas_toggle_desc), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-                        }
-                    }
-                    LiquidGlassToggle(
-                        checked = canvasEnabled,
-                        onCheckedChange = onCanvasChange,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                        Column {
-                            Text(stringResource(R.string.visualizer_toggle_title), style = MaterialTheme.typography.bodyLarge, color = colors.text)
-                            Text("$activeDeviceLabel · $eqSummary", style = MaterialTheme.typography.bodyMedium, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    LiquidGlassToggle(
-                        checked = visualizerEnabled,
-                        onCheckedChange = onVisualizerChange,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.skin_section_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    SkinToggleChip(
-                        label = stringResource(R.string.skin_liquid_glass),
-                        selected = activeSkin == MystifySkin.LIQUID_GLASS,
-                        onClick = { onSkinChange(MystifySkin.LIQUID_GLASS) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    SkinToggleChip(
-                        label = stringResource(R.string.skin_mystify_flat),
-                        selected = activeSkin == MystifySkin.MYSTIFY_FLAT,
-                        onClick = { onSkinChange(MystifySkin.MYSTIFY_FLAT) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Rounded.Palette, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.presets_section_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ThemeSwatchCard(
-                        name = stringResource(R.string.preset_default),
-                        palette = MystifyPalette.resolve(activeSkin, null),
-                        selected = selectedPresetId == null,
-                        onClick = { onPresetSelect(null) },
-                    )
-                    MystifyPreset.All.forEach { preset ->
-                        ThemeSwatchCard(
-                            name = preset.name,
-                            palette = MystifyPalette.resolve(activeSkin, preset),
-                            selected = selectedPresetId == preset.id,
-                            onClick = { onPresetSelect(preset.id) },
-                        )
-                    }
-                }
+                    } else null,
+                    onClick = { if (!updateChecking) onCheckUpdates() },
+                )
             }
         }
-
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.next_phase_label),
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.faint,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
 @Composable
 private fun HubQuickCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -592,6 +386,60 @@ private fun HubQuickCard(
 }
 
 @Composable
+private fun AccountMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (trailing != null) {
+            trailing()
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                contentDescription = null,
+                tint = colors.muted,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
 private fun SmallBadge(text: String, bg: Color, fg: Color) {
     Box(
         modifier = Modifier
@@ -600,119 +448,5 @@ private fun SmallBadge(text: String, bg: Color, fg: Color) {
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(text = text, style = MaterialTheme.typography.labelSmall, color = fg)
-    }
-}
-
-@Composable
-private fun DiagnosticRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    value: String,
-    valueColor: Color,
-) {
-    val colors = LocalMystifyColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(SquircleShape(12.dp))
-            .background(colors.tone(0.05f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = colors.muted, modifier = Modifier.size(16.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
-        Text(value, style = MaterialTheme.typography.labelLarge, color = valueColor)
-    }
-}
-
-@Composable
-private fun SkinToggleChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalMystifyColors.current
-    val bg by animateColorAsState(if (selected) colors.accent else colors.raised, MystifySprings.snap(), label = "skinBg")
-    val fg by animateColorAsState(if (selected) colors.ink else colors.text, MystifySprings.snap(), label = "skinFg")
-
-    Box(
-        modifier = modifier
-            .height(44.dp)
-            .clip(SquircleShape(14.dp))
-            .background(bg)
-            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), SquircleShape(14.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun ThemeSwatchCard(
-    name: String,
-    palette: MystifyPalette,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val activeColors = LocalMystifyColors.current
-    val borderColor by animateColorAsState(
-        if (selected) activeColors.accent else activeColors.tone(0.10f),
-        MystifySprings.snap(),
-        label = "swatchBorder",
-    )
-
-    Column(
-        modifier = Modifier
-            .width(126.dp)
-            .clip(SquircleShape(14.dp))
-            .background(activeColors.tone(0.05f))
-            .border(if (selected) 2.dp else 1.dp, borderColor, SquircleShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .clip(SquircleShape(9.dp))
-                .background(Brush.linearGradient(listOf(palette.bgTop, palette.bgBottom)))
-                .padding(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.size(26.dp).clip(SquircleShape(6.dp)).background(palette.accent))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(modifier = Modifier.width(42.dp).height(6.dp).clip(CircleShape).background(palette.text))
-                    Box(modifier = Modifier.width(28.dp).height(4.dp).clip(CircleShape).background(palette.muted.copy(alpha = 0.7f)))
-                    Box(modifier = Modifier.width(34.dp).height(4.dp).clip(CircleShape).background(palette.raised))
-                }
-            }
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.72f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.Check, contentDescription = null, tint = activeColors.accent, modifier = Modifier.size(12.dp))
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(name, style = MaterialTheme.typography.labelLarge, color = activeColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

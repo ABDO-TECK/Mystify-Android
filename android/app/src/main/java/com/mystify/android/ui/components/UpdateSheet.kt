@@ -45,12 +45,8 @@ import com.mystify.android.ui.theme.LocalMystifyColors
 import java.io.File
 
 /**
- * Liquid Glass Beta Update Sheet showing:
- * - Version & Beta channel lock badge
- * - Release notes
- * - Binary Delta size vs Full APK size (savings %)
- * - Live download/patch verification progress bar
- * - Permission-aware Install trigger
+ * Liquid Glass Update Sheet showing version, release notes, quick vs full download size,
+ * live progress bar, and install action.
  */
 @Composable
 fun LiquidGlassUpdateSheet(
@@ -105,34 +101,19 @@ fun LiquidGlassUpdateSheet(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (offer.usesDelta) {
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .background(colors.accent.copy(alpha = 0.18f))
+                                        .background(colors.success.copy(alpha = 0.18f))
                                         .padding(horizontal = 8.dp, vertical = 2.dp),
                                 ) {
                                     Text(
-                                        text = "BETA",
+                                        text = stringResource(R.string.p9_delta_savings, offer.savingsPercent.toString()),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = colors.accent,
+                                        color = colors.success,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                }
-                                if (offer.usesDelta) {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(colors.success.copy(alpha = 0.18f))
-                                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.p9_delta_savings, offer.savingsPercent.toString()),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.success,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
                                 }
                             }
                         }

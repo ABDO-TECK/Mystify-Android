@@ -2,6 +2,7 @@ package com.mystify.android.core
 
 import androidx.compose.runtime.Immutable
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 data class InitResult(
     val ok: Boolean,
@@ -367,4 +368,51 @@ fun formatDurationMs(ms: Long): String {
     val mins = totalSec / 60L
     val secs = totalSec % 60L
     return "%d:%02d".format(mins, secs)
+}
+
+/**
+ * Pure optimistic state transition matching `mystify-android`'s `nativePlayerCommand`
+ * so transport buttons flip instantaneously before the next snapshot round-trip.
+ */
+fun applyOptimisticPlayerCommand(
+    snapshot: PlayerSnapshot,
+    action: String,
+    value: Long = 0L,
+): PlayerSnapshot = when (action) {
+    "toggle" -> if (!snapshot.hasTrack) snapshot else {
+        val nextPlaying = !snapshot.playing
+        snapshot.copy(playing = nextPlaying, paused = !nextPlaying)
+    }
+    "play" -> if (!snapshot.hasTrack) snapshot else snapshot.copy(playing = true, paused = false)
+    "pause" -> if (!snapshot.hasTrack) snapshot else snapshot.copy(playing = false, paused = true)
+    "toggle_shuffle" -> snapshot.copy(shuffle = !snapshot.shuffle)
+    "cycle_repeat" -> {
+        val next = when (snapshot.repeat) {
+            "off" -> "context"
+            "context" -> "track"
+            else -> "off"
+        }
+        snapshot.copy(repeat = next)
+    }
+    "seek" -> snapshot.copy(
+        positionMs = value.coerceIn(0L, snapshot.durationMs.coerceAtLeast(0L)),
+    )
+    "volume" -> snapshot.copy(
+        volume = (value.toFloat() / 1000f).coerceIn(0f, 1f),
+    )
+    "next", "previous" -> if (!snapshot.hasTrack) snapshot else snapshot.copy(audioLoading = true)
+    else -> snapshot
+}
+
+/**
+ * Computes remaining download percentage (0..100) consistently across the circular
+ * download ring, inline banner, and 3-dot collection menu sheet.
+ */
+fun computeRemainingDownloadPercent(done: Int, total: Int, fraction: Float): Int {
+    val f = when {
+        total > 0 -> (done.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        fraction.isFinite() -> fraction.coerceIn(0f, 1f)
+        else -> 0f
+    }
+    return ((1f - f) * 100f).roundToInt().coerceIn(0, 100)
 }

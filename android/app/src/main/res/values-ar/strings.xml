@@ -28,7 +28,7 @@
     <string name="proxy_apply">تطبيق وإعادة الاتصال</string>
     <string name="sign_out">تسجيل الخروج</string>
     <string name="sign_out_title">تسجيل الخروج من Mystify؟</string>
-    <string name="sign_out_body">سيتم حذف جلستك المشفّرة من هذا الجهاز.</string>
+    <string name="sign_out_body">سيتم تسجيل خروجك من هذا الجهاز.</string>
     <string name="core_diagnostics_title">النواة والأمان</string>
     <string name="keystore_status_label">تشفير الجلسة</string>
     <string name="keystore_status_ok">Android Keystore (AES-256-GCM)</string>
@@ -40,7 +40,7 @@
     <string name="skin_section_title">نمط الواجهة</string>
     <string name="skin_liquid_glass">Liquid Glass</string>
     <string name="skin_mystify_flat">Mystify Flat</string>
-    <string name="presets_section_title">الثيمات المدمجة (15)</string>
+    <string name="presets_section_title">ثيمات الألوان</string>
     <string name="preset_default">الافتراضي</string>
     <string name="liked_songs_title">الأغاني المعجب بها</string>
     <string name="liked_songs_empty">لم يتم تحميل الأغاني بعد. اضغط تحديث للتحميل من Spotify.</string>
@@ -133,9 +133,9 @@
     <string name="eq_mode_basic">6 نطاقات</string>
     <string name="eq_mode_pro">12 نطاقاً</string>
     <string name="eq_reset">تصفير</string>
-    <string name="eq_auto_preamp">موازنة Preamp تلقائياً</string>
+    <string name="eq_auto_preamp">توازن الصوت التلقائي</string>
     <string name="eq_per_device_hint">حفظ تلقائي لكل جهاز خرج صوتي</string>
-    <string name="fx_section_title">المؤثرات الصوتية (8)</string>
+    <string name="fx_section_title">المؤثرات الصوتية</string>
     <string name="pitch_section_title">تغيير الطبقة (Pitch)</string>
     <string name="pitch_current_only">إعادة التعيين عند المقطع التالي</string>
     <string name="sleep_off">مؤقت النوم متوقف</string>
@@ -145,24 +145,24 @@
     <string name="mix_gapless">تشغيل متصل بدون فواصل</string>
     <string name="mix_crossfade">مدة التداخل الصوتي</string>
     <string name="mix_smart_crossfade">تداخل ذكي تلقائي</string>
-    <string name="mix_normalize">توحيد مستوى الصوت (-14 LUFS)</string>
+    <string name="mix_normalize">توحيد مستوى الصوت</string>
     <string name="mix_editor_title">محرر انتقالات Mix</string>
     <string name="mix_need_next">أضف مقطعاً تالياً في الطابور لتخصيص الانتقال بينهما.</string>
     <string name="mix_bars">موازير</string>
     <string name="mix_preview">معاينة</string>
     <string name="mix_apply">تطبيق</string>
-    <string name="visualizer_toggle_title">المصور الطيفي الحي (FFT)</string>
+    <string name="visualizer_toggle_title">المصور الموسيقي الحي</string>
     <string name="p7_downloads">التنزيلات</string>
     <string name="p7_download_offline">تنزيل أوفلاين</string>
     <string name="p7_download_started">جارٍ تنزيل «%1$s» في الخلفية…</string>
     <string name="p7_offline_storage">المساحة المستخدمة أوفلاين</string>
     <string name="p7_downloads_empty">لا توجد قوائم محفوظة أوفلاين بعد. اضغط زر التنزيل داخل أي قائمة.</string>
-    <string name="p7_export_audio">تصدير الصوت (.ogg/.flac)</string>
+    <string name="p7_export_audio">تصدير الصوت</string>
     <string name="p7_local_files">الملفات المحلية</string>
     <string name="p7_import_folder">استيراد مجلد</string>
     <string name="p7_import_files">استيراد ملفات</string>
     <string name="p7_imported_count">تم استيراد %1$d ملفاً صوتياً</string>
-    <string name="p7_local_empty">استورد مجلداً أو ملفات صوتية (MP3, FLAC, OGG, WAV, M4A) لتشغيلها محلياً.</string>
+    <string name="p7_local_empty">استورد مجلداً أو ملفات صوتية لتشغيلها محلياً.</string>
     <string name="p7_quick_discover">استكشاف سريع</string>
     <string name="p7_discover_empty">لا توجد اقتراحات حالياً. اضغط تحديث للمحاولة مجدداً.</string>
     <string name="p7_ai_dj">AI DJ</string>
@@ -185,7 +185,7 @@
     <string name="p7_clear_history">مسح</string>
     <string name="p7_stats_empty">استمع للأغاني لأكثر من 15 ثانية لبناء ملخصك الموسيقي.</string>
     <string name="p8_cast_title">الأجهزة والبث</string>
-    <string name="p8_cast_subtitle">Spotify Connect · Google Cast · UPnP/Sonos</string>
+    <string name="p8_cast_subtitle">Spotify Connect · البث · السماعات</string>
     <string name="p8_disconnect">قطع الاتصال</string>
     <string name="p8_connect_section">Spotify Connect</string>
     <string name="p8_scanning">جارٍ البحث في الشبكة…</string>
@@ -193,30 +193,30 @@
     <string name="p8_transfer_ok">تم نقل التشغيل إلى %1$s</string>
     <string name="p8_transfer">نقل</string>
     <string name="p8_cast_section">سماعات Google Cast</string>
-    <string name="p8_lan_empty">لم يتم العثور على أجهزة Cast أو UPnP على شبكة Wi-Fi.</string>
+    <string name="p8_lan_empty">لم يتم العثور على سماعات على شبكة Wi-Fi هذه.</string>
     <string name="p8_cast_launched">جارٍ البث إلى %1$s</string>
     <string name="p8_cast_btn">بث</string>
-    <string name="p8_upnp_section">UPnP / DLNA و Sonos</string>
-    <string name="p8_upnp_empty">لا توجد أجهزة UPnP أو Sonos على هذه الشبكة.</string>
+    <string name="p8_upnp_section">سماعات الشبكة و Sonos</string>
+    <string name="p8_upnp_empty">لا توجد سماعات شبكة على Wi-Fi حالياً.</string>
     <string name="p8_theme_studio_title">استوديو الثيمات</string>
-    <string name="p8_theme_studio_subtitle">12 ثيم معرض · 15 قالباً · CSS مخصص</string>
+    <string name="p8_theme_studio_subtitle">الثيمات والألوان ونمط الزجاج</string>
     <string name="p8_glass_opacity">شفافية الزجاج</string>
-    <string name="p8_gallery_title">ثيمات المعرض (12)</string>
-    <string name="p8_css_editor_title">محرر CSS للثيم</string>
-    <string name="p8_css_vars_count">%1$d متغير</string>
-    <string name="p8_css_editor_hint">الصق متغيرات CSS المتوافقة مع Mystify (--accent, --bg-top, --bg-bottom, --panel-radius, --layout).</string>
-    <string name="p8_css_applied">تم تطبيق CSS المخصص</string>
-    <string name="p8_apply_css">تطبيق CSS</string>
+    <string name="p8_gallery_title">معرض الثيمات</string>
+    <string name="p8_css_editor_title">تخصيص متقدم</string>
+    <string name="p8_css_vars_count">%1$d قاعدة</string>
+    <string name="p8_css_editor_hint">الصق إعدادات مظهر Mystify المخصصة هنا.</string>
+    <string name="p8_css_applied">تم تطبيق المظهر المخصص</string>
+    <string name="p8_apply_css">تطبيق المظهر</string>
     <string name="p8_reset_css">إعادة ضبط</string>
-    <string name="p8_share_css">مشاركة CSS</string>
+    <string name="p8_share_css">مشاركة المظهر</string>
     <string name="p8_plugins_title">الإضافات</string>
-    <string name="p8_plugins_subtitle">إضافات CSS معزولة وتأثيرات زمنية</string>
+    <string name="p8_plugins_subtitle">تحسينات بصرية وثيمات متجددة</string>
     <string name="p8_add_plugin">إضافة مكون</string>
     <string name="p8_plugin_name">اسم الإضافة</string>
     <string name="p8_plugin_desc">الوصف</string>
-    <string name="p8_plugin_css_hook">قواعد CSS</string>
-    <string name="p8_merged_css_title">CSS المدمج للإضافات النشطة</string>
-    <string name="p8_no_active_plugin_css">لا توجد إضافات CSS مفعّلة حالياً.</string>
+    <string name="p8_plugin_css_hook">قواعد المظهر</string>
+    <string name="p8_merged_css_title">ملخص الإضافات النشطة</string>
+    <string name="p8_no_active_plugin_css">لا توجد إضافات مفعّلة حالياً.</string>
     <string name="p8_tab_appearance">المظهر</string>
     <string name="p8_tab_audio">الصوت</string>
     <string name="p8_tab_devices">الأجهزة</string>
@@ -226,24 +226,24 @@
     <string name="p8_settings_title">الإعدادات</string>
     <string name="p8_settings_search_hint">ابحث في الإعدادات، الثيمات، الصوت، اللغة…</string>
     <string name="p8_plugins_active_count">%1$d مفعّلة</string>
-    <string name="p8_language_title">لغة التطبيق (+12)</string>
+    <string name="p8_language_title">لغة التطبيق</string>
     <string name="p8_crash_reports_title">تقارير الأعطال</string>
     <string name="p8_share_report">مشاركة التقرير</string>
     <string name="p8_no_crashes">لا توجد تقارير أعطال مسجلة على هذا الجهاز.</string>
     <string name="next_phase_label">قناة Beta (v0.9.x-beta.x) · قفل القناة مفعّل</string>
     <string name="widget_description">أزرار تحكم سريعة لتشغيل Mystify</string>
-    <string name="p9_check_updates">البحث عن تحديثات Beta</string>
-    <string name="p9_checking_updates">جارٍ فحص GitHub Releases…</string>
-    <string name="p9_up_to_date">أنت على أحدث إصدار Beta.</string>
+    <string name="p9_check_updates">البحث عن تحديثات</string>
+    <string name="p9_checking_updates">جارٍ البحث عن تحديثات…</string>
+    <string name="p9_up_to_date">أنت تستخدم أحدث إصدار.</string>
     <string name="p9_update_title">Mystify %1$s</string>
-    <string name="p9_delta_savings">Delta · توفير %1$s%%</string>
-    <string name="p9_update_delta_size">حجم تنزيل Binary Delta</string>
-    <string name="p9_update_full_size">الحجم الكامل للـ APK</string>
+    <string name="p9_delta_savings">تحديث سريع · توفير %1$s%%</string>
+    <string name="p9_update_delta_size">حجم التحديث السريع</string>
+    <string name="p9_update_full_size">الحجم الكامل</string>
     <string name="p9_update_download">تنزيل وتحقق</string>
     <string name="p9_update_preparing">جارٍ التحديث…</string>
     <string name="p9_update_install">تثبيت التحديث</string>
     <string name="p9_install_perm_needed">اسمح بتثبيت التحديثات من Mystify ثم اضغط تثبيت مجدداً.</string>
-    <string name="p9_update_banner">إصدار Beta %1$s متاح · اضغط للعرض</string>
+    <string name="p9_update_banner">تحديث %1$s متاح · اضغط للعرض</string>
 
     <!-- Phase 9.1 (v0.9.1-beta.1): Authentic Glass, Lyrics, Liked Songs Menu & Mystify v0.9.9 -->
     <string name="p91_find_in_lyrics">البحث في الكلمات</string>
@@ -287,7 +287,7 @@
     <string name="p91_pitch_minor">ماينور</string>
     <string name="p91_pitch_all_tracks">تطبيق على كل الأغاني</string>
     <string name="p91_pitch_current_only">الأغنية الحالية فقط</string>
-    <string name="p91_pitch_scope_hint">تحويل طبقة ستيريو متزامن بتقنية WSOLA</string>
+    <string name="p91_pitch_scope_hint">تغيير طبقة الصوت بنعومة وجودة عالية</string>
 
     <string name="p91_jam_title">جلسة Spotify Jam</string>
     <string name="p91_jam_subtitle">استمعوا معاً في نفس الوقت</string>
@@ -320,5 +320,16 @@
     <string name="p91_stats_past_weeks">الأسابيع السابقة</string>
 
     <!-- Phase 9.2 (v0.9.2-beta.1): Permanent Signing, Real Liquid Glass, Connect & Playback Fixes -->
-    <string name="p92_sig_mismatch_notice">ينتقل هذا الإصدار إلى مفتاح التوقيع الدائم لتطبيق Mystify. إذا أظهر Android رسالة تعارض الحزمة، احذف الإصدار التجريبي القديم مرة واحدة فقط ثم ثبّت هذا التحديث — وستُثبّت جميع تحديثات Binary Delta المستقبلية مباشرةً بدون حذف.</string>
+    <string name="p92_sig_mismatch_notice">إذا أظهر Android تعارضاً أثناء التثبيت، احذف النسخة السابقة مرة واحدة فقط ثم ثبّت هذا التحديث — وستُثبّت التحديثات القادمة مباشرةً.</string>
+
+    <!-- Phase 9.4 (v0.9.4-beta.1): Consistent download progress & clean user-facing UI -->
+    <string name="p94_downloading_remaining">جارٍ التحميل — متبقّي %1$d%%</string>
+    <string name="p94_downloading_remaining_count">جارٍ التحميل %1$d/%2$d · متبقّي %3$d%%</string>
+    <string name="p94_downloaded_badge">تم التحميل</string>
+    <string name="p94_tab_connections">الاتصال والإضافات</string>
+    <string name="p94_tab_about">حول التطبيق</string>
+    <string name="p94_app_version">إصدار التطبيق</string>
+    <string name="p94_eq_off">المعادل متوقف</string>
+    <string name="p94_share_issue_report">مشاركة تقرير مشكلة حديث</string>
+    <string name="p94_issue_reports_cleared">تم مسح التقارير</string>
 </resources>

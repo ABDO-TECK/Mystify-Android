@@ -473,6 +473,10 @@ fn build_active_auth_payload(
     let player = Player::spawn_with(session.clone(), cache);
     let _rt_guard = runtime().enter();
     let connect = connect_service::ConnectHandle::spawn(session.clone(), api.clone(), player.clone());
+    let warm_api = api.clone();
+    runtime().spawn(async move {
+        spclient::SpClient::new(warm_api).warm_up().await;
+    });
     drop(_rt_guard);
 
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
@@ -911,31 +915,40 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayTra
     _class: JClass,
     uri_str: JString,
 ) -> jstring {
-    let uri = match get_string(&mut env, &uri_str) {
-        Ok(u) => u.trim().to_string(),
-        Err(e) => return to_jstring(&env, &json_err(e)),
-    };
-    if uri.is_empty() {
-        return to_jstring(&env, &json_err("Empty track URI"));
-    }
-    let ctx = ACTIVE_AUTH
-        .read()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|a| (a.api.clone(), a.player.clone())));
-    let Some((api, player)) = ctx else {
-        return to_jstring(&env, &json_err("Not signed in"));
-    };
-
-    let out = runtime().block_on(async {
-        let pf = Pathfinder::new(api);
-        match catalog::load_track(&pf, &uri).await {
-            Ok(track) => {
-                player.play_track(track);
-                serde_json::json!({ "ok": true }).to_string()
-            }
-            Err(err) => json_err(format_error(&err)),
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let uri = match get_string(&mut env, &uri_str) {
+            Ok(u) => u.trim().to_string(),
+            Err(e) => return json_err(e),
+        };
+        if uri.is_empty() {
+            return json_err("Empty track URI");
         }
-    });
+        let ctx = ACTIVE_AUTH.read().ok().and_then(|slot| {
+            let a = slot.as_ref()?;
+            let cached = a.track_index.get(&uri).cloned();
+            Some((a.api.clone(), a.player.clone(), cached))
+        });
+        let Some((api, player, cached_track)) = ctx else {
+            return json_err("Not signed in");
+        };
+
+        if let Some(track) = cached_track {
+            player.play_track(track);
+            return serde_json::json!({ "ok": true }).to_string();
+        }
+
+        runtime().block_on(async {
+            let pf = Pathfinder::new(api);
+            match catalog::load_track(&pf, &uri).await {
+                Ok(track) => {
+                    player.play_track(track);
+                    serde_json::json!({ "ok": true }).to_string()
+                }
+                Err(err) => json_err(format_error(&err)),
+            }
+        })
+    }))
+    .unwrap_or_else(|_| json_err("Internal playback error"));
     to_jstring(&env, &out)
 }
 

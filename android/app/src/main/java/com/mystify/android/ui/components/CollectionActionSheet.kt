@@ -29,8 +29,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mystify.android.R
+import com.mystify.android.core.computeRemainingDownloadPercent
 import com.mystify.android.ui.theme.LocalMystifyColors
 
 /**
@@ -56,6 +59,9 @@ fun CollectionActionSheet(
     isDownloading: Boolean,
     isDownloaded: Boolean,
     hasPendingSync: Boolean,
+    downloadFraction: Float = 0f,
+    downloadDone: Int = 0,
+    downloadTotal: Int = 0,
     showStatsToggle: Boolean,
     statsVisible: Boolean,
     supportsDiscovery: Boolean,
@@ -115,6 +121,52 @@ fun CollectionActionSheet(
 
             when {
                 isDownloading -> {
+                    val remainingPct = computeRemainingDownloadPercent(
+                        done = downloadDone,
+                        total = downloadTotal,
+                        fraction = downloadFraction,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (downloadTotal > 0) {
+                                    stringResource(R.string.p94_downloading_remaining, remainingPct)
+                                } else {
+                                    stringResource(R.string.p91_downloading_preparing)
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (downloadTotal > 0) {
+                                Text(
+                                    text = "$downloadDone/$downloadTotal",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.muted,
+                                )
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { downloadFraction.coerceIn(0f, 1f) },
+                            color = colors.accent,
+                            trackColor = colors.tone(0.16f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(CircleShape),
+                        )
+                    }
                     SheetRow(Icons.Rounded.Close, stringResource(R.string.p91_cancel_download), colors.danger) {
                         onDismiss(); onCancelDownload()
                     }
@@ -128,6 +180,12 @@ fun CollectionActionSheet(
                     }
                 }
                 isDownloaded -> {
+                    Text(
+                        text = stringResource(R.string.p94_downloaded_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.success,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
                     SheetRow(Icons.Rounded.Sync, stringResource(R.string.p91_sync_new_tracks), colors.text) {
                         onDismiss(); onSyncDownload()
                     }
