@@ -1,18 +1,41 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 9.2 (`v0.9.2-beta.1` — مفتاح التوقيع الدائم، Real-Backdrop Liquid Glass، إصلاح Connect 429، الإشعارات والـ Widget وAudioFocus، وسرعة Home) ✅
+- **المرحلة المكتملة:** المرحلة 9.3 (`v0.9.3-beta.1` — مزامنة Spotify Connect الحية، إصلاح إعادة ظهور الإشعار، نسخة `release` الرسمية السريعة الموقَّعة، ومحرك `rust-glass` الحقيقي على كل الشاشات بما فيها تسجيل الدخول) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.2:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.2-beta.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m9s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 5m15s — Run `52648697444`)
-- **حالة Release:** ✅ منشور (Run `52650098411`، 9m35s — `Permanent Beta keystore configured.`):
-  - `Mystify-Android-0.9.2-beta.1-debug.apk` (`84.84 MiB`)
-  - `Mystify-Android-0.9.2-beta.1-release-unsigned.apk` (`78.50 MiB`)
-  - `Mystify-Android-0.9.1-beta.1-to-0.9.2-beta.1-debug.delta` (`2.79 MiB` — **توفير 96.7%!**)
-  - `Mystify-Android-0.9.1-beta.1-to-0.9.2-beta.1-release-unsigned.delta` (`5.40 MiB` — **توفير 93.1%!**)
-  - `update-manifest.json` (`2,334 B`), `SHA256SUMS.txt` (`565 B`)
+- **إصدار المرحلة 9.3:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.3-beta.1 (`Pre-release`)
+- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m3s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 4m22s — Run `52658064867`)
+- **حالة Release:** ✅ منشور (Run `52659054063`، 15m53s — `Permanent Beta keystore configured.`):
+  - `Mystify-Android-0.9.3-beta.1-release.apk` (**موقَّعة رسمياً** — `78.93 MiB`)
+  - `Mystify-Android-0.9.3-beta.1-debug.apk` (`85.26 MiB`)
+  - `Mystify-Android-0.9.2-beta.1-to-0.9.3-beta.1-release.delta` (`5.58 MiB` — **توفير 92.9%!**)
+  - `Mystify-Android-0.9.2-beta.1-to-0.9.3-beta.1-debug.delta` (`3.15 MiB` — **توفير 96.3%!**)
+  - `update-manifest.json` (`2,613 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.3 — `v0.9.3-beta.1` (Spotify Connect الحي، إعادة ظهور الإشعار، نسخة `release` الموقَّعة، و`rust-glass` الحقيقي الكامل)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#13`, `#14`, `#15`, `#16`)
+- **CI:** Run `52658064867` ✅ | **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.3-beta.1 (Run `52659054063` ✅ — توفير Delta `92.9%` release / `96.3%` debug)
+- **ما تم تنفيذه:**
+  - **مزامنة Spotify Connect ثنائية الاتجاه (`#13`):**
+    - إنشاء `rust/crates/mystify-android/src/connect_wire.rs` (ترميز/فك ترميز protobuf نقي مطابق لـ `wire.proto` مع `from_gid` وحماية gzip bomb حتى `2 MiB`).
+    - إنشاء `rust/crates/mystify-android/src/connect_service.rs` (اتصال `wss://dealer.g2.spotify.com` دائم وcancel-safe مع `ConnectHttp` المعزول كـ `Send + Sync`، ونشر حالة `Mystify Android` كجهاز `SMARTPHONE` حقيقي عبر `PUT connect-state/v1/devices/<id>`، واستقبال أوامر التحكم/النقل البعيد، والحفاظ على خصوصية الملفات المحلية، وقراءة قائمة الأجهزة الحية فوراً دون استدعاءات إضافية).
+    - ربط `ConnectHandle` بدورة حياة `ActiveAuth` (`lib.rs`) و`cast_connect_bridge.rs`.
+  - **إصلاح إعادة ظهور الإشعار بعد الإيقاف والمسح ثم التشغيل (`#14`):**
+    - إضافة `NotificationLifecyclePolicy` و`isRunning` و`ensureActiveForPlayback` و`onAppPlaybackStarted` في `MystifyPlaybackService.kt`.
+    - إزالة علم `serviceStarted` العالق في `MainActivity.kt` وربط كل مسارات التشغيل/الاستئناف/التخطي (`MiniPlayerBar`، `StageScreen`، `ExpandedNowPlayingPane`، والقوائم).
+  - **توقيع نسخة `release` الرسمية السريعة (`#15`):**
+    - رفع الإصدار إلى `0.9.3-beta.1` (`versionCode = 12`)، وتطبيق `signingConfigs.betaStable` على `buildTypes.release` و`debug`.
+    - تحديث `.github/workflows/release.yml` لنشر `Mystify-Android-0.9.3-beta.1-release.apk` الموقَّعة وباتشات `.delta` المحقّقة للنسختين معاً، وتحديث `AppUpdater.kt` لاختيار نسخة `release` / `releaseUnsigned` / `debug` بدقة.
+  - **ترقية محرك Liquid Glass الحقيقي (`vendor/rust-glass`) ومهارات Mystify الـ 21 (`#16`):**
+    - فصل قنوات التقاط الخلفية غير التكرارية (`LocalBackgroundBackdrop` و`LocalLiquidBackdrop` و`LocalInsideContentBackdrop`) في `LiquidBackdrop.kt`.
+    - ضبط مقاييس AGSL وفق `density` الفعلية، وإزالة الـ pre-blur الذي كان يُضعف نقاء الحافة لصالح **depth-adaptive interior blur** (حافة انكسار حادة + ضبابية داخلية ناعمة)، وإضافة `light_spill` و`corner_dispersion` والظل الخارجي النقي `liquidOuterShadow` (`ClipOp.Difference`).
+    - تفعيل الانكسار الحقيقي في `LoginScreen.kt` (مع دخول متدرج `100ms`)، وفي `LiquidGlassSurface` افتراضياً، وحبة `BLOB` الحقيقية في `NavigationChrome.kt`.
+    - إنشاء `LiquidGlassButtons.kt` (`MystifyGlassButton`، `ContextualIconSwap`، `mystifyCoverOutline`)، وتطبيق رموز الألوان الدلالية (`success`, `danger`, `warning`, `scrim`) في `MystifyColors.kt` وتنظيف 8 ملفات واجهة، وضبط أنصاف الأقطار متحدة المركز في `UpdateSheet.kt`.
+    - إضافة اختبارات `Phase9_3ZeroRegressionTest.kt` واختبارات Rust في `connect_wire.rs` و`connect_service.rs`.
 
 ---
 
