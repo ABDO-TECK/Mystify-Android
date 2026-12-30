@@ -13,6 +13,28 @@
   - `Mystify-Android-0.9.2-beta.1-to-0.9.3-beta.1-debug.delta` (`3.15 MiB` — **توفير 96.3%!**)
   - `update-manifest.json` (`2,613 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+- **تعديلات قيد التجميع للإصدار القادم (غير منشورة بعد بناءً على طلب المالك — لم يُرفع رقم الإصدار):**
+  - **تطابق Liquid Glass الكامل عبر كل العناصر والشاشات الداخلية (`#17`, `#18`, `#19`)** ✅ — CI Run `52745495777` أخضر 100% (`Rust Core & Stress Tests` 2m8s + `Security & Policy Gates` 26s + `Android NDK + Compose Build, Lint & Stress Test` 7m22s)
+
+---
+
+## تعديلات غير منشورة (مُتحقَّق منها في CI — بانتظار التجميع في الإصدار القادم)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#17`, `#18`, `#19` مغلقة — CI Run `52745495777` ✅)
+- **الإصدار المنشور الحالي (لم يتغيّر):** `v0.9.3-beta.1` (`versionCode = 12`)
+- **Commits:** `12eb2a0` (`#17`)، `4e01136` (`#18`)، `e3a2678` و`7bbbd20` (`#19`)
+- **ما تم تنفيذه:**
+  - **مكتبة `rust-glass` الكاملة ونوافذ In-Window Overlays (`#17`):**
+    - ترقية `GlassMaterialPreset` و`REAL_LIQUID_GLASS_AGSL` و`RealGlassConfig` بدعم `magnify` و`sideways` ونواة ضبابية 17-tap ثابتة التكلفة، وفرض قاعدة `glass-on-glass` عبر `LocalInsideGlassSurface`.
+    - إنشاء `LiquidGlassControls.kt`: دوال الفيزياء المختبرة (`rubberBandOffset`، `computeDropletThumbScale`، `resolveSliderFraction`) ومكوّنات `LiquidGlassSlider` (`LENS`)، `LiquidGlassToggle` (`LENS`)، `LiquidGlassSegmented` (`LENS`)، `LiquidGlassTextField`، `MystifyIconButton`، `MystifyPlayButton`، `DownloadProgressRing`، و`NowPlayingBars`.
+    - إنشاء `LiquidGlassOverlays.kt`: `LiquidOverlayHostState` و`LiquidGlassModal` و`LiquidGlassSheet` (مع سحب للإغلاق و`rubber_band` للأعلى) و`LiquidGlassToastOverlay` / `LiquidToastHostState`.
+    - إضافة اختبارات `Phase9_4LiquidGlassParityTest.kt` (ضغط 10,000 دورة لـ `rubberBandOffset`، حفظ المساحة لـ `LENS`، واختبار دورة حياة الـ Overlays وToasts).
+  - **ترقية `StageScreen` و`DetailScreens` و`LyricsPanel` والقوائم (`#18`):**
+    - تركيب `stageBgBackdrop` و`stageSceneBackdrop` و`stageOverlayHost` داخل `StageScreen.kt` (انكسار حقيقي لـ Canvas/الخلفية وغلاف الأغنية) مع `LiquidGlassSlider` للـ Seek والصوت و`MystifyIconButton`/`MystifyPlayButton`/`LiquidGlassModal`.
+    - تركيب `detailBackdrop` وشريط `BackHeaderBar` عائم زجاجي في `DetailScreens.kt` مع `DownloadProgressRing` و`LiquidGlassTextField` و`LiquidGlassModal` و`SquircleShape` و`LocalLiquidToastHost`.
+    - ترقية `ActionSheets.kt` (`NowPlayingBars` في `TrackRowItem` و`LiquidGlassSheet`/`LiquidGlassModal`/`LiquidGlassTextField`) و`CollectionActionSheet.kt` و`LyricsPanel.kt`.
+  - **إكمال التطابق على باقي الشاشات الداخلية (`#19`):**
+    - ربط `rootOverlayHost` و`rootToastHost` و`LiquidOverlayLayer` و`LiquidGlassToastOverlay` في `MainActivity.kt` مع تضبيب الخلفية.
+    - إزالة جميع مكونات Material 3 الخام (`Slider`, `Switch`, `OutlinedTextField`, `AlertDialog`, `ModalBottomSheet`, `TextButton`, `OutlinedTextFieldDefaults`) والألوان الثابتة `Color(0xFFFF83AC)` عبر `AudioStudioSheet`, `PitchKeyPopup`, `UpdateSheet`, `AdaptiveLayout`, `HomeScreen`, `SearchScreen`, `LibraryScreen`, `AccountHubScreen`, `Phase7Screens`, `Phase8Screens`, و`LoginScreen` وتحويل `RoundedCornerShape` الرقمية إلى `SquircleShape`.
 
 ---
 
