@@ -223,7 +223,7 @@ fun HomeScreen(
                     padding = 20.dp,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(error!!, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFFF83AC))
+                        Text(error!!, style = MaterialTheme.typography.bodyLarge, color = colors.danger)
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)

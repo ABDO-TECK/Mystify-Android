@@ -258,8 +258,11 @@ object UpdateManifestParser {
         val notes = obj.optString("releaseNotes", "").trim()
 
         val apks = obj.optJSONObject("apks") ?: return null
-        val variantKey = if (isDebugVariant) "debug" else "releaseUnsigned"
-        val apkObj = apks.optJSONObject(variantKey) ?: apks.optJSONObject("releaseUnsigned") ?: return null
+        val apkObj = if (isDebugVariant) {
+            apks.optJSONObject("debug")
+        } else {
+            apks.optJSONObject("release") ?: apks.optJSONObject("releaseUnsigned")
+        } ?: return null
         val fullName = apkObj.optString("name", "")
         val fullSize = apkObj.optLong("size", 0L)
         val targetSha = apkObj.optString("sha256", "").lowercase(Locale.US)
@@ -275,7 +278,12 @@ object UpdateManifestParser {
             for (i in 0 until deltasArr.length()) {
                 val d = deltasArr.optJSONObject(i) ?: continue
                 val dVariant = d.optString("variant", "")
-                if (dVariant.isNotEmpty() && dVariant != variantKey) continue
+                val variantMatches = if (isDebugVariant) {
+                    dVariant.isEmpty() || dVariant == "debug"
+                } else {
+                    dVariant.isEmpty() || dVariant == "release" || dVariant == "releaseUnsigned"
+                }
+                if (!variantMatches) continue
                 val baseSha = d.optString("baseSha256", "").lowercase(Locale.US)
                 val patchSha = d.optString("patchSha256", "").lowercase(Locale.US)
                 val dTargetSha = d.optString("targetSha256", "").lowercase(Locale.US)
@@ -441,12 +449,18 @@ object AppUpdater {
         sizeLookup: Map<String, Long>,
         isDebug: Boolean,
     ): UpdateOffer? {
-        val preferred = if (isDebug) "Mystify-Android-$version-debug.apk" else "Mystify-Android-$version-release-unsigned.apk"
-        val assetName = if (urlLookup.containsKey(preferred)) {
-            preferred
+        val assetName = if (isDebug) {
+            val dbg = "Mystify-Android-$version-debug.apk"
+            if (urlLookup.containsKey(dbg)) dbg else urlLookup.keys.firstOrNull { it.endsWith(".apk") }
         } else {
-            urlLookup.keys.firstOrNull { it.endsWith(".apk") } ?: return null
-        }
+            val signed = "Mystify-Android-$version-release.apk"
+            val unsigned = "Mystify-Android-$version-release-unsigned.apk"
+            when {
+                urlLookup.containsKey(signed) -> signed
+                urlLookup.containsKey(unsigned) -> unsigned
+                else -> urlLookup.keys.firstOrNull { it.endsWith(".apk") }
+            }
+        } ?: return null
         val url = urlLookup[assetName] ?: return null
         val size = sizeLookup[assetName] ?: 0L
         val sumsUrl = urlLookup[UpdatePolicy.SUMS_ASSET_NAME] ?: return null

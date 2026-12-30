@@ -239,8 +239,12 @@ async fn spclient_connect_request(
     method: Method,
     path: &str,
     body: Option<Value>,
+    conn_id_override: Option<&str>,
 ) -> Result<(u16, Vec<u8>), SpotifyError> {
-    let conn_id = get_or_fetch_connection_id(api).await;
+    let conn_id = match conn_id_override.filter(|s| !s.is_empty()) {
+        Some(c) => Some(c.to_string()),
+        None => get_or_fetch_connection_id(api).await,
+    };
     let sp = SpClient::new(api.clone());
     let ct = sp.client_token_cached().await.ok();
 
@@ -271,7 +275,15 @@ fn mark_web_api_rate_limited() {
     }
 }
 
-pub async fn list_connect_devices(api: &ApiClient) -> Result<Vec<ConnectDeviceJson>, SpotifyError> {
+pub async fn list_connect_devices(
+    api: &ApiClient,
+    live: Option<&crate::connect_service::LiveConnectSnapshot>,
+) -> Result<Vec<ConnectDeviceJson>, SpotifyError> {
+    // 0. Instant path: live Dealer cluster snapshot from the persistent Connect service (zero HTTP calls!).
+    if let Some(snap) = live.filter(|s| s.connected) {
+        return Ok(snap.devices.clone());
+    }
+
     // 1. Return fresh 15s cache to prevent accidental pull-to-refresh hammering.
     if let Ok(cache) = CONNECT_CACHE.lock() {
         if let Some((ref list, at)) = cache.devices {
@@ -281,7 +293,7 @@ pub async fn list_connect_devices(api: &ApiClient) -> Result<Vec<ConnectDeviceJs
         }
     }
 
-    // 2. Primary path: Spotify native spclient connect-state/v1 (avoids Web API 429 limits).
+    // 2. Primary fallback: Spotify native spclient connect-state/v1 (avoids Web API 429 limits).
     let observe_body = json!({
         "member_type": "CONNECT_STATE",
         "device": {
@@ -304,6 +316,7 @@ pub async fn list_connect_devices(api: &ApiClient) -> Result<Vec<ConnectDeviceJs
         Method::PUT,
         &format!("devices/{OBSERVER_DEVICE_ID}"),
         Some(observe_body),
+        live.map(|s| s.connection_id.as_str()),
     )
     .await
     {
@@ -356,7 +369,15 @@ pub async fn transfer_connect(
     api: &ApiClient,
     device_id: &str,
     play: bool,
+    live: Option<&crate::connect_service::LiveConnectSnapshot>,
 ) -> Result<(), SpotifyError> {
+    let from_id = live
+        .filter(|s| s.connected && !s.local_id.is_empty())
+        .map(|s| s.local_id.as_str())
+        .unwrap_or(OBSERVER_DEVICE_ID);
+    let conn_override = live
+        .filter(|s| s.connected)
+        .map(|s| s.connection_id.as_str());
     let sp_body = json!({
         "transfer_options": {
             "restore_paused": if play { "resume" } else { "pause" },
@@ -366,8 +387,9 @@ pub async fn transfer_connect(
     if let Ok((status, _)) = spclient_connect_request(
         api,
         Method::POST,
-        &format!("connect/transfer/from/{OBSERVER_DEVICE_ID}/to/{device_id}"),
+        &format!("connect/transfer/from/{from_id}/to/{device_id}"),
         Some(sp_body),
+        conn_override,
     )
     .await
     {
@@ -404,8 +426,16 @@ pub async fn connect_remote_command(
     command: &str,
     value: i64,
     device_id: Option<&str>,
+    live: Option<&crate::connect_service::LiveConnectSnapshot>,
 ) -> Result<(), SpotifyError> {
     let target = device_id.map(str::trim).filter(|s| !s.is_empty());
+    let from_id = live
+        .filter(|s| s.connected && !s.local_id.is_empty())
+        .map(|s| s.local_id.as_str())
+        .unwrap_or(OBSERVER_DEVICE_ID);
+    let conn_override = live
+        .filter(|s| s.connected)
+        .map(|s| s.connection_id.as_str());
 
     // Try native spclient connect-state/v1 command when targeting a known device.
     if let Some(target_id) = target {
@@ -415,8 +445,9 @@ pub async fn connect_remote_command(
                 spclient_connect_request(
                     api,
                     Method::PUT,
-                    &format!("connect/volume/from/{OBSERVER_DEVICE_ID}/to/{target_id}"),
+                    &format!("connect/volume/from/{from_id}/to/{target_id}"),
                     Some(json!({ "volume": raw, "connection_type": "CONNECT" })),
+                    conn_override,
                 )
                 .await
             }
@@ -430,11 +461,12 @@ pub async fn connect_remote_command(
                 spclient_connect_request(
                     api,
                     Method::POST,
-                    &format!("player/command/from/{OBSERVER_DEVICE_ID}/to/{target_id}"),
+                    &format!("player/command/from/{from_id}/to/{target_id}"),
                     Some(json!({
                         "command": { "endpoint": endpoint },
                         "connection_type": "CONNECT"
                     })),
+                    conn_override,
                 )
                 .await
             }

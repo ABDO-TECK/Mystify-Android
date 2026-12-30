@@ -11,6 +11,8 @@ mod audio_bridge;
 mod canvas_bridge;
 mod cast_connect_bridge;
 mod catalog_bridge;
+mod connect_service;
+mod connect_wire;
 mod delta_updater;
 mod jam_bridge;
 mod lyrics_bridge;
@@ -195,6 +197,14 @@ struct ActiveAuth {
     cast_speakers: Mutex<Vec<cast::Speaker>>,
     upnp_devices: Mutex<Vec<UpnpDevice>>,
     upnp_session: tokio::sync::Mutex<Option<UpnpSession>>,
+    connect: connect_service::ConnectHandle,
+}
+
+fn live_connect_snapshot() -> Option<connect_service::LiveConnectSnapshot> {
+    ACTIVE_AUTH
+        .read()
+        .ok()
+        .and_then(|slot| slot.as_ref().map(|a| a.connect.snapshot()))
 }
 
 const MAX_CONTEXT_CACHE: usize = 24;
@@ -461,9 +471,13 @@ fn build_active_auth_payload(
         512 * 1024 * 1024,
     );
     let player = Player::spawn_with(session.clone(), cache);
+    let _rt_guard = runtime().enter();
+    let connect = connect_service::ConnectHandle::spawn(session.clone(), api.clone(), player.clone());
+    drop(_rt_guard);
 
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
         if let Some(prev) = slot.take() {
+            prev.connect.close();
             prev.player.stop();
         }
         *slot = Some(ActiveAuth {
@@ -483,6 +497,7 @@ fn build_active_auth_payload(
             cast_speakers: Mutex::new(Vec::new()),
             upnp_devices: Mutex::new(Vec::new()),
             upnp_session: tokio::sync::Mutex::new(None),
+            connect,
         });
     }
     serde_json::json!({
@@ -733,6 +748,7 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLogout(
     if let Ok(mut slot) = ACTIVE_AUTH.write() {
         if let Some(prev) = slot.take() {
             prev_user = Some(prev.profile.username);
+            prev.connect.close();
             prev.player.stop();
             prev_upnp = Some(prev.upnp_session);
         }
@@ -2482,8 +2498,9 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeListCon
     let Some((api, _, _)) = auth_snapshot() else {
         return to_jstring(&env, &json_err("Not signed in"));
     };
+    let live = live_connect_snapshot();
     let out = runtime().block_on(async {
-        match cast_connect_bridge::list_connect_devices(&api).await {
+        match cast_connect_bridge::list_connect_devices(&api, live.as_ref()).await {
             Ok(devices) => serde_json::json!({ "ok": true, "devices": devices }).to_string(),
             Err(err) => json_err(format_error(&err)),
         }
@@ -2505,8 +2522,9 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeTransfe
     let Some((api, _, player)) = auth_snapshot() else {
         return to_jstring(&env, &json_err("Not signed in"));
     };
+    let live = live_connect_snapshot();
     let out = runtime().block_on(async {
-        match cast_connect_bridge::transfer_connect(&api, &id, play != 0).await {
+        match cast_connect_bridge::transfer_connect(&api, &id, play != 0, live.as_ref()).await {
             Ok(()) => {
                 player.send(PlayerCommand::SetPaused(true));
                 serde_json::json!({ "ok": true }).to_string()
@@ -2533,9 +2551,10 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeConnect
     let Some((api, _, _)) = auth_snapshot() else {
         return to_jstring(&env, &json_err("Not signed in"));
     };
+    let live = live_connect_snapshot();
     let out = runtime().block_on(async {
         let dev_opt = (!dev.trim().is_empty()).then_some(dev.trim());
-        match cast_connect_bridge::connect_remote_command(&api, &cmd, value as i64, dev_opt).await {
+        match cast_connect_bridge::connect_remote_command(&api, &cmd, value as i64, dev_opt, live.as_ref()).await {
             Ok(()) => serde_json::json!({ "ok": true }).to_string(),
             Err(err) => json_err(format_error(&err)),
         }

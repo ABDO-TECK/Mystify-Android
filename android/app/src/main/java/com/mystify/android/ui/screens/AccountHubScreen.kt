@@ -124,7 +124,7 @@ fun AccountHubScreen(
                     showLogoutDialog = false
                     onSignOut()
                 }) {
-                    Text(stringResource(R.string.sign_out), color = Color(0xFFFF83AC))
+                    Text(stringResource(R.string.sign_out), color = colors.danger)
                 }
             },
             dismissButton = {
@@ -342,14 +342,14 @@ fun AccountHubScreen(
                     icon = Icons.Rounded.Lock,
                     label = stringResource(R.string.keystore_status_label),
                     value = stringResource(R.string.keystore_status_ok),
-                    valueColor = Color(0xFF1ED760),
+                    valueColor = colors.success,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 DiagnosticRow(
                     icon = Icons.Rounded.VerifiedUser,
                     label = stringResource(R.string.rust_core_title),
                     value = coreVersion ?: stringResource(R.string.rust_core_fallback),
-                    valueColor = if (coreVersion != null) colors.text else Color(0xFFFF83AC),
+                    valueColor = if (coreVersion != null) colors.text else colors.danger,
                 )
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -391,7 +391,7 @@ fun AccountHubScreen(
                         Text(
                             text = playplayStatus!!,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (playplayOk == true) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                            color = if (playplayOk == true) colors.success else colors.danger,
                             maxLines = 2,
                             textAlign = TextAlign.End,
                             modifier = Modifier

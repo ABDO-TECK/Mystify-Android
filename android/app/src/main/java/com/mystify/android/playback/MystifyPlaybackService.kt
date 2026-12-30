@@ -163,6 +163,25 @@ class AudioFocusStateMachine(
 }
 
 /**
+ * Pure lifecycle helper governing when `MystifyPlaybackService` should be started or re-ensured
+ * after pause + swipe-dismiss so playback notifications ALWAYS reappear when resuming playback.
+ */
+object NotificationLifecyclePolicy {
+    fun shouldStartService(
+        isPlaying: Boolean,
+        isLoading: Boolean,
+        hasTrack: Boolean,
+        serviceRunning: Boolean,
+    ): Boolean = !serviceRunning && (isPlaying || isLoading) && hasTrack
+
+    fun shouldEnsureServiceOnCommand(action: String, currentlyPlaying: Boolean): Boolean = when (action) {
+        "play", "next", "previous", "play_upcoming" -> true
+        "toggle" -> !currentlyPlaying
+        else -> false
+    }
+}
+
+/**
  * Foreground playback service connecting the Rust `mystify-player` engine to:
  * - Android `MediaSessionCompat` (lock screen, Bluetooth controls, Wear/Auto)
  * - Persistent `MediaStyle` notification using broadcast actions (`MystifyMediaActionReceiver`)
@@ -185,10 +204,26 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         var activeInstance: MystifyPlaybackService? = null
             private set
 
+        val isRunning: Boolean
+            get() = activeInstance != null
+
         fun startIfNeeded(context: Context) {
             val intent = Intent(context, MystifyPlaybackService::class.java)
             runCatching {
                 ContextCompat.startForegroundService(context, intent)
+            }
+        }
+
+        /**
+         * Ensures the playback service and notification are alive whenever playback begins or
+         * resumes from inside the app (even after a previous pause + swipe-dismiss destroyed it).
+         */
+        fun ensureActiveForPlayback(context: Context) {
+            val existing = activeInstance
+            if (existing != null) {
+                existing.onAppPlaybackStarted()
+            } else {
+                startIfNeeded(context)
             }
         }
 
@@ -324,9 +359,20 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         }
     }
 
+    fun onAppPlaybackStarted() {
+        serviceScope.launch {
+            lastNotificationKey = ""
+            ensureFocusForPlayback()
+            syncOnce(force = true)
+            scheduleFollowUpSync()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
+        isInForeground = false
+        lastNotificationKey = ""
         createChannel()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -435,8 +481,13 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                 }
             }
             ACTION_STOP -> stopPlaybackAndDismiss()
-            else -> if (intent != null) {
-                MediaButtonReceiver.handleIntent(mediaSession, intent)
+            else -> {
+                if (intent?.action == null) {
+                    lastNotificationKey = ""
+                    serviceScope.launch { syncOnce(force = true) }
+                } else {
+                    MediaButtonReceiver.handleIntent(mediaSession, intent)
+                }
             }
         }
         return START_NOT_STICKY

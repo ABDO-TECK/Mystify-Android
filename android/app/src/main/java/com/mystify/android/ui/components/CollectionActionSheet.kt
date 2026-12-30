@@ -135,7 +135,7 @@ fun CollectionActionSheet(
 
             when {
                 isDownloading -> {
-                    SheetRow(Icons.Rounded.Close, stringResource(R.string.p91_cancel_download), Color(0xFFFF83AC)) {
+                    SheetRow(Icons.Rounded.Close, stringResource(R.string.p91_cancel_download), colors.danger) {
                         onDismiss(); onCancelDownload()
                     }
                 }
@@ -143,7 +143,7 @@ fun CollectionActionSheet(
                     SheetRow(Icons.Rounded.Sync, stringResource(R.string.p91_sync_new_tracks), colors.accent) {
                         onDismiss(); onSyncDownload()
                     }
-                    SheetRow(Icons.Rounded.DeleteOutline, stringResource(R.string.p91_remove_download), Color(0xFFFF83AC)) {
+                    SheetRow(Icons.Rounded.DeleteOutline, stringResource(R.string.p91_remove_download), colors.danger) {
                         onDismiss(); onRemoveDownload()
                     }
                 }
@@ -151,7 +151,7 @@ fun CollectionActionSheet(
                     SheetRow(Icons.Rounded.Sync, stringResource(R.string.p91_sync_new_tracks), colors.text) {
                         onDismiss(); onSyncDownload()
                     }
-                    SheetRow(Icons.Rounded.DeleteOutline, stringResource(R.string.p91_remove_download), Color(0xFFFF83AC)) {
+                    SheetRow(Icons.Rounded.DeleteOutline, stringResource(R.string.p91_remove_download), colors.danger) {
                         onDismiss(); onRemoveDownload()
                     }
                 }

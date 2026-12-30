@@ -128,7 +128,7 @@ fun LiquidGlassSurface(
     useShader: Boolean = true,
     material: GlassMaterialPreset = GlassMaterialPreset.THICK,
     isCapsule: Boolean = false,
-    useBackdrop: Boolean = false,
+    useBackdrop: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -136,7 +136,7 @@ fun LiquidGlassSurface(
     val skin = LocalMystifySkin.current
     val radius = cornerRadius ?: look.panelRadius
     val density = LocalDensity.current
-    val backdrop = LocalLiquidBackdrop.current
+    val backdrop = resolveActiveLiquidBackdrop()
     val tier = remember { resolveGlassRenderTier(Build.VERSION.SDK_INT) }
     val canUseRealBackdrop = useBackdrop &&
         useShader &&
@@ -158,11 +158,22 @@ fun LiquidGlassSurface(
         val radiusPx = with(density) { radius.toPx() }
         val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.20f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
             .coerceIn(0.16f, 0.88f)
+        val shadowAlpha = if (material == GlassMaterialPreset.THICK || material == GlassMaterialPreset.REGULAR) {
+            material.shadow * (if (colors.isLight) 0.45f else 0.90f)
+        } else {
+            0f
+        }
+        val shadowColor = androidx.compose.ui.graphics.lerp(colors.scrim, colors.accent, 0.18f)
 
-        // Note: NO `.shadow(...)` on translucent surfaces — Android renders elevation shadow
-        // behind the clip alpha, producing the dark inner rectangle artifact seen in Screenshot 2.
         Box(
             modifier = modifier
+                .liquidOuterShadow(
+                    shape = shape,
+                    shadowColor = shadowColor,
+                    alpha = shadowAlpha,
+                    radiusPx = with(density) { (material.shadowRadius * 0.65f).dp.toPx() },
+                    offsetYPx = with(density) { (material.shadowY * 0.6f).dp.toPx() },
+                )
                 .clip(shape)
                 .then(
                     if (canUseRealBackdrop) {
@@ -210,6 +221,7 @@ fun LiquidGlassSurface(
                     preset = material,
                     isCapsule = isCapsule,
                     isLight = colors.isLight,
+                    explicitBackdrop = backdrop,
                 )
             }
             Box(

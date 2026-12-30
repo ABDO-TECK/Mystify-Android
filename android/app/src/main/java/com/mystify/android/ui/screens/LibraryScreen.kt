@@ -224,7 +224,7 @@ fun LibraryScreen(
             Text(
                 text = library?.error ?: stringResource(R.string.library_empty),
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (library?.error != null) Color(0xFFFF83AC) else colors.muted,
+                color = if (library?.error != null) colors.danger else colors.muted,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
             )
         } else if (gridMode) {
@@ -356,7 +356,7 @@ private fun LibraryGridTile(
                         Icon(
                             imageVector = Icons.Rounded.DownloadDone,
                             contentDescription = stringResource(R.string.p91_filter_downloaded),
-                            tint = Color(0xFF1ED760),
+                            tint = colors.success,
                             modifier = Modifier.size(13.dp),
                         )
                     }
@@ -428,7 +428,7 @@ private fun LikedSongsShortcutRow(
                     Icon(
                         imageVector = Icons.Rounded.DownloadDone,
                         contentDescription = stringResource(R.string.p91_filter_downloaded),
-                        tint = Color(0xFF1ED760),
+                        tint = colors.success,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -502,7 +502,7 @@ private fun LibraryRow(
                     Icon(
                         imageVector = Icons.Rounded.DownloadDone,
                         contentDescription = stringResource(R.string.p91_filter_downloaded),
-                        tint = Color(0xFF1ED760),
+                        tint = colors.success,
                         modifier = Modifier.size(14.dp),
                     )
                 }

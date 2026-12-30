@@ -286,7 +286,7 @@ fun OfflineDownloadsScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = when {
                                         dlProgress.isActive -> colors.accent
-                                        pl.isComplete -> Color(0xFF1ED760)
+                                        pl.isComplete -> colors.success
                                         else -> colors.muted
                                     },
                                 )
@@ -296,7 +296,7 @@ fun OfflineDownloadsScreen(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFFFF83AC).copy(alpha = 0.20f))
+                                        .background(colors.danger.copy(alpha = 0.20f))
                                         .clickable {
                                             OfflineDownloadWorker.cancel(context, pl.uri)
                                             onShowMessage(context.getString(R.string.p91_download_canceled))
@@ -306,7 +306,7 @@ fun OfflineDownloadsScreen(
                                     Icon(
                                         Icons.Rounded.Cancel,
                                         contentDescription = stringResource(R.string.p91_cancel_download),
-                                        tint = Color(0xFFFF83AC),
+                                        tint = colors.danger,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -334,7 +334,7 @@ fun OfflineDownloadsScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFFF83AC).copy(alpha = 0.16f))
+                                    .background(colors.danger.copy(alpha = 0.16f))
                                     .clickable {
                                         scope.launch {
                                             OfflineDownloadWorker.cancel(context, pl.uri)
@@ -344,7 +344,7 @@ fun OfflineDownloadsScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = Color(0xFFFF83AC), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = colors.danger, modifier = Modifier.size(18.dp))
                             }
                         }
                         if (dlProgress.isActive) {
@@ -898,8 +898,8 @@ fun QuickDiscoverScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 DiscoverActionButton(
                     icon = Icons.Rounded.Close,
-                    tint = Color(0xFFFF83AC),
-                    bg = Color(0xFFFF83AC).copy(alpha = 0.16f),
+                    tint = colors.danger,
+                    bg = colors.danger.copy(alpha = 0.16f),
                     size = 58.dp,
                 ) {
                     deck = deck.drop(1)
@@ -1073,7 +1073,7 @@ fun AiDjScreen(
                 Text(
                     text = if (res.ok) res.message else res.error.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (res.ok) colors.accent else Color(0xFFFF83AC),
+                    color = if (res.ok) colors.accent else colors.danger,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -1144,7 +1144,7 @@ fun FriendsActivityScreen(
                 Text(
                     text = error ?: stringResource(R.string.p7_friends_empty),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (error != null) Color(0xFFFF83AC) else colors.muted,
+                    color = if (error != null) colors.danger else colors.muted,
                     modifier = Modifier.padding(20.dp),
                 )
             }
@@ -1178,7 +1178,7 @@ fun FriendsActivityScreen(
                                         .align(Alignment.BottomEnd)
                                         .size(14.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF1ED760))
+                                        .background(colors.success)
                                         .border(2.dp, colors.bgBottom, CircleShape),
                                 )
                             }
@@ -1189,7 +1189,7 @@ fun FriendsActivityScreen(
                                 Text(
                                     text = if (item.playing) stringResource(R.string.p7_listening_now) else item.ageLabel,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (item.playing) Color(0xFF1ED760) else colors.faint,
+                                    color = if (item.playing) colors.success else colors.faint,
                                 )
                             }
                             Text(item.trackName, style = MaterialTheme.typography.bodyMedium, color = colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1202,7 +1202,7 @@ fun FriendsActivityScreen(
                             )
                         }
                         if (item.playing) {
-                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = Color(0xFF1ED760), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = colors.success, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -1517,7 +1517,7 @@ fun ListeningStatsScreen(
                     Text(
                         text = stringResource(R.string.p7_clear_history),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFFFF83AC),
+                        color = colors.danger,
                         modifier = Modifier.clickable(onClick = onClearHistory),
                     )
                 }
@@ -1548,10 +1548,11 @@ fun ListeningStatsScreen(
 
 @Composable
 private fun RankDeltaBadge(kind: StatsRankDelta, steps: Int) {
+    val colors = LocalMystifyColors.current
     when (kind) {
-        StatsRankDelta.NEW -> Text("NEW", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1ED760))
-        StatsRankDelta.UP -> Text("+$steps", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1ED760))
-        StatsRankDelta.DOWN -> Text("-$steps", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFF83AC))
+        StatsRankDelta.NEW -> Text("NEW", style = MaterialTheme.typography.labelSmall, color = colors.success)
+        StatsRankDelta.UP -> Text("+$steps", style = MaterialTheme.typography.labelSmall, color = colors.success)
+        StatsRankDelta.DOWN -> Text("-$steps", style = MaterialTheme.typography.labelSmall, color = colors.danger)
         StatsRankDelta.SAME -> Unit
     }
 }
@@ -1573,13 +1574,13 @@ private fun StatTile(
                     Icon(
                         imageVector = if (deltaPct >= 0) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
                         contentDescription = null,
-                        tint = if (deltaPct >= 0) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                        tint = if (deltaPct >= 0) colors.success else colors.danger,
                         modifier = Modifier.size(12.dp),
                     )
                     Text(
                         text = "${if (deltaPct > 0) "+" else ""}$deltaPct%",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (deltaPct >= 0) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                        color = if (deltaPct >= 0) colors.success else colors.danger,
                     )
                 }
             }

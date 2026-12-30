@@ -145,11 +145,13 @@ fun MiniPlayerBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val coverShape = if (isGlass) SquircleShape(10.dp) else RoundedCornerShape(6.dp)
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(if (isGlass) SquircleShape(10.dp) else RoundedCornerShape(6.dp))
-                        .background(colors.raised),
+                        .clip(coverShape)
+                        .background(colors.raised)
+                        .mystifyCoverOutline(colors, coverShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (!track.artUrl.isNullOrEmpty()) {
@@ -200,8 +202,8 @@ fun MiniPlayerBar(
                             modifier = Modifier.size(18.dp),
                         )
                     } else {
-                        Icon(
-                            imageVector = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        ContextualIconSwap(
+                            icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
                             tint = colors.playColor,
                             modifier = Modifier.size(22.dp),

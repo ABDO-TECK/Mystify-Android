@@ -1,8 +1,9 @@
 package com.mystify.android.ui.components
 
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint as AndroidPaint
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
-import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -14,26 +15,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Shared backdrop capture holder enabling floating chrome (`MystifyBottomBar`, `MiniPlayerBar`,
- * `UndoBanner`) to refract the REAL rendered pixels scrolling behind them, matching
- * `vendor/rust-glass/src/gpu/glass.wgsl`.
+ * Shared backdrop capture holder enabling glass surfaces to refract the REAL rendered pixels
+ * behind them, matching `vendor/rust-glass/src/gpu/glass.wgsl`.
  */
 @Stable
 class LiquidBackdropState internal constructor(
@@ -48,7 +57,23 @@ class LiquidBackdropState internal constructor(
         get() = rootSize.width > 0 && rootSize.height > 0 && frameTick > 0
 }
 
+/**
+ * Full scene backdrop (background + scrolling page content) used by floating sibling chrome
+ * (`MystifyBottomBar`, `MiniPlayerBar`, `UndoBanner`, `LoginScreen` welcome panel).
+ */
 val LocalLiquidBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
+
+/**
+ * Background-only backdrop (`MystifyBackground` + cover glow) used by in-content cards and
+ * panels so nested `LiquidGlassSurface` composables NEVER trigger recursive `GraphicsLayer.record`.
+ */
+val LocalBackgroundBackdrop = compositionLocalOf<LiquidBackdropState?> { null }
+
+/**
+ * Marks subtrees currently being recorded inside [LocalLiquidBackdrop] so glass surfaces
+ * automatically bind to [LocalBackgroundBackdrop] instead of recording themselves.
+ */
+val LocalInsideContentBackdrop = compositionLocalOf { false }
 
 @Composable
 fun rememberLiquidBackdropState(): LiquidBackdropState {
@@ -58,7 +83,6 @@ fun rememberLiquidBackdropState(): LiquidBackdropState {
 
 /**
  * Captures the wrapped content subtree into [state.layer] before drawing it to screen.
- * Attach ONLY once at the root content layer behind floating glass chrome.
  */
 fun Modifier.liquidBackdropSource(state: LiquidBackdropState): Modifier =
     this
@@ -75,11 +99,52 @@ fun Modifier.liquidBackdropSource(state: LiquidBackdropState): Modifier =
         }
 
 /**
- * Faithful AGSL port of `vendor/rust-glass/src/gpu/glass.wgsl` operating on a REAL `uniform shader backdrop`:
- * - Continuous squircle SDF & outward normal (`2.83` panel / `2.18` capsule)
- * - Quarter-circle bevel bending & chromatic RGB edge dispersion
- * - Vibrancy boost & luminance range compression (`face_lo..face_hi`) for 4.5:1 text legibility
- * - Optical dark turning edge, directional inner shadow/glow, Gaussian + exponential specular rim
+ * Draws a soft outer-only tinted drop shadow strictly OUTSIDE [shape] (`ClipOp.Difference`),
+ * eliminating the dark inner rectangle artifact Android emits behind translucent surfaces.
+ */
+fun Modifier.liquidOuterShadow(
+    shape: Shape,
+    shadowColor: Color,
+    alpha: Float,
+    radiusPx: Float,
+    offsetYPx: Float,
+): Modifier {
+    if (alpha <= 0.01f || radiusPx <= 0.5f) return this
+    return this.drawBehind {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val clipShapePath = Path().apply {
+            when (outline) {
+                is androidx.compose.ui.graphics.Outline.Rectangle -> addRect(outline.rect)
+                is androidx.compose.ui.graphics.Outline.Rounded -> addRoundRect(outline.roundRect)
+                is androidx.compose.ui.graphics.Outline.Generic -> addPath(outline.path)
+            }
+        }
+        val blurR = radiusPx.coerceIn(1f, 72f)
+        val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+            color = shadowColor.copy(alpha = alpha.coerceIn(0f, 0.55f)).toArgb()
+            maskFilter = BlurMaskFilter(blurR, BlurMaskFilter.Blur.NORMAL)
+        }
+        clipPath(clipShapePath, clipOp = ClipOp.Difference) {
+            drawIntoCanvas { canvas ->
+                canvas.save()
+                canvas.translate(0f, offsetYPx)
+                canvas.nativeCanvas.drawPath(clipShapePath.asAndroidPath(), paint)
+                canvas.restore()
+            }
+        }
+    }
+}
+
+/**
+ * Pixel-faithful AGSL port of `vendor/rust-glass/src/gpu/glass.wgsl` operating on a SHARP
+ * `uniform shader backdrop`:
+ * - Density-scaled continuous squircle SDF & outward normal (`2.83` panel / `2.18` capsule)
+ * - Quarter-circle bevel refraction with `corner_dispersion` & `pinch` (`BLOB` lens)
+ * - **Depth-adaptive interior blur** (`sharp` refractive bevel rim transitioning smoothly to
+ *   a 2-ring 13-tap frosted disk blur inside the panel — NO pre-blur rim smearing!)
+ * - **`light_spill`**: pulls surrounding vibrant light from outside bounds into the rim
+ * - Vibrancy boost & luminance range compression (`face_lo..face_hi`) for 4.5:1 legibility
+ * - Optical dark turning edge, directional inner shadow/glow, density-scaled specular rim
  * - Interactive press-light bloom tracking finger coordinates (`iGlowPos`, `iGlow`)
  */
 internal const val REAL_LIQUID_GLASS_AGSL: String = """
@@ -93,10 +158,14 @@ uniform float iOuterAmount;
 uniform float iOuterHeight;
 uniform float iPinch;
 uniform float iDispersion;
+uniform float iCornerDispersion;
+uniform float iBlurPx;
+uniform float iLightSpill;
 uniform float iSaturation;
 uniform float iFaceLo;
 uniform float iFaceHi;
 uniform float iRim;
+uniform float iRimWidth;
 uniform float iRimBase;
 uniform float iDarkEdge;
 uniform float iInnerGlow;
@@ -163,6 +232,29 @@ half3 sampleBg(float2 p, float2 res) {
     return backdrop.eval(q).rgb;
 }
 
+half3 sampleBlurredBg(float2 uv, float2 res, float radius) {
+    if (radius <= 0.75) {
+        return sampleBg(uv, res);
+    }
+    float r1 = radius * 0.48;
+    float r2 = radius;
+    half3 sum = sampleBg(uv, res) * half(0.18);
+    sum += sampleBg(uv + float2(r1, 0.0), res) * half(0.08);
+    sum += sampleBg(uv + float2(-r1, 0.0), res) * half(0.08);
+    sum += sampleBg(uv + float2(r1 * 0.5, r1 * 0.866), res) * half(0.08);
+    sum += sampleBg(uv + float2(-r1 * 0.5, r1 * 0.866), res) * half(0.08);
+    sum += sampleBg(uv + float2(r1 * 0.5, -r1 * 0.866), res) * half(0.08);
+    sum += sampleBg(uv + float2(-r1 * 0.5, -r1 * 0.866), res) * half(0.08);
+
+    sum += sampleBg(uv + float2(0.0, r2), res) * half(0.0566);
+    sum += sampleBg(uv + float2(0.0, -r2), res) * half(0.0566);
+    sum += sampleBg(uv + float2(r2 * 0.866, r2 * 0.5), res) * half(0.0566);
+    sum += sampleBg(uv + float2(-r2 * 0.866, r2 * 0.5), res) * half(0.0566);
+    sum += sampleBg(uv + float2(r2 * 0.866, -r2 * 0.5), res) * half(0.0566);
+    sum += sampleBg(uv + float2(-r2 * 0.866, -r2 * 0.5), res) * half(0.0566);
+    return sum;
+}
+
 half4 main(float2 fragCoord) {
     float2 res = max(iResolution, float2(1.0));
     float2 halfSize = res * 0.5;
@@ -184,18 +276,28 @@ half4 main(float2 fragCoord) {
     float nearL = max(facing, 0.0);
     float farL = max(-facing, 0.0);
 
-    // Real optical refraction & RGB chromatic dispersion at the curved rim.
+    // Real optical refraction, corner-boosted RGB dispersion & depth-adaptive blur.
+    float cornerMask = clamp(abs(n.x * n.y) * 2.0, 0.0, 1.0);
     float even = mix(1.0, -0.55, smoothstep(0.0, 0.5, farL));
-    float disp = iDispersion * even;
+    float disp = (iDispersion + iCornerDispersion * cornerMask) * even;
     float shift = lensShift(depth, 0.0);
+    float localBlur = iBlurPx * mix(0.22, 1.0, smoothstep(0.0, max(iInnerHeight, 1.0), depth));
 
+    float2 baseUv = fragCoord + n * shift;
     half3 c;
-    if (abs(shift * disp) > 0.25) {
-        c.r = sampleBg(fragCoord + n * shift * (1.0 + disp), res).r;
-        c.g = sampleBg(fragCoord + n * shift, res).g;
-        c.b = sampleBg(fragCoord + n * shift * (1.0 - disp), res).b;
+    if (abs(shift * disp) > 0.35 && localBlur < 8.0) {
+        c.r = sampleBlurredBg(fragCoord + n * shift * (1.0 + disp), res, localBlur * 0.65).r;
+        c.g = sampleBlurredBg(baseUv, res, localBlur).g;
+        c.b = sampleBlurredBg(fragCoord + n * shift * (1.0 - disp), res, localBlur * 0.65).b;
     } else {
-        c = sampleBg(fragCoord + n * shift, res);
+        c = sampleBlurredBg(baseUv, res, localBlur);
+    }
+
+    // Light spill: bleed vibrant surrounding backdrop light just inside the curved rim.
+    if (iLightSpill > 0.001) {
+        float spillFalloff = exp(-depth / max(iInnerHeight * 1.35, 2.0));
+        half3 outerColor = vibrance(sampleBg(fragCoord + n * (iInnerHeight * 0.65), res), 1.35);
+        c = mix(c, max(c, outerColor), half(clamp(iLightSpill * spillFalloff * op, 0.0, 0.42)));
     }
 
     // Face vibrancy boost + luminance range compression (matching rust-glass).
@@ -211,22 +313,22 @@ half4 main(float2 fragCoord) {
     c = mix(c, toned, half(ta));
 
     // Directional inner shadow (near edge) & focused inner glow (far edge).
-    float body = max(min(min(halfSize.x, halfSize.y) * 0.95, 42.0), 1.0);
+    float body = max(min(min(halfSize.x, halfSize.y) * 0.95, max(iInnerHeight * 1.6, 24.0)), 1.0);
     float e = 1.0 - smoothstep(0.0, body, depth);
     c *= half(1.0 - iInnerShadow * e * e * nearL * op);
     c = mix(c, half3(1.0), half(clamp(iInnerGlow * e * e * farL * op, 0.0, 0.35)));
 
     // Fine dark optical turning line just inside the outline.
-    float edgeDark = gauss(max(depth - 0.35, 0.0) / 1.25);
+    float edgeDark = gauss(max(depth - iRimWidth * 0.25, 0.0) / max(iRimWidth * 0.9, 1.0));
     float kDark = iDarkEdge * edgeDark * op * (1.0 - 0.9 * smoothstep(0.1, 0.8, farL)) * (1.0 - iIsLight * 0.5);
     c = mix(c, c * half(0.45), half(clamp(kDark, 0.0, 0.65)));
 
-    // Specular rim: crisp Gaussian line + soft exponential falloff + far halo.
-    float rw = 1.5;
+    // Specular rim: density-scaled crisp Gaussian line + soft exponential falloff + far halo.
+    float rw = max(iRimWidth, 1.0);
     float rimLine = gauss((depth - rw * 0.55) / (rw * 0.68));
     float rimSoft = exp(-depth / (rw * 3.1));
     float profile = 0.55 * rimLine + 0.45 * rimSoft * (1.0 - 0.45 * iIsLight);
-    float halo = exp(-depth / 3.2) * min(iInnerGlow * 2.2, 0.55) * smoothstep(0.0, 0.5, farL);
+    float halo = exp(-depth / max(rw * 2.2, 2.0)) * min(iInnerGlow * 2.2, 0.55) * smoothstep(0.0, 0.5, farL);
     float dir = (1.0 - 0.9 * iDarkEdge) * pow(nearL, 1.55) + pow(farL, 1.2);
     float key = iRimBase + (1.0 - iRimBase) * min(dir, 1.0);
     float rimA = clamp(iRim * (key * profile + dir * halo) * op, 0.0, 0.92);
@@ -245,7 +347,7 @@ half4 main(float2 fragCoord) {
 """
 
 /**
- * Pure helper validating and scaling `rust-glass` optical material parameters for a pixel size.
+ * Density-scaled optical material configuration for `rust-glass` surfaces.
  */
 data class RealGlassConfig(
     val widthPx: Float,
@@ -255,6 +357,17 @@ data class RealGlassConfig(
     val blurPx: Float,
     val faceLo: Float,
     val faceHi: Float,
+    val innerAmountPx: Float = 0f,
+    val innerHeightPx: Float = 1f,
+    val outerAmountPx: Float = 0f,
+    val outerHeightPx: Float = 1f,
+    val pinchPx: Float = 0f,
+    val rimWidthPx: Float = 1f,
+    val lightSpill: Float = 0f,
+    val cornerDispersion: Float = 0.14f,
+    val shadowAlpha: Float = 0f,
+    val shadowRadiusPx: Float = 0f,
+    val shadowYPx: Float = 0f,
 )
 
 fun resolveRealGlassConfig(
@@ -264,7 +377,9 @@ fun resolveRealGlassConfig(
     preset: GlassMaterialPreset,
     isCapsule: Boolean,
     isLight: Boolean,
+    density: Float = 1f,
 ): RealGlassConfig {
+    val d = if (density.isFinite()) density.coerceIn(0.75f, 4.5f) else 1f
     val w = if (widthPx.isFinite()) max(widthPx, 1f) else 1f
     val h = if (heightPx.isFinite()) max(heightPx, 1f) else 1f
     val r = if (cornerRadiusPx.isFinite()) cornerRadiusPx.coerceIn(0f, min(w, h) * 0.5f) else 0f
@@ -275,15 +390,39 @@ fun resolveRealGlassConfig(
         heightPx = h,
         cornerRadiusPx = r,
         cornerPower = if (isCapsule) 2.18f else 2.83f,
-        blurPx = (preset.blur * 2.2f).coerceIn(0f, 36f),
+        blurPx = (preset.blur * d * 1.45f).coerceIn(0f, 44f),
         faceLo = lo,
         faceHi = hi,
+        innerAmountPx = preset.refraction * d,
+        innerHeightPx = (preset.depth * d).coerceAtLeast(1f),
+        outerAmountPx = preset.outerRefraction * d,
+        outerHeightPx = (preset.outerDepth * d).coerceAtLeast(1f),
+        pinchPx = preset.pinch * d,
+        rimWidthPx = (preset.rimWidth * d).coerceAtLeast(1f),
+        lightSpill = preset.lightSpill.coerceIn(0f, 0.5f),
+        cornerDispersion = if (preset == GlassMaterialPreset.BLOB) 0.30f else 0.14f,
+        shadowAlpha = preset.shadow.coerceIn(0f, 0.4f),
+        shadowRadiusPx = preset.shadowRadius * d,
+        shadowYPx = preset.shadowY * d,
     )
 }
 
 /**
- * Renders the genuine refracted & blurred backdrop pixels directly from [LocalLiquidBackdrop]
- * into an isolated layer (so child text & icons drawn on top stay 100% razor-sharp!).
+ * Selects the safe non-recursive backdrop source for the current subtree.
+ */
+@Composable
+fun resolveActiveLiquidBackdrop(): LiquidBackdropState? {
+    val insideContent = LocalInsideContentBackdrop.current
+    return if (insideContent) {
+        LocalBackgroundBackdrop.current
+    } else {
+        LocalLiquidBackdrop.current ?: LocalBackgroundBackdrop.current
+    }
+}
+
+/**
+ * Renders the genuine sharp-rim refracted & depth-adaptively frosted backdrop pixels directly
+ * from the active non-recursive backdrop into an isolated layer (child text & icons stay razor-sharp).
  */
 @Composable
 fun RealLiquidGlassBackdropLayer(
@@ -296,10 +435,12 @@ fun RealLiquidGlassBackdropLayer(
     isLight: Boolean,
     glow: Float = 0f,
     glowPos: Offset? = null,
+    explicitBackdrop: LiquidBackdropState? = null,
 ) {
-    val backdrop = LocalLiquidBackdrop.current ?: return
+    val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
 
+    val density = LocalDensity.current.density
     val shader = remember { RuntimeShader(REAL_LIQUID_GLASS_AGSL) }
     val localOffset = remember { mutableStateOf(Offset.Zero) }
     val localSize = remember { mutableStateOf(IntSize.Zero) }
@@ -323,22 +464,27 @@ fun RealLiquidGlassBackdropLayer(
                     preset = preset,
                     isCapsule = isCapsule,
                     isLight = isLight,
+                    density = density,
                 )
                 val gx = glowPos?.x ?: (cfg.widthPx * 0.5f)
                 val gy = glowPos?.y ?: (cfg.heightPx * 0.5f)
                 shader.setFloatUniform("iResolution", cfg.widthPx, cfg.heightPx)
                 shader.setFloatUniform("iCornerRadius", cfg.cornerRadiusPx)
                 shader.setFloatUniform("iCornerPower", cfg.cornerPower)
-                shader.setFloatUniform("iInnerAmount", preset.refraction)
-                shader.setFloatUniform("iInnerHeight", preset.depth.coerceAtLeast(1f))
-                shader.setFloatUniform("iOuterAmount", preset.outerRefraction)
-                shader.setFloatUniform("iOuterHeight", preset.outerDepth.coerceAtLeast(1f))
-                shader.setFloatUniform("iPinch", preset.pinch)
+                shader.setFloatUniform("iInnerAmount", cfg.innerAmountPx)
+                shader.setFloatUniform("iInnerHeight", cfg.innerHeightPx)
+                shader.setFloatUniform("iOuterAmount", cfg.outerAmountPx)
+                shader.setFloatUniform("iOuterHeight", cfg.outerHeightPx)
+                shader.setFloatUniform("iPinch", cfg.pinchPx)
                 shader.setFloatUniform("iDispersion", preset.dispersion)
+                shader.setFloatUniform("iCornerDispersion", cfg.cornerDispersion)
+                shader.setFloatUniform("iBlurPx", cfg.blurPx)
+                shader.setFloatUniform("iLightSpill", cfg.lightSpill)
                 shader.setFloatUniform("iSaturation", preset.saturation)
                 shader.setFloatUniform("iFaceLo", cfg.faceLo)
                 shader.setFloatUniform("iFaceHi", cfg.faceHi)
                 shader.setFloatUniform("iRim", preset.rim)
+                shader.setFloatUniform("iRimWidth", cfg.rimWidthPx)
                 shader.setFloatUniform("iRimBase", preset.rimBase)
                 shader.setFloatUniform("iDarkEdge", preset.darkEdge)
                 shader.setFloatUniform("iInnerGlow", preset.innerGlow)
@@ -349,18 +495,10 @@ fun RealLiquidGlassBackdropLayer(
                 shader.setFloatUniform("iIsLight", if (isLight) 1f else 0f)
                 shader.setColorUniform("iTintColor", tintColor.toArgb())
 
-                val glassFx = AndroidRenderEffect.createRuntimeShaderEffect(shader, "backdrop")
-                val chained = if (cfg.blurPx >= 0.8f) {
-                    val blurFx = AndroidRenderEffect.createBlurEffect(
-                        cfg.blurPx,
-                        cfg.blurPx,
-                        Shader.TileMode.CLAMP,
-                    )
-                    AndroidRenderEffect.createChainEffect(glassFx, blurFx)
-                } else {
-                    glassFx
-                }
-                renderEffect = chained.asComposeRenderEffect()
+                // Pass SHARP backdrop directly — depth-adaptive blur happens inside AGSL!
+                renderEffect = AndroidRenderEffect
+                    .createRuntimeShaderEffect(shader, "backdrop")
+                    .asComposeRenderEffect()
                 clip = true
             }
             .drawWithContent {

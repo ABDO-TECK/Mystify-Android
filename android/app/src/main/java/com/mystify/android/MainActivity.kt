@@ -77,6 +77,7 @@ import com.mystify.android.core.computeListeningStats
 import com.mystify.android.core.computeSleepFadeGain
 import com.mystify.android.core.mergeActivePluginCss
 import com.mystify.android.playback.MystifyPlaybackService
+import com.mystify.android.playback.NotificationLifecyclePolicy
 import com.mystify.android.playback.OfflineDownloadWorker
 import com.mystify.android.playback.StatsCardRenderer
 import com.mystify.android.playback.currentActiveOutputDevice
@@ -86,6 +87,8 @@ import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CreatePlaylistDialog
 import com.mystify.android.ui.components.ExpandedNowPlayingPane
 import com.mystify.android.ui.components.LiquidGlassUpdateSheet
+import com.mystify.android.ui.components.LocalBackgroundBackdrop
+import com.mystify.android.ui.components.LocalInsideContentBackdrop
 import com.mystify.android.ui.components.LocalLiquidBackdrop
 import com.mystify.android.ui.components.MainTab
 import com.mystify.android.ui.components.MiniPlayerBar
@@ -233,7 +236,6 @@ class MainActivity : ComponentActivity() {
             var snapshot by remember { mutableStateOf(PlayerSnapshot()) }
             var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
             var stageOpen by remember { mutableStateOf(false) }
-            var serviceStarted by remember { mutableStateOf(false) }
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
             var updateOffer by remember { mutableStateOf<UpdateOffer?>(null) }
             var showUpdateSheet by remember { mutableStateOf(false) }
@@ -500,8 +502,7 @@ class MainActivity : ComponentActivity() {
                         openRoute(AppRoute.Show(card.uri, card.title))
                     card.track != null || card.uri.startsWith("spotify:track:") || card.uri.startsWith("spotify:episode:") -> {
                         scope.launch {
-                            MystifyPlaybackService.startIfNeeded(applicationContext)
-                            serviceStarted = true
+                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                             MystifyNative.playTrackUri(card.track?.uri ?: card.uri)
                         }
                     }
@@ -520,8 +521,7 @@ class MainActivity : ComponentActivity() {
 
             fun playContext(uri: String, label: String, index: Int, shuffle: Boolean) {
                 scope.launch {
-                    MystifyPlaybackService.startIfNeeded(applicationContext)
-                    serviceStarted = true
+                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     if (shuffle && !snapshot.shuffle) {
                         MystifyNative.playerCommand("toggle_shuffle", 0L)
                     }
@@ -534,8 +534,7 @@ class MainActivity : ComponentActivity() {
 
             fun playTrack(track: TrackItem) {
                 scope.launch {
-                    MystifyPlaybackService.startIfNeeded(applicationContext)
-                    serviceStarted = true
+                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     val res = MystifyNative.playTrackUri(track.uri)
                     if (!res.ok) {
                         showToast(getString(R.string.toast_action_failed, res.error ?: ""))
@@ -629,8 +628,13 @@ class MainActivity : ComponentActivity() {
                         if (next != snapshot) {
                             snapshot = next
                         }
-                        if (next.hasTrack && !serviceStarted) {
-                            serviceStarted = true
+                        if (NotificationLifecyclePolicy.shouldStartService(
+                                isPlaying = next.playing,
+                                isLoading = next.audioLoading,
+                                hasTrack = next.hasTrack,
+                                serviceRunning = MystifyPlaybackService.isRunning,
+                            )
+                        ) {
                             MystifyPlaybackService.startIfNeeded(applicationContext)
                         }
                         delay(if (next.playing || next.audioLoading) 600L else 1800L)
@@ -711,6 +715,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 val profile = signedInProfile
                 if (profile != null) {
+                    val bgBackdropState = rememberLiquidBackdropState()
                     val backdropState = rememberLiquidBackdropState()
                     val anyModalOpen = (showUpdateSheet && updateOffer != null) ||
                         activeMenu != null ||
@@ -722,10 +727,15 @@ class MainActivity : ComponentActivity() {
                         label = "modalBackdropBlur",
                     )
 
-                    CompositionLocalProvider(LocalLiquidBackdrop provides backdropState) {
+                    CompositionLocalProvider(
+                        LocalBackgroundBackdrop provides bgBackdropState,
+                        LocalLiquidBackdrop provides backdropState,
+                    ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                     MystifyBackground(
-                        modifier = if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier,
+                        modifier = Modifier
+                            .then(if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier)
+                            .liquidBackdropSource(bgBackdropState),
                     ) {
                         BoxWithConstraints(
                             modifier = Modifier
@@ -761,6 +771,7 @@ class MainActivity : ComponentActivity() {
                             val currentRoute = navStack.lastOrNull()
                             val navKey: Any = currentRoute ?: activeTab
                             Box(modifier = Modifier.fillMaxSize().liquidBackdropSource(backdropState)) {
+                            CompositionLocalProvider(LocalInsideContentBackdrop provides true) {
                             AnimatedContent(
                                 targetState = navKey,
                                 transitionSpec = {
@@ -877,8 +888,7 @@ class MainActivity : ComponentActivity() {
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayTrackUri = { u ->
                                             scope.launch {
-                                                MystifyPlaybackService.startIfNeeded(applicationContext)
-                                                serviceStarted = true
+                                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                                                 MystifyNative.playTrackUri(u)
                                             }
                                         },
@@ -896,8 +906,7 @@ class MainActivity : ComponentActivity() {
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayTrackUri = { u ->
                                             scope.launch {
-                                                MystifyPlaybackService.startIfNeeded(applicationContext)
-                                                serviceStarted = true
+                                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                                                 MystifyNative.playTrackUri(u)
                                             }
                                         },
@@ -1136,7 +1145,6 @@ class MainActivity : ComponentActivity() {
                                                 libraryData = null
                                                 savedStates.clear()
                                                 removedPlaylistUids.clear()
-                                                serviceStarted = false
                                                 MystifyPlaybackService.stop(applicationContext)
                                                 MystifyNative.logout()
                                                 signedInProfile = null
@@ -1146,6 +1154,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                     )
                                 }
+                            }
                             }
                             }
                             }
@@ -1162,8 +1171,16 @@ class MainActivity : ComponentActivity() {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
                                         onOpenStage = { stageOpen = true },
-                                        onTogglePlay = { scope.launch { MystifyNative.playerCommand("toggle", 0L) } },
-                                        onNext = { scope.launch { MystifyNative.playerCommand("next", 0L) } },
+                                        onTogglePlay = {
+                                            if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand("toggle", snapshot.playing)) {
+                                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                            }
+                                            scope.launch { MystifyNative.playerCommand("toggle", 0L) }
+                                        },
+                                        onNext = {
+                                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                            scope.launch { MystifyNative.playerCommand("next", 0L) }
+                                        },
                                     )
                                 }
                                 if (!useRail) {
@@ -1185,9 +1202,20 @@ class MainActivity : ComponentActivity() {
                                     ExpandedNowPlayingPane(
                                         snapshot = snapshot,
                                         onOpenStage = { if (snapshot.hasTrack) stageOpen = true },
-                                        onPrev = { scope.launch { MystifyNative.playerCommand("previous", 0L) } },
-                                        onTogglePlay = { scope.launch { MystifyNative.playerCommand("toggle", 0L) } },
-                                        onNext = { scope.launch { MystifyNative.playerCommand("next", 0L) } },
+                                        onPrev = {
+                                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                            scope.launch { MystifyNative.playerCommand("previous", 0L) }
+                                        },
+                                        onTogglePlay = {
+                                            if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand("toggle", snapshot.playing)) {
+                                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                            }
+                                            scope.launch { MystifyNative.playerCommand("toggle", 0L) }
+                                        },
+                                        onNext = {
+                                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                            scope.launch { MystifyNative.playerCommand("next", 0L) }
+                                        },
                                         modifier = Modifier.padding(end = 10.dp, top = 10.dp, bottom = 10.dp),
                                     )
                                 }
@@ -1198,7 +1226,7 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFF06060D).copy(alpha = 0.54f)),
+                                .background(com.mystify.android.ui.theme.LocalMystifyColors.current.scrim.copy(alpha = 0.54f)),
                         )
                     }
                     }
@@ -1398,6 +1426,9 @@ class MainActivity : ComponentActivity() {
                                 openRoute(AppRoute.CastConnect())
                             },
                             onCommand = { action, value ->
+                                if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand(action, snapshot.playing)) {
+                                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                }
                                 scope.launch { MystifyNative.playerCommand(action, value) }
                             },
                             onSelectQuality = { opt ->

@@ -143,9 +143,18 @@ jobs:
           set -euo pipefail
           mkdir -p dist prev
           DBG_NAME="Mystify-Android-${VERSION}-debug.apk"
-          REL_NAME="Mystify-Android-${VERSION}-release-unsigned.apk"
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            REL_NAME="Mystify-Android-${VERSION}-release.apk"
+            REL_SRC="android/app/build/outputs/apk/release/app-release.apk"
+            REL_VARIANT="release"
+          else
+            REL_NAME="Mystify-Android-${VERSION}-release-unsigned.apk"
+            REL_SRC="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+            REL_VARIANT="releaseUnsigned"
+          fi
           cp android/app/build/outputs/apk/debug/app-debug.apk "dist/${DBG_NAME}"
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk "dist/${REL_NAME}"
+          cp "${REL_SRC}" "dist/${REL_NAME}"
+          echo "Packaged release APK: ${REL_NAME} (variant=${REL_VARIANT})"
 
           DELTA_BIN="rust/target/release/mystify-delta"
           PREV_TAG=$(gh release list -R "${{ github.repository }}" --limit 20 --json tagName --jq "[.[] | select(.tagName != \"${TAG}\")][0].tagName // empty")
@@ -156,19 +165,25 @@ jobs:
             PREV_VER="${PREV_TAG#v}"
             gh release download "$PREV_TAG" -R "${{ github.repository }}" --pattern "*.apk" --dir prev || true
 
-            for VARIANT in releaseUnsigned debug; do
-              if [ "$VARIANT" = "releaseUnsigned" ]; then
-                OLD_APK="prev/Mystify-Android-${PREV_VER}-release-unsigned.apk"
+            for VARIANT in release debug; do
+              if [ "$VARIANT" = "release" ]; then
+                if [ -f "prev/Mystify-Android-${PREV_VER}-release.apk" ]; then
+                  OLD_APK="prev/Mystify-Android-${PREV_VER}-release.apk"
+                else
+                  OLD_APK="prev/Mystify-Android-${PREV_VER}-release-unsigned.apk"
+                fi
                 NEW_APK="dist/${REL_NAME}"
-                DELTA_NAME="Mystify-Android-${PREV_VER}-to-${VERSION}-release-unsigned.delta"
+                DELTA_NAME="Mystify-Android-${PREV_VER}-to-${VERSION}-${REL_VARIANT}.delta"
+                OUT_VARIANT="${REL_VARIANT}"
               else
                 OLD_APK="prev/Mystify-Android-${PREV_VER}-debug.apk"
                 NEW_APK="dist/${DBG_NAME}"
                 DELTA_NAME="Mystify-Android-${PREV_VER}-to-${VERSION}-debug.delta"
+                OUT_VARIANT="debug"
               fi
 
               if [ -f "$OLD_APK" ] && [ -f "$NEW_APK" ]; then
-                echo "Generating MYDT Binary Delta: $DELTA_NAME"
+                echo "Generating MYDT Binary Delta: $DELTA_NAME (from $(basename "$OLD_APK"))"
                 REPORT=$("$DELTA_BIN" diff "$OLD_APK" "$NEW_APK" "dist/${DELTA_NAME}")
                 echo "  Report: $REPORT"
                 # Verify reconstructed APK byte-for-byte in CI before publishing!
@@ -181,7 +196,7 @@ jobs:
                 if [ "$WORTHWHILE" = "true" ]; then
                   DELTA_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${DELTA_NAME}"
                   ENTRY=$(echo "$REPORT" | jq \
-                    --arg variant "$VARIANT" \
+                    --arg variant "$OUT_VARIANT" \
                     --arg baseVersion "$PREV_VER" \
                     --arg name "$DELTA_NAME" \
                     --arg url "$DELTA_URL" \
@@ -225,6 +240,12 @@ jobs:
                   sha256: $dbgSha,
                   url: ("https://github.com/" + $repo + "/releases/download/" + $tag + "/" + $dbgName)
                 },
+                release: {
+                  name: $relName,
+                  size: $relSize,
+                  sha256: $relSha,
+                  url: ("https://github.com/" + $repo + "/releases/download/" + $tag + "/" + $relName)
+                },
                 releaseUnsigned: {
                   name: $relName,
                   size: $relSize,
@@ -242,7 +263,7 @@ jobs:
           test -s "dist/${REL_NAME}"
           test -s "dist/update-manifest.json"
           test -s "dist/SHA256SUMS.txt"
-          if [ -n "$PREV_TAG" ] && [ -f "prev/Mystify-Android-${PREV_TAG#v}-release-unsigned.apk" ]; then
+          if [ -n "$PREV_TAG" ]; then
             DELTA_COUNT=$(echo "$DELTAS_JSON" | jq 'length')
             if [ "$DELTA_COUNT" -eq 0 ]; then
               echo "WARNING: No worthwhile delta patch kept (check diff reports above)."
@@ -276,6 +297,6 @@ jobs:
           echo "Verifying published release assets..."
           gh release view "$TAG" --json assets --jq '.assets[].name'
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "debug.apk"
-          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "release-unsigned.apk"
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qE "release.*\.apk"
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "update-manifest.json"
           gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q "SHA256SUMS.txt"

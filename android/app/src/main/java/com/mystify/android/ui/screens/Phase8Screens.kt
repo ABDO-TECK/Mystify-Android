@@ -312,7 +312,7 @@ fun CastConnectScreen(
                                             stringResource(R.string.p91_jam_active_count, it.memberCount.coerceAtLeast(1))
                                         } ?: stringResource(R.string.p91_jam_subtitle),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (jamSession != null) Color(0xFF1ED760) else colors.muted,
+                                        color = if (jamSession != null) colors.success else colors.muted,
                                     )
                                 }
                             }
@@ -375,7 +375,7 @@ fun CastConnectScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.Close,
                                                     contentDescription = stringResource(R.string.p91_jam_kick),
-                                                    tint = Color(0xFFFF83AC),
+                                                    tint = colors.danger,
                                                     modifier = Modifier
                                                         .size(18.dp)
                                                         .clickable(enabled = !jamBusy) {
@@ -428,7 +428,7 @@ fun CastConnectScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(CircleShape)
-                                    .background(Color(0xFFFF83AC).copy(alpha = 0.18f))
+                                    .background(colors.danger.copy(alpha = 0.18f))
                                     .clickable(enabled = !jamBusy) {
                                         scope.launch {
                                             jamBusy = true
@@ -452,7 +452,7 @@ fun CastConnectScreen(
                                 Text(
                                     text = stringResource(if (activeJam.isHost) R.string.p91_jam_end else R.string.p91_jam_leave),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color(0xFFFF83AC),
+                                    color = colors.danger,
                                 )
                             }
                         } else {
@@ -1291,7 +1291,7 @@ fun PluginsScreen(
                                             .clickable { onDeletePlugin(plugin.id) },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = Color(0xFFFF83AC), modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 Switch(
@@ -1630,8 +1630,8 @@ fun SettingsHubScreen(
                             subtitle = "Mystify v${BuildConfig.VERSION_NAME} · Beta Channel Lock",
                             onClick = { if (!updateChecking) onCheckUpdates() },
                         )
-                        InfoPairRow(Icons.Rounded.Lock, stringResource(R.string.keystore_status_label), stringResource(R.string.keystore_status_ok), Color(0xFF1ED760))
-                        InfoPairRow(Icons.Rounded.VerifiedUser, stringResource(R.string.rust_core_title), coreVersion ?: stringResource(R.string.rust_core_fallback), if (coreVersion != null) colors.text else Color(0xFFFF83AC))
+                        InfoPairRow(Icons.Rounded.Lock, stringResource(R.string.keystore_status_label), stringResource(R.string.keystore_status_ok), colors.success)
+                        InfoPairRow(Icons.Rounded.VerifiedUser, stringResource(R.string.rust_core_title), coreVersion ?: stringResource(R.string.rust_core_fallback), if (coreVersion != null) colors.text else colors.danger)
 
                         val passedLabel = stringResource(R.string.playplay_ok)
                         val failedLabel = stringResource(R.string.playplay_fail)
@@ -1662,7 +1662,7 @@ fun SettingsHubScreen(
                                 Text(
                                     text = playplayStatus!!,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (playplayOk == true) Color(0xFF1ED760) else Color(0xFFFF83AC),
+                                    color = if (playplayOk == true) colors.success else colors.danger,
                                     textAlign = TextAlign.End,
                                     modifier = Modifier.weight(1f).padding(start = 10.dp),
                                 )
@@ -1680,7 +1680,7 @@ fun SettingsHubScreen(
                                 Text(
                                     text = stringResource(R.string.p7_clear_history),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color(0xFFFF83AC),
+                                    color = colors.danger,
                                     modifier = Modifier.clickable {
                                         CrashReporter.clearReports(context)
                                         crashReports = emptyList()

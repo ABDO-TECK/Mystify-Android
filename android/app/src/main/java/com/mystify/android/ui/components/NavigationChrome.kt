@@ -244,7 +244,7 @@ fun MystifyBottomBar(
                 }
                 .padding(horizontal = 6.dp, vertical = 5.dp),
         ) {
-            // Animated Liquid Blob Selection Indicator
+            // Animated Liquid Blob Selection Indicator (real optical BLOB refraction when available)
             Box(
                 modifier = Modifier
                     .offset(x = pillOffsetX)
@@ -258,7 +258,9 @@ fun MystifyBottomBar(
                     .padding(horizontal = 2.dp)
                     .clip(pillShape)
                     .then(
-                        if (isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        if (useRealBackdrop) {
+                            Modifier
+                        } else if (isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             Modifier.agslLiquidGlassSurface(
                                 cornerRadiusPx = with(density) { 24.dp.toPx() },
                                 panelColor = colors.accent.copy(alpha = 0.22f + 0.08f * swell),
@@ -284,7 +286,21 @@ fun MystifyBottomBar(
                         color = if (isGlass) colors.tone(0.28f + 0.16f * swell) else Color.Transparent,
                         shape = pillShape,
                     ),
-            )
+            ) {
+                if (useRealBackdrop) {
+                    RealLiquidGlassBackdropLayer(
+                        modifier = Modifier.matchParentSize(),
+                        cornerRadiusPx = with(density) { 24.dp.toPx() },
+                        tintColor = colors.accent.copy(alpha = 0.20f + 0.10f * swell),
+                        opacity = 0.90f,
+                        preset = GlassMaterialPreset.BLOB,
+                        isCapsule = true,
+                        isLight = colors.isLight,
+                        glow = glowAlpha * 0.65f,
+                        glowPos = Offset(glowPos.x - with(density) { pillOffsetX.toPx() }, glowPos.y),
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(),

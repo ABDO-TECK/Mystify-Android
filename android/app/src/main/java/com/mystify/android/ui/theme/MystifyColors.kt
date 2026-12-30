@@ -211,6 +211,10 @@ data class MystifyPalette(
     val playBg: Color,
     val playColor: Color,
     val panelBorder: Color? = null,
+    val success: Color = MystifyBrandColors.SpotifyGreen,
+    val danger: Color = MystifyBrandColors.Pink,
+    val warning: Color = Color(0xFFFFB74D),
+    val scrim: Color = Color(0xFF06060D),
 ) {
     val isLight: Boolean
         get() = bgTop.perceivedLuma() > 0.5f

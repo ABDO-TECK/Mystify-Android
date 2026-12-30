@@ -84,7 +84,7 @@ fun LiquidGlassUpdateSheet(
                     color = colors.tone(0.22f),
                     shape = SquircleShape(28.dp),
                 )
-                .padding(20.dp),
+                .padding(16.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -137,13 +137,13 @@ fun LiquidGlassUpdateSheet(
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .background(Color(0xFF1ED760).copy(alpha = 0.18f))
+                                            .background(colors.success.copy(alpha = 0.18f))
                                             .padding(horizontal = 8.dp, vertical = 2.dp),
                                     ) {
                                         Text(
                                             text = stringResource(R.string.p9_delta_savings, offer.savingsPercent.toString()),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF1ED760),
+                                            color = colors.success,
                                             fontWeight = FontWeight.Bold,
                                         )
                                     }
@@ -166,13 +166,13 @@ fun LiquidGlassUpdateSheet(
                     }
                 }
 
-                // Size comparison card
+                // Size comparison card (concentric: outer 28dp - padding 16dp = inner 12dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(colors.tone(0.06f))
-                        .border(1.dp, colors.tone(0.12f), RoundedCornerShape(14.dp))
+                        .border(1.dp, colors.tone(0.12f), RoundedCornerShape(12.dp))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +186,7 @@ fun LiquidGlassUpdateSheet(
                         Text(
                             text = UpdatePolicy.formatBytes(offer.downloadSize),
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (offer.usesDelta) Color(0xFF1ED760) else colors.text,
+                            color = if (offer.usesDelta) colors.success else colors.text,
                         )
                     }
                     if (offer.usesDelta) {
@@ -213,7 +213,7 @@ fun LiquidGlassUpdateSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(140.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(colors.tone(0.04f))
                             .verticalScroll(rememberScrollState())
                             .padding(12.dp),
@@ -258,14 +258,14 @@ fun LiquidGlassUpdateSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFFFB74D).copy(alpha = 0.14f))
-                            .border(1.dp, Color(0xFFFFB74D).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .background(colors.warning.copy(alpha = 0.14f))
+                            .border(1.dp, colors.warning.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                             .padding(10.dp),
                     ) {
                         Text(
                             text = stringResource(R.string.p92_sig_mismatch_notice),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFFFD180),
+                            color = colors.warning,
                         )
                     }
                 }
@@ -274,7 +274,7 @@ fun LiquidGlassUpdateSheet(
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFFF83AC),
+                        color = colors.danger,
                     )
                 }
 
@@ -286,51 +286,29 @@ fun LiquidGlassUpdateSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (!downloading) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .clip(CircleShape)
-                                .background(colors.tone(0.10f))
-                                .clickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = colors.text)
-                        }
+                        MystifyGlassButton(
+                            label = stringResource(R.string.cancel),
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                            style = GlassButtonStyle.Glass,
+                        )
                     }
 
-                    val primaryModifier = Modifier
-                        .weight(1.4f)
-                        .height(46.dp)
-                        .clip(CircleShape)
-                        .background(if (downloading) colors.raised else colors.accent)
-                        .clickable(enabled = !downloading) {
+                    MystifyGlassButton(
+                        label = when {
+                            readyApk != null -> stringResource(R.string.p9_update_install)
+                            downloading -> stringResource(R.string.p9_update_preparing)
+                            else -> stringResource(R.string.p9_update_download)
+                        },
+                        onClick = {
                             if (readyApk != null) onInstallReady(readyApk)
                             else onStartDownload()
-                        }
-
-                    Box(modifier = primaryModifier, contentAlignment = Alignment.Center) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (readyApk != null) Icons.Rounded.InstallMobile else Icons.Rounded.Download,
-                                contentDescription = null,
-                                tint = if (downloading) colors.muted else colors.ink,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = when {
-                                    readyApk != null -> stringResource(R.string.p9_update_install)
-                                    downloading -> stringResource(R.string.p9_update_preparing)
-                                    else -> stringResource(R.string.p9_update_download)
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (downloading) colors.muted else colors.ink,
-                            )
-                        }
-                    }
+                        },
+                        enabled = !downloading,
+                        style = GlassButtonStyle.Prominent,
+                        leadingIcon = if (readyApk != null) Icons.Rounded.InstallMobile else Icons.Rounded.Download,
+                        modifier = Modifier.weight(1.4f),
+                    )
                 }
             }
         }

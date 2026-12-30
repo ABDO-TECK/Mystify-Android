@@ -83,6 +83,8 @@ import com.mystify.android.core.formatDurationMs
 import com.mystify.android.playback.OutputDeviceProfile
 import com.mystify.android.ui.components.AudioStudioSheet
 import com.mystify.android.ui.components.CanvasBackdrop
+import com.mystify.android.ui.components.ContextualIconSwap
+import com.mystify.android.ui.components.mystifyCoverOutline
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.LyricsPanel
 import com.mystify.android.ui.components.MystifyBackground
@@ -520,8 +522,8 @@ fun StageScreen(
                                         if (snapshot.audioLoading) {
                                             CircularProgressIndicator(color = colors.playColor, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                                         } else {
-                                            Icon(
-                                                imageVector = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            ContextualIconSwap(
+                                                icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                                 contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
                                                 tint = colors.playColor,
                                                 modifier = Modifier.size(24.dp),
@@ -676,14 +678,16 @@ fun StageScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     val coverCorner = if (skin == MystifySkin.LIQUID_GLASS) 22.dp else 10.dp
+                    val coverShape = RoundedCornerShape(coverCorner)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.84f)
                             .aspectRatio(1f)
                             .scale(artworkScale)
-                            .shadow(24.dp, RoundedCornerShape(coverCorner), ambientColor = Color.Black.copy(alpha = 0.5f))
-                            .clip(RoundedCornerShape(coverCorner))
-                            .background(colors.raised),
+                            .shadow(24.dp, coverShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                            .clip(coverShape)
+                            .background(colors.raised)
+                            .mystifyCoverOutline(colors, coverShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (!track?.artUrl.isNullOrEmpty()) {
@@ -839,8 +843,8 @@ fun StageScreen(
                                     modifier = Modifier.size(28.dp),
                                 )
                             } else {
-                                Icon(
-                                    imageVector = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                ContextualIconSwap(
+                                    icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                     contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
                                     tint = colors.playColor,
                                     modifier = Modifier.size(36.dp),

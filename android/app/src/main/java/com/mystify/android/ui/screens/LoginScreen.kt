@@ -6,7 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Security
@@ -62,9 +68,19 @@ import com.mystify.android.R
 import com.mystify.android.core.DeviceCodeResult
 import com.mystify.android.core.ProxyConfig
 import com.mystify.android.core.ProxyMode
+import com.mystify.android.ui.components.ContextualIconSwap
+import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LocalLiquidBackdrop
 import com.mystify.android.ui.components.MystifyBackground
 import com.mystify.android.ui.components.MystifyEqualizerHeader
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.liquidBackdropSource
+import com.mystify.android.ui.components.rememberLiquidBackdropState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
@@ -88,147 +104,195 @@ fun LoginScreen(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val context = LocalContext.current
+    val reduceMotion = remember(context) {
+        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    }
     var showProxy by remember { mutableStateOf(false) }
+    var stage1 by remember { mutableStateOf(reduceMotion) }
+    var stage2 by remember { mutableStateOf(reduceMotion) }
+    var stage3 by remember { mutableStateOf(reduceMotion) }
+    val loginBackdrop = rememberLiquidBackdropState()
 
-    MystifyBackground {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            LiquidGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = if (skin == MystifySkin.LIQUID_GLASS) 36.dp else 12.dp,
-                padding = 26.dp,
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            stage1 = true; stage2 = true; stage3 = true
+        } else {
+            stage1 = true
+            delay(100L)
+            stage2 = true
+            delay(100L)
+            stage3 = true
+        }
+    }
+
+    CompositionLocalProvider(LocalLiquidBackdrop provides loginBackdrop) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Dedicated non-recursive background layer captured for real optical glass refraction.
+            MystifyBackground(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidBackdropSource(loginBackdrop),
             ) {
-                if (showProxy) {
-                    ProxySettingsForm(
-                        initial = proxyConfig,
-                        onApply = { updated ->
-                            showProxy = false
-                            onApplyProxy(updated)
-                        },
-                        onCancel = { showProxy = false },
+                if (skin == MystifySkin.LIQUID_GLASS) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        colors.accent.copy(alpha = 0.28f),
+                                        colors.bgGlow.copy(alpha = 0.20f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(320f, 520f),
+                                    radius = 900f,
+                                )
+                            )
                     )
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        val isBusy = authState is AuthUiState.Checking
-                        MystifyEqualizerHeader(busy = isBusy)
-                        Spacer(modifier = Modifier.height(14.dp))
+                }
+            }
 
-                        when (authState) {
-                            AuthUiState.Checking -> {
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = colors.text,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = stringResource(R.string.connecting_spotify),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.muted,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(28.dp))
-                                CircularProgressIndicator(
-                                    color = colors.accent,
-                                    strokeWidth = 3.dp,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
-                            }
-
-                            is AuthUiState.Waiting -> {
-                                PairingContent(
-                                    state = authState,
-                                    onCancel = onCancelPairing,
-                                )
-                            }
-
-                            is AuthUiState.Start -> {
-                                Text(
-                                    text = stringResource(R.string.welcome_title),
-                                    style = MaterialTheme.typography.displaySmall,
-                                    color = colors.text,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = authState.message ?: stringResource(R.string.sign_in_prompt),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.muted,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(26.dp))
-                                Text(
-                                    text = stringResource(R.string.sign_in_browser_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.text,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = stringResource(R.string.sign_in_browser_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.muted,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(modifier = Modifier.height(26.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    if (authState.canRetry) {
-                                        SecondaryPillButton(
-                                            label = stringResource(R.string.retry),
-                                            onClick = onRetryClick,
-                                            modifier = Modifier.weight(0.42f),
-                                        )
-                                    }
-                                    PrimaryPillButton(
-                                        label = stringResource(R.string.sign_in_spotify),
-                                        onClick = onSignInClick,
-                                        modifier = Modifier.weight(if (authState.canRetry) 0.58f else 1f),
-                                    )
-                                }
-                            }
-                        }
-
-                        if (authState !is AuthUiState.Waiting) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(colors.tone(0.08f))
-                                    .border(1.dp, colors.tone(0.14f), CircleShape)
-                                    .clickable { showProxy = true }
-                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                LiquidGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = if (skin == MystifySkin.LIQUID_GLASS) 36.dp else 12.dp,
+                    padding = 26.dp,
+                    material = GlassMaterialPreset.THICK,
+                    useBackdrop = true,
+                ) {
+                    if (showProxy) {
+                        ProxySettingsForm(
+                            initial = proxyConfig,
+                            onApply = { updated ->
+                                showProxy = false
+                                onApplyProxy(updated)
+                            },
+                            onCancel = { showProxy = false },
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            val isBusy = authState is AuthUiState.Checking
+                            AnimatedVisibility(
+                                visible = stage1,
+                                enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 6 },
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Security,
-                                        contentDescription = null,
-                                        tint = colors.muted,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                                MystifyEqualizerHeader(busy = isBusy)
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            when (authState) {
+                                AuthUiState.Checking -> {
                                     Text(
-                                        text = stringResource(R.string.proxy_settings),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        text = stringResource(R.string.app_name),
+                                        style = MaterialTheme.typography.displaySmall,
                                         color = colors.text,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.connecting_spotify),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.muted,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(modifier = Modifier.height(28.dp))
+                                    CircularProgressIndicator(
+                                        color = colors.accent,
+                                        strokeWidth = 3.dp,
+                                        modifier = Modifier.size(32.dp),
+                                    )
+                                    Spacer(modifier = Modifier.height(24.dp))
+                                }
+
+                                is AuthUiState.Waiting -> {
+                                    PairingContent(
+                                        state = authState,
+                                        onCancel = onCancelPairing,
                                     )
                                 }
+
+                                is AuthUiState.Start -> {
+                                    AnimatedVisibility(
+                                        visible = stage2,
+                                        enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 6 },
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = stringResource(R.string.welcome_title),
+                                                style = MaterialTheme.typography.displaySmall,
+                                                color = colors.text,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Text(
+                                                text = authState.message ?: stringResource(R.string.sign_in_prompt),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colors.muted,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                            Spacer(modifier = Modifier.height(26.dp))
+                                            Text(
+                                                text = stringResource(R.string.sign_in_browser_title),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = colors.text,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.sign_in_browser_desc),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = colors.muted,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(26.dp))
+
+                                    AnimatedVisibility(
+                                        visible = stage3,
+                                        enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 5 },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            if (authState.canRetry) {
+                                                SecondaryPillButton(
+                                                    label = stringResource(R.string.retry),
+                                                    onClick = onRetryClick,
+                                                    modifier = Modifier.weight(0.42f),
+                                                )
+                                            }
+                                            PrimaryPillButton(
+                                                label = stringResource(R.string.sign_in_spotify),
+                                                onClick = onSignInClick,
+                                                modifier = Modifier.weight(if (authState.canRetry) 0.58f else 1f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (authState !is AuthUiState.Waiting) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                MystifyGlassButton(
+                                    label = stringResource(R.string.proxy_settings),
+                                    onClick = { showProxy = true },
+                                    style = GlassButtonStyle.Glass,
+                                    minHeight = 40.dp,
+                                    leadingIcon = Icons.Rounded.Security,
+                                )
                             }
                         }
                     }
@@ -257,6 +321,13 @@ private fun PairingContent(
     }
 
     val copiedMsg = stringResource(R.string.code_copied)
+    var justCopied by remember { mutableStateOf(false) }
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            delay(1800L)
+            justCopied = false
+        }
+    }
 
     Text(
         text = stringResource(R.string.connect_spotify),
@@ -273,7 +344,7 @@ private fun PairingContent(
     )
     Spacer(modifier = Modifier.height(20.dp))
 
-    // Code box matching Mystify's frosted pairing box.
+    // Code box matching Mystify's frosted pairing box (concentric inner radius: 36 - 26 = 10..20dp).
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -283,6 +354,7 @@ private fun PairingContent(
             .clickable {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("Spotify Pairing Code", state.code.userCode))
+                justCopied = true
                 Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
             }
             .padding(vertical = 18.dp, horizontal = 16.dp),
@@ -299,10 +371,10 @@ private fun PairingContent(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp,
             )
-            Icon(
-                imageVector = Icons.Rounded.ContentCopy,
+            ContextualIconSwap(
+                icon = if (justCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                 contentDescription = copiedMsg,
-                tint = colors.muted,
+                tint = if (justCopied) colors.success else colors.muted,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -508,30 +580,15 @@ fun PrimaryPillButton(
     enabled: Boolean = true,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
-    val colors = LocalMystifyColors.current
-    Box(
-        modifier = modifier
-            .height(50.dp)
-            .clip(CircleShape)
-            .background(if (enabled) colors.accent else colors.accent.copy(alpha = 0.35f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            trailingIcon?.invoke()
-        }
-    }
+    MystifyGlassButton(
+        label = label,
+        onClick = onClick,
+        modifier = modifier,
+        style = GlassButtonStyle.Prominent,
+        enabled = enabled,
+        minHeight = 50.dp,
+        trailingIcon = trailingIcon,
+    )
 }
 
 @Composable
@@ -540,23 +597,11 @@ fun SecondaryPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalMystifyColors.current
-    Box(
-        modifier = modifier
-            .height(50.dp)
-            .clip(CircleShape)
-            .background(colors.tone(0.10f))
-            .border(1.dp, colors.tone(0.16f), CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    MystifyGlassButton(
+        label = label,
+        onClick = onClick,
+        modifier = modifier,
+        style = GlassButtonStyle.Glass,
+        minHeight = 50.dp,
+    )
 }

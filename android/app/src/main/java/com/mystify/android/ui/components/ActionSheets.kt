@@ -104,7 +104,8 @@ fun CatalogCardTile(
             modifier = Modifier
                 .size(cardWidth - 8.dp)
                 .clip(imgShape)
-                .background(colors.raised),
+                .background(colors.raised)
+                .mystifyCoverOutline(colors, imgShape),
             contentAlignment = Alignment.Center,
         ) {
             if (imageRequest != null) {
@@ -392,8 +393,8 @@ fun TrackContextMenuSheet(
                 SheetActionRow(
                     icon = Icons.Rounded.DeleteOutline,
                     label = stringResource(R.string.action_remove_from_playlist),
-                    iconTint = Color(0xFFFF83AC),
-                    textColor = Color(0xFFFF83AC),
+                    iconTint = colors.danger,
+                    textColor = colors.danger,
                     onClick = {
                         onRemoveFromPlaylist()
                         onDismiss()

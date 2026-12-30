@@ -440,7 +440,7 @@ fun PlaylistDetailScreen(
                         Toast.makeText(context, context.getString(R.string.p91_download_removed), Toast.LENGTH_SHORT).show()
                     }
                 }) {
-                    Text(stringResource(R.string.p91_remove_download), color = Color(0xFFFF83AC))
+                    Text(stringResource(R.string.p91_remove_download), color = colors.danger)
                 }
             },
             dismissButton = {
@@ -644,10 +644,10 @@ fun PlaylistDetailScreen(
                                         Text(
                                             text = stringResource(R.string.cancel),
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = Color(0xFFFF83AC),
+                                            color = colors.danger,
                                             modifier = Modifier
                                                 .clip(CircleShape)
-                                                .background(Color(0xFFFF83AC).copy(alpha = 0.14f))
+                                                .background(colors.danger.copy(alpha = 0.14f))
                                                 .clickable {
                                                     OfflineDownloadWorker.cancel(context, data.uri)
                                                     Toast.makeText(context, context.getString(R.string.p91_download_canceled), Toast.LENGTH_SHORT).show()
@@ -1241,7 +1241,7 @@ private fun ErrorMessage(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
-        color = Color(0xFFFF83AC),
+        color = colors.danger,
         modifier = Modifier.padding(20.dp),
     )
 }
