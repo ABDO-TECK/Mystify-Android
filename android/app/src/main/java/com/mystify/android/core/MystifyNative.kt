@@ -72,6 +72,17 @@ object MystifyNative {
     private external fun nativePlayerCommand(action: String, value: Long): String
 
     @JvmStatic
+    private external fun nativeResumeSavedPlayback(
+        trackJson: String,
+        contextUri: String,
+        contextLabel: String,
+        positionMs: Long,
+        shuffle: Boolean,
+        repeat: String,
+        autoPlay: Boolean,
+    ): String
+
+    @JvmStatic
     private external fun nativeSetAudioQuality(index: Int): String
 
     @JvmStatic
@@ -647,6 +658,26 @@ object MystifyNative {
         if (!isLoaded) return@withContext JamStateResult(ok = false, error = "Rust core not loaded")
         runCatching { JamStateResult.parse(nativeJamKick(sessionId, memberId)) }
             .getOrElse { JamStateResult(ok = false, error = it.message ?: "Failed removing member") }
+    }
+
+    suspend fun resumeSavedPlayback(
+        state: SavedPlaybackState,
+        autoPlay: Boolean,
+    ): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching {
+            SimpleResult.parse(
+                nativeResumeSavedPlayback(
+                    trackJson = state.trackToJson(),
+                    contextUri = state.contextUri,
+                    contextLabel = state.contextLabel,
+                    positionMs = state.positionMs,
+                    shuffle = state.shuffle,
+                    repeat = state.repeat,
+                    autoPlay = autoPlay,
+                )
+            )
+        }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed resuming playback") }
     }
 
     suspend fun sha256File(path: String): String? = withContext(Dispatchers.IO) {

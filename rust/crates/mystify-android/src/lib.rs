@@ -73,12 +73,145 @@ pub struct EngineInfo {
     pub features: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 struct ProfileJson {
     uri: String,
     username: String,
     display_name: String,
     avatar_url: Option<String>,
+}
+
+/// Non-secret cached account display metadata so Mystify launches instantly offline.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct CachedAccountProfile {
+    profile: ProfileJson,
+    product: String,
+    country: String,
+}
+
+fn cached_profile_path() -> PathBuf {
+    user_data::data_dir().join("cached_profile.json")
+}
+
+fn save_cached_profile(profile: &actions::UserProfile, product: &str, country: &str) {
+    let payload = CachedAccountProfile {
+        profile: ProfileJson::from(profile),
+        product: product.to_string(),
+        country: country.to_string(),
+    };
+    if let Ok(bytes) = serde_json::to_vec(&payload) {
+        let _ = std::fs::create_dir_all(user_data::data_dir());
+        let _ = std::fs::write(cached_profile_path(), bytes);
+    }
+}
+
+fn load_cached_profile(fallback_username: &str) -> (actions::UserProfile, String, String) {
+    if let Ok(bytes) = std::fs::read(cached_profile_path()) {
+        if let Ok(cached) = serde_json::from_slice::<CachedAccountProfile>(&bytes) {
+            if !cached.profile.username.is_empty() {
+                let avatar = cached.profile.avatar_url.map(|url| catalog::ImageSet {
+                    sources: vec![catalog::ImageSource {
+                        url,
+                        width: Some(300),
+                        height: Some(300),
+                    }],
+                }).unwrap_or_default();
+                let profile = actions::UserProfile {
+                    uri: if cached.profile.uri.is_empty() {
+                        format!("spotify:user:{}", cached.profile.username)
+                    } else {
+                        cached.profile.uri
+                    },
+                    display_name: if cached.profile.display_name.is_empty() {
+                        cached.profile.username.clone()
+                    } else {
+                        cached.profile.display_name
+                    },
+                    username: cached.profile.username,
+                    avatar,
+                    ..Default::default()
+                };
+                return (profile, cached.product, cached.country);
+            }
+        }
+    }
+    let uname = if fallback_username.is_empty() {
+        "spotify-user".to_string()
+    } else {
+        fallback_username.to_string()
+    };
+    (
+        actions::UserProfile {
+            uri: format!("spotify:user:{uname}"),
+            display_name: uname.clone(),
+            username: uname,
+            ..Default::default()
+        },
+        String::new(),
+        String::new(),
+    )
+}
+
+fn clear_cached_profile() {
+    let _ = std::fs::remove_file(cached_profile_path());
+}
+
+fn track_from_saved_json(raw: &str) -> Result<Track, String> {
+    let v: serde_json::Value = serde_json::from_str(raw).map_err(|e| format!("invalid track json: {e}"))?;
+    let uri = v.get("uri").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+    if uri.is_empty() {
+        return Err("Empty track URI".to_string());
+    }
+    let title = v.get("title").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let artist_names = v.get("artists").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let artist_uri = v.get("artist_uri").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let album_name = v.get("album").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let album_uri = v.get("album_uri").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let duration_ms = v.get("duration_ms").and_then(|x| x.as_u64()).unwrap_or(0);
+    let art_url = v.get("art_url").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).map(str::to_string);
+    let color = v.get("color").and_then(|x| x.as_u64()).map(|c| c as u32);
+    let playable = v.get("playable").and_then(|x| x.as_bool()).unwrap_or(true);
+    let explicit = v.get("explicit").and_then(|x| x.as_bool()).unwrap_or(false);
+
+    let artists = if !artist_names.is_empty() {
+        vec![catalog::ArtistRef {
+            uri: artist_uri,
+            name: artist_names.clone(),
+        }]
+    } else {
+        Vec::new()
+    };
+    let album = if !album_name.is_empty() || !album_uri.is_empty() {
+        Some(catalog::AlbumRef {
+            uri: album_uri,
+            name: album_name,
+        })
+    } else {
+        None
+    };
+    let art = art_url
+        .map(|url| catalog::ImageSet {
+            sources: vec![catalog::ImageSource {
+                url,
+                width: Some(640),
+                height: Some(640),
+            }],
+        })
+        .unwrap_or_default();
+
+    Ok(Track {
+        uri,
+        title,
+        artists,
+        artist_names,
+        album,
+        duration_ms,
+        art,
+        color,
+        playable,
+        explicit,
+        ..Default::default()
+    })
 }
 
 impl From<&actions::UserProfile> for ProfileJson {
@@ -530,6 +663,7 @@ async fn finish_session(session: AuthSession) -> Result<serde_json::Value, Spoti
         }
     };
     let (product, country) = actions::account_summary(&api).await.unwrap_or_default();
+    save_cached_profile(&profile, &product, &country);
     Ok(build_active_auth_payload(
         session, api, profile, product, country,
     ))
@@ -622,39 +756,67 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeRestore
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let has_saved = login::load_stored_session().is_some();
-    let out = if !has_saved {
-        serde_json::json!({
-            "ok": false,
-            "has_saved_session": false,
-            "retryable": false,
-            "error": "No saved session",
-        })
-        .to_string()
-    } else {
-        let res = runtime().block_on(async {
-            let session = AuthSession::from_default().await?;
-            finish_session(session).await
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let Some(stored) = login::load_stored_session() else {
+            return serde_json::json!({
+                "ok": false,
+                "has_saved_session": false,
+                "retryable": false,
+                "error": "No saved session",
+            })
+            .to_string();
+        };
+
+        // Offline-first: activate the saved session immediately (< 5ms, zero network RTT)
+        // so downloaded playlists and local files work cleanly with no internet connection.
+        let offline_session = AuthSession::saved()
+            .unwrap_or_else(|| AuthSession::from_stored_offline(stored));
+        let fallback_user = offline_session.username().unwrap_or_default();
+        let (profile, product, country) = load_cached_profile(&fallback_user);
+        let api = ApiClient::from_session(&offline_session);
+        let mut payload = build_active_auth_payload(
+            offline_session.clone(),
+            api.clone(),
+            profile,
+            product,
+            country,
+        );
+
+        // Silently refresh token & display profile in the background when online.
+        runtime().spawn(async move {
+            if let Ok(token) = offline_session.token().await {
+                if offline_session.username().is_none() {
+                    if let Some(username) = login::fetch_current_username(&token).await {
+                        if let Some(mut persisted) = login::load_stored_session() {
+                            if persisted.username.is_none() {
+                                persisted.username = Some(username);
+                                let _ = login::save_stored_session(&persisted);
+                            }
+                        }
+                    }
+                }
+                if let Ok(fresh_profile) = actions::load_profile(&api).await {
+                    let (fresh_product, fresh_country) =
+                        actions::account_summary(&api).await.unwrap_or_default();
+                    save_cached_profile(&fresh_profile, &fresh_product, &fresh_country);
+                    spclient::set_account_free(fresh_product.eq_ignore_ascii_case("free"));
+                    if let Ok(mut slot) = ACTIVE_AUTH.write() {
+                        if let Some(auth) = slot.as_mut() {
+                            auth.profile = fresh_profile;
+                            auth._product = fresh_product;
+                            auth._country = fresh_country;
+                        }
+                    }
+                }
+            }
         });
-        match res {
-            Ok(mut payload) => {
-                payload["ok"] = serde_json::json!(true);
-                payload["has_saved_session"] = serde_json::json!(true);
-                payload.to_string()
-            }
-            Err(err) => {
-                let rejected = auth::login_rejected(&err);
-                let retryable = !rejected && login::poll_retryable(&err);
-                serde_json::json!({
-                    "ok": false,
-                    "has_saved_session": !rejected,
-                    "retryable": retryable,
-                    "error": format_error(&err),
-                })
-                .to_string()
-            }
-        }
-    };
+
+        payload["ok"] = serde_json::json!(true);
+        payload["has_saved_session"] = serde_json::json!(true);
+        payload["offline_capable"] = serde_json::json!(true);
+        payload.to_string()
+    }))
+    .unwrap_or_else(|_| json_err("Internal restore error"));
     to_jstring(&env, &out)
 }
 
@@ -768,6 +930,7 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLogout(
         page_cache::clear_account(&user);
     }
     page_cache::clear_all();
+    clear_cached_profile();
     spclient::reset_format_access();
     let out = match login::logout() {
         Ok(()) => serde_json::json!({ "ok": true }).to_string(),
@@ -937,6 +1100,18 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayTra
             return serde_json::json!({ "ok": true }).to_string();
         }
 
+        // Check saved offline playlists before making a network call.
+        let offline_track = OfflineManifest::load_default()
+            .playlists
+            .values()
+            .flat_map(|p| p.tracks.iter())
+            .find(|t| t.uri == uri)
+            .cloned();
+        if let Some(track) = offline_track {
+            player.play_track(track);
+            return serde_json::json!({ "ok": true }).to_string();
+        }
+
         runtime().block_on(async {
             let pf = Pathfinder::new(api);
             match catalog::load_track(&pf, &uri).await {
@@ -1042,6 +1217,91 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerC
     } else {
         json_err(format!("Unknown player command: {cmd_name}"))
     };
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeResumeSavedPlayback(
+    mut env: JNIEnv,
+    _class: JClass,
+    track_json: JString,
+    context_uri: JString,
+    context_label: JString,
+    position_ms: jlong,
+    shuffle: jboolean,
+    repeat: JString,
+    auto_play: jboolean,
+) -> jstring {
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw_track = match get_string(&mut env, &track_json) {
+            Ok(s) => s,
+            Err(e) => return json_err(e),
+        };
+        let track = match track_from_saved_json(&raw_track) {
+            Ok(t) => t,
+            Err(e) => return json_err(e),
+        };
+        let ctx_uri = get_string(&mut env, &context_uri).unwrap_or_default().trim().to_string();
+        let ctx_label = get_string(&mut env, &context_label).unwrap_or_default();
+        let rep = get_string(&mut env, &repeat).unwrap_or_else(|_| "off".to_string());
+
+        let (player, cached_ctx) = {
+            let Ok(slot) = ACTIVE_AUTH.read() else {
+                return json_err("Not signed in");
+            };
+            let Some(auth) = slot.as_ref() else {
+                return json_err("Not signed in");
+            };
+            let ctx_tracks = if !ctx_uri.is_empty() {
+                auth.context_tracks.get(&ctx_uri).cloned()
+            } else {
+                None
+            };
+            (auth.player.clone(), ctx_tracks)
+        };
+
+        let repeat_mode = match rep.as_str() {
+            "context" => RepeatMode::Context,
+            "track" => RepeatMode::Track,
+            _ => RepeatMode::Off,
+        };
+        player.set_shuffle(shuffle != 0);
+        player.set_repeat(repeat_mode);
+
+        let offline_ctx = if cached_ctx.is_none() && !ctx_uri.is_empty() {
+            OfflineManifest::load_default()
+                .get(&ctx_uri)
+                .map(|p| p.tracks.clone())
+        } else {
+            None
+        };
+
+        let context_tracks = cached_ctx.or(offline_ctx);
+        if let Some(tracks) = context_tracks {
+            if !tracks.is_empty() {
+                let start_idx = tracks
+                    .iter()
+                    .position(|t| t.uri == track.uri)
+                    .unwrap_or(0);
+                remember_context(&ctx_uri, &tracks);
+                player.play_context(ctx_label, ctx_uri, tracks, start_idx);
+            } else {
+                player.play_track(track);
+            }
+        } else {
+            player.play_track(track);
+        }
+
+        if position_ms > 1_000 {
+            player.seek_ms(position_ms as u64);
+        }
+        if auto_play == 0 {
+            player.send(PlayerCommand::SetPaused(true));
+        }
+
+        serde_json::json!({ "ok": true }).to_string()
+    }))
+    .unwrap_or_else(|_| json_err("Internal resume error"));
     to_jstring(&env, &out)
 }
 
@@ -2866,5 +3126,48 @@ mod tests {
     #[test]
     fn playplay_v5_self_test_passes() {
         playplay_self_test().expect("PlayPlay v5 self-test must pass");
+    }
+
+    #[test]
+    fn saved_track_json_parses_cleanly() {
+        let raw = r#"{"uri":"spotify:track:abc","title":"Sky","artists":"Nova","artist_uri":"spotify:artist:1","album":"Dawn","album_uri":"spotify:album:2","duration_ms":210000,"art_url":"https://i.scdn.co/image/x","color":4287531775,"playable":true,"explicit":false}"#;
+        let t = track_from_saved_json(raw).expect("valid saved track JSON");
+        assert_eq!(t.uri, "spotify:track:abc");
+        assert_eq!(t.title, "Sky");
+        assert_eq!(t.artist_names, "Nova");
+        assert_eq!(t.duration_ms, 210_000);
+        assert!(t.album.is_some());
+        assert_eq!(t.art.sources.len(), 1);
+        assert!(track_from_saved_json(r#"{"uri":""}"#).is_err());
+    }
+
+    #[test]
+    fn cached_account_profile_round_trips() {
+        let cached = CachedAccountProfile {
+            profile: ProfileJson {
+                uri: "spotify:user:abdo".to_string(),
+                username: "abdo".to_string(),
+                display_name: "Abdo".to_string(),
+                avatar_url: Some("https://i.scdn.co/image/a".to_string()),
+            },
+            product: "premium".to_string(),
+            country: "EG".to_string(),
+        };
+        let encoded = serde_json::to_string(&cached).unwrap();
+        let decoded: CachedAccountProfile = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, cached);
+    }
+
+    #[test]
+    fn offline_session_from_stored_preserves_username() {
+        let stored = login::StoredSession {
+            access_token: String::new(),
+            refresh_token: "dummy-refresh".to_string(),
+            expires_at_ms: 0,
+            scope: None,
+            username: Some("offline-user".to_string()),
+        };
+        let session = AuthSession::from_stored_offline(stored);
+        assert_eq!(session.username().as_deref(), Some("offline-user"));
     }
 }

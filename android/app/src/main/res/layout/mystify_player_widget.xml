@@ -6,18 +6,25 @@
     android:background="@drawable/widget_glass_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingEnd="10dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
-    <ImageView
-        android:id="@+id/widget_logo"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:contentDescription="@string/app_name"
-        android:scaleType="centerCrop"
-        android:src="@drawable/mystify_logo" />
+    <FrameLayout
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_art_frame"
+        android:padding="2dp">
+
+        <ImageView
+            android:id="@+id/widget_logo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/app_name"
+            android:scaleType="centerCrop"
+            android:src="@drawable/mystify_logo" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
@@ -42,39 +49,43 @@
             android:id="@+id/widget_artist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/notification_ready"
-            android:textColor="#B9B7CB"
+            android:textColor="#C9C6DC"
             android:textSize="12sp" />
     </LinearLayout>
 
     <ImageButton
         android:id="@+id/widget_prev"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="@android:color/transparent"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/widget_glass_btn"
         android:contentDescription="@string/action_previous"
-        android:src="@android:drawable/ic_media_previous"
-        android:tint="#FAF9FF" />
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_widget_prev" />
 
     <ImageButton
         android:id="@+id/widget_play_pause"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginStart="2dp"
-        android:layout_marginEnd="2dp"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
         android:background="@drawable/widget_play_circle"
         android:contentDescription="@string/action_play"
-        android:src="@android:drawable/ic_media_play"
-        android:tint="#1B1033" />
+        android:padding="9dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_widget_play" />
 
     <ImageButton
         android:id="@+id/widget_next"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="@android:color/transparent"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/widget_glass_btn"
         android:contentDescription="@string/action_next"
-        android:src="@android:drawable/ic_media_next"
-        android:tint="#FAF9FF" />
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_widget_next" />
 </LinearLayout>

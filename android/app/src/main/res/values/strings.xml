@@ -332,4 +332,8 @@
     <string name="p94_eq_off">Equalizer off</string>
     <string name="p94_share_issue_report">Share recent issue report</string>
     <string name="p94_issue_reports_cleared">Issue reports cleared</string>
+
+    <!-- Phase 9.5 (v0.9.5-beta.1): Offline-first launch & Home Glass skeleton -->
+    <string name="p95_offline_title">You’re offline</string>
+    <string name="p95_offline_body">Connect to browse Home, or listen right now from your Downloads and Local Files.</string>
 </resources>

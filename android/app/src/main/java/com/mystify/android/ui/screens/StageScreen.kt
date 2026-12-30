@@ -162,11 +162,7 @@ fun StageScreen(
     val stageBgBackdrop = rememberLiquidBackdropState()
     val stageSceneBackdrop = rememberLiquidBackdropState()
     val stageOverlayHost = rememberLiquidOverlayHostState()
-    val stageModalBlur by animateDpAsState(
-        targetValue = if (stageOverlayHost.hasActiveOverlay && !reduceMotion) 14.dp else 0.dp,
-        animationSpec = tween(180),
-        label = "stageModalBlur",
-    )
+    val stageModalBlur = if (stageOverlayHost.hasActiveOverlay && !reduceMotion) 10.dp else 0.dp
 
     var activeView by remember { mutableStateOf(StageView.COVER) }
     var showQualityDialog by remember { mutableStateOf(false) }

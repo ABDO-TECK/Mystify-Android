@@ -55,6 +55,7 @@ import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.HomeGlassSkeleton
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.MystifyGlassButton
 import com.mystify.android.ui.components.MystifyIconButton
@@ -76,6 +77,7 @@ fun shouldRenderAsQuickAccessGrid(sectionIndex: Int, cardCount: Int): Boolean =
 @Composable
 fun HomeScreen(
     bottomPadding: Dp,
+    sessionReady: Boolean = true,
     onOpenCard: (CatalogCard) -> Unit,
     onOpenRoute: (AppRoute) -> Unit,
 ) {
@@ -84,7 +86,7 @@ fun HomeScreen(
 
     var selectedFacet by remember { mutableStateOf("") }
     var homeData by remember { mutableStateOf<HomePageData?>(null) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun load(facet: String, allowCache: Boolean) {
@@ -107,7 +109,11 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(selectedFacet) {
+    LaunchedEffect(selectedFacet, sessionReady) {
+        if (!sessionReady) {
+            loading = true
+            return@LaunchedEffect
+        }
         load(selectedFacet, allowCache = true)
     }
 
@@ -198,32 +204,54 @@ fun HomeScreen(
             }
         }
 
-        if (loading && data == null) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 72.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = colors.accent)
-                }
+        if ((!sessionReady || loading) && data == null) {
+            item(key = "home_glass_skeleton") {
+                HomeGlassSkeleton()
             }
         } else if (!error.isNullOrEmpty() && data == null) {
-            item {
+            item(key = "home_offline_card") {
                 LiquidGlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp),
                     padding = 20.dp,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(error!!, style = MaterialTheme.typography.bodyLarge, color = colors.danger)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = stringResource(R.string.p95_offline_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.text,
+                        )
+                        Text(
+                            text = stringResource(R.string.p95_offline_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.muted,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MystifyGlassButton(
+                                label = stringResource(R.string.p7_downloads),
+                                onClick = { onOpenRoute(AppRoute.Downloads) },
+                                style = GlassButtonStyle.Prominent,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MystifyGlassButton(
+                                label = stringResource(R.string.p7_local_files),
+                                onClick = { onOpenRoute(AppRoute.LocalFiles) },
+                                style = GlassButtonStyle.Glass,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                         MystifyGlassButton(
                             label = stringResource(R.string.retry),
                             onClick = { load(selectedFacet, allowCache = false) },
-                            style = GlassButtonStyle.Prominent,
+                            style = GlassButtonStyle.Glass,
                             minHeight = 38.dp,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }

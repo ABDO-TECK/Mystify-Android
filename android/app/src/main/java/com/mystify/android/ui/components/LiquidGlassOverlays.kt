@@ -184,13 +184,18 @@ fun LiquidGlassModal(
     ) {
         var visible by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { visible = true }
+        val scrimAlpha by animateFloatAsState(
+            targetValue = if (visible) (if (isGlass) 0.42f else 0.56f) else 0f,
+            animationSpec = tween(160),
+            label = "modalScrimAlpha",
+        )
 
         BackHandler(enabled = dismissible) { onDismissRequest() }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.scrim.copy(alpha = if (isGlass) 0.42f else 0.56f))
+                .background(colors.scrim.copy(alpha = scrimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -271,6 +276,11 @@ fun LiquidGlassSheet(
             animationSpec = if (dragOffsetPx == 0f) MystifySprings.smooth() else MystifySprings.snap(),
             label = "glassSheetDragY",
         )
+        val scrimAlpha by animateFloatAsState(
+            targetValue = if (visible) (if (isGlass) 0.36f else 0.52f) else 0f,
+            animationSpec = tween(160),
+            label = "sheetScrimAlpha",
+        )
         val dismissThresholdPx = with(density) { 120.dp.toPx() }
         val pullLimitPx = with(density) { 26.dp.toPx() }
 
@@ -279,7 +289,7 @@ fun LiquidGlassSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.scrim.copy(alpha = if (isGlass) 0.36f else 0.52f))
+                .background(colors.scrim.copy(alpha = scrimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -301,7 +311,7 @@ fun LiquidGlassSheet(
                         .widthIn(max = 560.dp)
                         .fillMaxWidth()
                         .heightIn(max = maxHeight)
-                        .offset { IntOffset(0, animDragY.roundToInt()) }
+                        .graphicsLayer { translationY = animDragY }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,

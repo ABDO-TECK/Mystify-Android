@@ -450,6 +450,18 @@ impl AuthSession {
         Some(Self::from_saved(stored, username, dbrts))
     }
 
+    /// Builds an offline-capable session directly from a persisted `StoredSession`
+    /// without making any network requests. The first online request will refresh
+    /// the token automatically.
+    pub fn from_stored_offline(stored: crate::login::StoredSession) -> Self {
+        let username = stored
+            .username
+            .clone()
+            .filter(|u| !u.is_empty())
+            .unwrap_or_else(|| "spotify-user".to_string());
+        Self::from_saved(stored, username, None)
+    }
+
     fn from_saved(stored: crate::login::StoredSession, username: String, dbrts: Option<Dbrts>) -> Self {
         let mut state = SessionState {
             access_token: String::new(),

@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.AudioQualityOption
+import com.mystify.android.core.AuthProfileCache
+import com.mystify.android.core.PlaybackStateStore
 import com.mystify.android.core.UpdateOffer
 import com.mystify.android.core.UpdateProgress
 import com.mystify.android.core.COLLECTION_TRACKS_URI
@@ -77,6 +79,7 @@ import com.mystify.android.core.applyOptimisticPlayerCommand
 import com.mystify.android.core.computeListeningStats
 import com.mystify.android.core.computeSleepFadeGain
 import com.mystify.android.core.mergeActivePluginCss
+import com.mystify.android.playback.MystifyColdStartHelper
 import com.mystify.android.playback.MystifyPlaybackService
 import com.mystify.android.playback.NotificationLifecyclePolicy
 import com.mystify.android.playback.OfflineDownloadWorker
@@ -153,6 +156,14 @@ private data class MenuContext(
 )
 
 class MainActivity : ComponentActivity() {
+    @Volatile
+    private var latestSnapshotForSave: PlayerSnapshot = PlayerSnapshot()
+
+    override fun onStop() {
+        super.onStop()
+        PlaybackStateStore.save(applicationContext, latestSnapshotForSave, force = true)
+    }
+
     override fun attachBaseContext(newBase: Context) {
         val prefs = newBase.getSharedPreferences("mystify_ui_prefs", Context.MODE_PRIVATE)
         val tag = prefs.getString("app_language", "").orEmpty()
@@ -230,7 +241,8 @@ class MainActivity : ComponentActivity() {
             var lastRecordedUri by remember { mutableStateOf("") }
 
             var authState by remember { mutableStateOf<AuthUiState>(AuthUiState.Checking) }
-            var signedInProfile by remember { mutableStateOf<UserProfileInfo?>(null) }
+            var signedInProfile by remember { mutableStateOf(AuthProfileCache.load(applicationContext)) }
+            var sessionReady by remember { mutableStateOf(false) }
             var proxyConfig by remember { mutableStateOf(ProxyConfig()) }
             var pairingJob by remember { mutableStateOf<Job?>(null) }
 
@@ -240,7 +252,11 @@ class MainActivity : ComponentActivity() {
             var libraryLoading by remember { mutableStateOf(false) }
             var playlistRefreshCounter by remember { mutableIntStateOf(0) }
 
-            var snapshot by remember { mutableStateOf(PlayerSnapshot()) }
+            var snapshot by remember {
+                val restored = PlaybackStateStore.load(applicationContext)?.toPausedSnapshot() ?: PlayerSnapshot()
+                latestSnapshotForSave = restored
+                mutableStateOf(restored)
+            }
             var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
             var stageOpen by remember { mutableStateOf(false) }
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
@@ -545,15 +561,35 @@ class MainActivity : ComponentActivity() {
             fun dispatchPlayerCommand(action: String, value: Long = 0L) {
                 val prevPlaying = snapshot.playing
                 snapshot = applyOptimisticPlayerCommand(snapshot, action, value)
+                latestSnapshotForSave = snapshot
                 if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand(action, prevPlaying)) {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                 }
                 scope.launch {
+                    val nativeSnap = MystifyNative.playerSnapshot()
+                    if (!nativeSnap.hasTrack && action in setOf("toggle", "play", "next", "previous")) {
+                        val saved = PlaybackStateStore.load(applicationContext)
+                        if (saved != null) {
+                            MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
+                            if (action == "next") MystifyNative.playerCommand("next", 0L)
+                            if (action == "previous") MystifyNative.playerCommand("previous", 0L)
+                            delay(80L)
+                            val refreshed = MystifyNative.playerSnapshot()
+                            if (refreshed.hasTrack) {
+                                snapshot = refreshed
+                                latestSnapshotForSave = refreshed
+                                PlaybackStateStore.save(applicationContext, refreshed, force = true)
+                            }
+                            return@launch
+                        }
+                    }
                     MystifyNative.playerCommand(action, value)
                     delay(40L)
                     val refreshed = MystifyNative.playerSnapshot()
-                    if (refreshed != snapshot) {
+                    if (refreshed != snapshot && refreshed.hasTrack) {
                         snapshot = refreshed
+                        latestSnapshotForSave = refreshed
+                        PlaybackStateStore.save(applicationContext, refreshed)
                     }
                 }
             }
@@ -627,10 +663,28 @@ class MainActivity : ComponentActivity() {
                     val res = MystifyNative.restoreSession()
                     if (res.ok && res.profile != null) {
                         signedInProfile = res.profile
+                        AuthProfileCache.save(applicationContext, res.profile)
+                        sessionReady = true
+                        MystifyColdStartHelper.markSessionRestored()
                         audioQuality = MystifyNative.getAudioQuality()
                         loadLibrary(allowCache = true)
+                    } else if (res.retryable && res.hasSavedSession) {
+                        // Stay signed in on transient offline errors if cached profile exists.
+                        val cached = AuthProfileCache.load(applicationContext)
+                        if (cached != null) {
+                            signedInProfile = cached
+                            sessionReady = true
+                        } else {
+                            authState = AuthUiState.Start(
+                                message = getString(R.string.error_unreachable),
+                                canRetry = true,
+                            )
+                        }
                     } else {
+                        AuthProfileCache.clear(applicationContext)
+                        MystifyColdStartHelper.resetSession()
                         signedInProfile = null
+                        sessionReady = false
                         val message = when {
                             res.retryable -> getString(R.string.error_unreachable)
                             res.hasSavedSession -> res.error ?: getString(R.string.sign_in_prompt)
@@ -677,6 +731,9 @@ class MainActivity : ComponentActivity() {
                             PollStatus.APPROVED -> {
                                 if (poll.profile != null) {
                                     signedInProfile = poll.profile
+                                    AuthProfileCache.save(applicationContext, poll.profile)
+                                    sessionReady = true
+                                    MystifyColdStartHelper.markSessionRestored()
                                     audioQuality = MystifyNative.getAudioQuality()
                                     loadLibrary(allowCache = true)
                                 } else {
@@ -698,13 +755,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(signedInProfile != null) {
-                if (signedInProfile == null) return@LaunchedEffect
+            LaunchedEffect(signedInProfile != null, sessionReady) {
+                if (signedInProfile == null || !sessionReady) return@LaunchedEffect
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (isActive) {
                         val next = MystifyNative.playerSnapshot()
-                        if (next != snapshot) {
-                            snapshot = next
+                        if (next.hasTrack) {
+                            if (next != snapshot) {
+                                snapshot = next
+                                latestSnapshotForSave = next
+                            }
+                            PlaybackStateStore.save(applicationContext, next)
                         }
                         if (NotificationLifecyclePolicy.shouldStartService(
                                 isPlaying = next.playing,
@@ -756,10 +817,17 @@ class MainActivity : ComponentActivity() {
                 proxyConfig = MystifyNative.getProxy()
                 if (!initRes.ok) {
                     authState = AuthUiState.Start(initRes.error ?: getString(R.string.rust_core_fallback))
-                } else if (initRes.hasSavedSession) {
-                    restoreAccount()
                 } else {
-                    authState = AuthUiState.Start(getString(R.string.sign_in_prompt))
+                    MystifyColdStartHelper.markInitialized()
+                    if (initRes.hasSavedSession) {
+                        restoreAccount()
+                    } else {
+                        AuthProfileCache.clear(applicationContext)
+                        MystifyColdStartHelper.resetSession()
+                        signedInProfile = null
+                        sessionReady = false
+                        authState = AuthUiState.Start(getString(R.string.sign_in_prompt))
+                    }
                 }
             }
 
@@ -805,11 +873,7 @@ class MainActivity : ComponentActivity() {
                         activeMenu != null ||
                         trackForPlaylistSheet != null ||
                         showCreatePlaylistDialog
-                    val modalBlur by animateDpAsState(
-                        targetValue = if (anyModalOpen && !reduceMotion) 14.dp else 0.dp,
-                        animationSpec = tween(180),
-                        label = "modalBackdropBlur",
-                    )
+                    val modalBlur = if (anyModalOpen && !reduceMotion) 10.dp else 0.dp
 
                     CompositionLocalProvider(
                         LocalBackgroundBackdrop provides bgBackdropState,
@@ -1159,6 +1223,7 @@ class MainActivity : ComponentActivity() {
                                 when (target as MainTab) {
                                     MainTab.HOME -> HomeScreen(
                                         bottomPadding = bottomSpace,
+                                        sessionReady = sessionReady,
                                         onOpenCard = ::openCard,
                                         onOpenRoute = ::openRoute,
                                     )
@@ -1221,8 +1286,13 @@ class MainActivity : ComponentActivity() {
                                                 removedPlaylistUids.clear()
                                                 MystifyPlaybackService.stop(applicationContext)
                                                 MystifyNative.logout()
+                                                AuthProfileCache.clear(applicationContext)
+                                                PlaybackStateStore.clear(applicationContext)
+                                                MystifyColdStartHelper.resetSession()
+                                                sessionReady = false
                                                 signedInProfile = null
                                                 snapshot = PlayerSnapshot()
+                                                latestSnapshotForSave = PlayerSnapshot()
                                                 authState = AuthUiState.Start(getString(R.string.sign_in_prompt))
                                             }
                                         },

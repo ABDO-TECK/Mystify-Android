@@ -146,16 +146,18 @@ fun LiquidGlassSurface(
 
     if (skin == MystifySkin.LIQUID_GLASS) {
         val shape = remember(radius, isCapsule) { SquircleShape(radius, isCapsule = isCapsule) }
-        val rimBrush = Brush.linearGradient(
-            colors = listOf(
-                borderColor ?: colors.tone(0.30f * material.rim.coerceAtLeast(0.6f)),
-                borderColor?.copy(alpha = 0.22f) ?: colors.tone(0.06f),
-                borderColor?.copy(alpha = 0.28f) ?: colors.tone(0.14f),
-                borderColor?.copy(alpha = 0.36f) ?: colors.accent.copy(alpha = 0.14f),
-            ),
-            start = Offset.Zero,
-            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-        )
+        val rimBrush = remember(borderColor, colors.isLight, colors.accent, material) {
+            Brush.linearGradient(
+                colors = listOf(
+                    borderColor ?: colors.tone(0.30f * material.rim.coerceAtLeast(0.6f)),
+                    borderColor?.copy(alpha = 0.22f) ?: colors.tone(0.06f),
+                    borderColor?.copy(alpha = 0.28f) ?: colors.tone(0.14f),
+                    borderColor?.copy(alpha = 0.36f) ?: colors.accent.copy(alpha = 0.14f),
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+            )
+        }
         val radiusPx = with(density) { radius.toPx() }
         val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.20f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
             .coerceIn(0.16f, 0.88f)
@@ -164,7 +166,9 @@ fun LiquidGlassSurface(
         } else {
             0f
         }
-        val shadowColor = androidx.compose.ui.graphics.lerp(colors.scrim, colors.accent, 0.18f)
+        val shadowColor = remember(colors.scrim, colors.accent) {
+            androidx.compose.ui.graphics.lerp(colors.scrim, colors.accent, 0.18f)
+        }
 
         Box(
             modifier = modifier

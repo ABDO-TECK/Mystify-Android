@@ -30,6 +30,7 @@ import androidx.media.session.MediaButtonReceiver
 import com.mystify.android.MainActivity
 import com.mystify.android.R
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.PlaybackStateStore
 import com.mystify.android.core.PlayerSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,19 @@ data class AudioFocusDecision(
     val cancelDuckWatchdog: Boolean = false,
 )
 
+/**
+ * Computes smooth volume ramp steps from [from] to [to] clamped to `0f..1f`.
+ */
+fun computeVolumeRampSteps(from: Float, to: Float, steps: Int): List<Float> {
+    val safeFrom = if (from.isFinite()) from.coerceIn(0f, 1f) else 0.8f
+    val safeTo = if (to.isFinite()) to.coerceIn(0f, 1f) else 0.8f
+    val count = steps.coerceAtLeast(1)
+    return List(count) { i ->
+        val t = (i + 1).toFloat() / count.toFloat()
+        (safeFrom + (safeTo - safeFrom) * t).coerceIn(0f, 1f)
+    }
+}
+
 class AudioFocusStateMachine(
     private val duckRatio: Float = 0.25f,
 ) {
@@ -70,7 +84,12 @@ class AudioFocusStateMachine(
         hasFocus = true
     }
 
-    fun onFocusChange(change: Int, currentVolume: Float, isPlaying: Boolean): AudioFocusDecision {
+    fun onFocusChange(
+        change: Int,
+        currentVolume: Float,
+        isPlaying: Boolean,
+        isVoiceCallOrRingtone: Boolean = true,
+    ): AudioFocusDecision {
         return when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 hasFocus = false
@@ -89,11 +108,25 @@ class AudioFocusStateMachine(
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 hasFocus = false
-                resumeOnGain = isPlaying || resumeOnGain
-                AudioFocusDecision(
-                    pause = isPlaying,
-                    cancelDuckWatchdog = true,
-                )
+                if (isVoiceCallOrRingtone) {
+                    resumeOnGain = isPlaying || resumeOnGain
+                    AudioFocusDecision(
+                        pause = isPlaying,
+                        cancelDuckWatchdog = true,
+                    )
+                } else {
+                    // Notification alerts & pings duck smoothly instead of halting playback.
+                    if (!isDucked) {
+                        savedVolumeBeforeDuck = if (currentVolume > 0.05f) currentVolume.coerceIn(0f, 1f) else 0.8f
+                        isDucked = true
+                        AudioFocusDecision(
+                            setVolume = (savedVolumeBeforeDuck * duckRatio).coerceIn(0f, 1f),
+                            startDuckWatchdog = true,
+                        )
+                    } else {
+                        AudioFocusDecision(startDuckWatchdog = true)
+                    }
+                }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 hasFocus = false
@@ -241,6 +274,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
     private var syncJob: Job? = null
     private var followUpJob: Job? = null
     private var duckWatchdogJob: Job? = null
+    private var volumeRampJob: Job? = null
     private val focusMachine = AudioFocusStateMachine()
 
     @Volatile
@@ -270,14 +304,24 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
             } else {
                 lastSnapshot
             }
-            val decision = focusMachine.onFocusChange(change, snap.volume, snap.playing)
+            val mode = audioManager.mode
+            val isVoiceCall = mode == AudioManager.MODE_IN_CALL ||
+                mode == AudioManager.MODE_IN_COMMUNICATION ||
+                mode == AudioManager.MODE_RINGTONE
+            val decision = focusMachine.onFocusChange(
+                change = change,
+                currentVolume = snap.volume,
+                isPlaying = snap.playing,
+                isVoiceCallOrRingtone = isVoiceCall,
+            )
             if (decision.cancelDuckWatchdog) {
                 duckWatchdogJob?.cancel()
                 duckWatchdogJob = null
             }
             decision.setVolume?.let { target ->
-                val scaled = (target * 1000f).toLong().coerceIn(0L, 1000L)
-                MystifyNative.playerCommand("volume", scaled)
+                val durationMs = if (target < snap.volume) 160L else 300L
+                val steps = if (target < snap.volume) 6 else 8
+                rampVolumeSmoothly(fromVol = snap.volume, toVol = target, durationMs = durationMs, steps = steps)
             }
             if (decision.pause) {
                 onImmediateControl(optimisticPlaying = false)
@@ -293,14 +337,27 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         }
     }
 
+    private fun rampVolumeSmoothly(fromVol: Float, toVol: Float, durationMs: Long, steps: Int) {
+        volumeRampJob?.cancel()
+        volumeRampJob = serviceScope.launch {
+            val values = computeVolumeRampSteps(from = fromVol, to = toVol, steps = steps)
+            val stepDelayMs = (durationMs / values.size.coerceAtLeast(1)).coerceAtLeast(12L)
+            for (v in values) {
+                val scaled = (v * 1000f).toLong().coerceIn(0L, 1000L)
+                MystifyNative.playerCommand("volume", scaled)
+                delay(stepDelayMs)
+            }
+        }
+    }
+
     private fun scheduleDuckSafetyRestore() {
         duckWatchdogJob?.cancel()
         duckWatchdogJob = serviceScope.launch {
             // Safety fallback for OEM notification sounds that never emit AUDIOFOCUS_GAIN.
-            delay(8_000L)
+            delay(5_500L)
             val restoreVol = focusMachine.onWatchdogRestore() ?: return@launch
-            val scaled = (restoreVol * 1000f).toLong().coerceIn(0L, 1000L)
-            MystifyNative.playerCommand("volume", scaled)
+            val fromVol = MystifyNative.playerSnapshot().volume
+            rampVolumeSmoothly(fromVol = fromVol, toVol = restoreVol, durationMs = 300L, steps = 8)
         }
     }
 
@@ -344,6 +401,9 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
 
     fun stopPlaybackAndDismiss() {
         serviceScope.launch {
+            PlaybackStateStore.save(applicationContext, lastSnapshot, force = true)
+            volumeRampJob?.cancel()
+            volumeRampJob = null
             val restoreVol = focusMachine.onRelease()
             duckWatchdogJob?.cancel()
             duckWatchdogJob = null
@@ -530,6 +590,8 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         syncJob?.cancel()
         followUpJob?.cancel()
         duckWatchdogJob?.cancel()
+        volumeRampJob?.cancel()
+        PlaybackStateStore.save(applicationContext, lastSnapshot, force = true)
         val restoreVol = focusMachine.onRelease()
         if (restoreVol != null) {
             runCatching {
@@ -560,6 +622,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         val wasPlaying = lastSnapshot.playing
         val snap = MystifyNative.playerSnapshot()
         lastSnapshot = snap
+        PlaybackStateStore.save(applicationContext, snap)
 
         // Only request focus on transition to playing when not already holding focus or ducked.
         if (snap.playing && !wasPlaying && !focusMachine.hasFocus && !focusMachine.isDucked) {
@@ -754,6 +817,8 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
+            .setWillPauseWhenDucked(false)
+            .setAcceptsDelayedFocusGain(true)
             .setOnAudioFocusChangeListener(focusListener)
             .build()
             .also { focusRequest = it }
