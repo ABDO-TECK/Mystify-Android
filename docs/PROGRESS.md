@@ -1,23 +1,46 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 9.1 (`v0.9.1-beta.1` — Liquid Glass الأصلي، حركة الكلمات، قائمة Liked Songs الكاملة، وميزات Mystify v0.9.9) ✅
+- **المرحلة المكتملة:** المرحلة 9.2 (`v0.9.2-beta.1` — مفتاح التوقيع الدائم، Real-Backdrop Liquid Glass، إصلاح Connect 429، الإشعارات والـ Widget وAudioFocus، وسرعة Home) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.1:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.1-beta.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m54s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 4m38s — Run `52639358933`)
-- **حالة Release:** ✅ منشور (Run `52640714855`، 12m57s):
-  - `Mystify-Android-0.9.1-beta.1-debug.apk` (`84.67 MiB`)
-  - `Mystify-Android-0.9.1-beta.1-release-unsigned.apk` (`78.36 MiB`)
-  - `Mystify-Android-0.9.0-beta.1-to-0.9.1-beta.1-debug.delta` (`3.11 MiB` — **توفير 96.3%!**)
-  - `Mystify-Android-0.9.0-beta.1-to-0.9.1-beta.1-release-unsigned.delta` (`13.08 MiB` — **توفير 83.3%!**)
-  - `update-manifest.json` (`2,335 B`), `SHA256SUMS.txt` (`565 B`)
+- **إصدار المرحلة 9.2:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.2-beta.1 (`Pre-release`)
+- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m9s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 5m15s — Run `52648697444`)
+- **حالة Release:** ✅ منشور (Run `52650098411`، 9m35s — `Permanent Beta keystore configured.`):
+  - `Mystify-Android-0.9.2-beta.1-debug.apk` (`84.84 MiB`)
+  - `Mystify-Android-0.9.2-beta.1-release-unsigned.apk` (`78.50 MiB`)
+  - `Mystify-Android-0.9.1-beta.1-to-0.9.2-beta.1-debug.delta` (`2.79 MiB` — **توفير 96.7%!**)
+  - `Mystify-Android-0.9.1-beta.1-to-0.9.2-beta.1-release-unsigned.delta` (`5.40 MiB` — **توفير 93.1%!**)
+  - `update-manifest.json` (`2,334 B`), `SHA256SUMS.txt` (`565 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.2 — `v0.9.2-beta.1` (التوقيع الدائم، Real-Backdrop Liquid Glass، إصلاح Connect 429، الإشعارات/الـ Widget/AudioFocus، وسلاسة Home)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#9`, `#10`, `#11`, `#12`)
+- **ما تم تنفيذه:**
+  - **مفتاح التوقيع الدائم وحل تعارض التثبيت (`#9`):**
+    - توليد ورفع مفتاح `PKCS12` دائم (`CN=Mystify Android Beta`) إلى GitHub Actions Secrets (`MYSTIFY_KEYSTORE_BASE64`, `MYSTIFY_KEYSTORE_PASSWORD`, `MYSTIFY_KEY_ALIAS`, `MYSTIFY_KEY_PASSWORD`) بدون حفظه في المستودع مع حذف تلقائي بعد كل بناء (`if: always()`).
+    - إضافة `signingConfigs.betaStable` في `android/app/build.gradle.kts` (`versionCode = 11` / `0.9.2-beta.1`) وفحص `checkSigningCompatibility` / `certificatesMatch` في `AppUpdater.kt`، وتعتيم/تضبيب نافذة التحديث `UpdateSheet.kt` لمنع تداخل النص الخلفي.
+  - **محرك Real-Backdrop `vendor/rust-glass` Liquid Glass وتصميم Home (`#10`):**
+    - إنشاء `LiquidBackdrop.kt` (`RenderEffect.createChainEffect` + `REAL_LIQUID_GLASS_AGSL` مع `uniform shader backdrop` الحقيقي والانكسار والتشتت اللوني `RGB` وضغط الإضاءة `face_lo..face_hi` و`glow`).
+    - إزالة `.shadow(...)` من الأسطح الزجاجية الشفافة للقضاء التام على المربع الداكن الداخلي، وتفعيل الانكسار الحقيقي في `MiniPlayerBar` و`MystifyBottomBar` و`UndoBanner`.
+    - ترقية `MystifyBottomBar` إلى حبة **Liquid BLOB** قابلة للسحب والضغط مع تمدد وتوهج وتتبع لإصبع المستخدم وفق `tab_bar.rs`، وتضبيب الخلفية `14.dp` عند فتح أي نافذة.
+    - إضافة شبكة **Quick Access** الثنائية (`shouldRenderAsQuickAccessGrid`) في `HomeScreen.kt`.
+  - **إصلاح `Spotify Connect HTTP 429` (`#11`):**
+    - إضافة `ApiClient::dealer_connection_id()` عبر مصافحة TLS WebSocket (`reqwest::Response::upgrade()`) في `client.rs` (بدون أي crates خارجية إضافية).
+    - ترقية `cast_connect_bridge.rs` لاستخدام `spclient.wg.spotify.com/connect-state/v1` مباشرة مع كاش `Dealer Connection ID` (8 دقائق) وكاش الأجهزة (15 ثانية) وحماية `429 backoff` (45 ثانية) ورسائل خطأ واضحة.
+  - **إصلاح الإشعارات والـ Widget وAudioFocus وسلاسة Home (`#12`):**
+    - إنشاء `MystifyMediaActionReceiver.kt` (`exported="false"`, `goAsync()`) واستخدام `PendingIntent.getBroadcast` لكل أزرار الإشعار والـ Widget لضمان استجابة فورية حتى في الخلفية على Android 12–15.
+    - إعادة هيكلة `MystifyPlaybackService.kt`: آلة حالة `AudioFocusStateMachine` نقية تمنع تضاعف خفض الصوت مع watchdog أمان لإعادة الصوت، إزالة `requestFocus()` من حلقة المزامنة، تحديث متفائل فوري `< 50ms`، `IPC diffing`، وإزالة الإشعار تلقائياً عند إغلاق التطبيق (`onTaskRemoved`) أو السحب (`STOP_FOREGROUND_DETACH` + `deleteIntent`).
+    - إضافة `@Immutable` لنماذج الكتالوج والتشغيل مع تصغير صور Coil (`360×360` / `168×168`) و`contentType` في `HomeScreen.kt` و`ActionSheets.kt` واختبارات `Phase9_2ZeroRegressionTest.kt`.
+- **ملاحظة ترقية لمرة واحدة:** لأن الإصدارات السابقة (`0.9.0` / `0.9.1`) وُقِّعت بمفتاح GitHub Actions مؤقت، فإن الترقية إلى `0.9.2-beta.1` تتطلب حذف التطبيق القديم مرة واحدة ثم تثبيت `v0.9.2-beta.1`؛ بعد ذلك ستُثبَّت جميع تحديثات **Binary Delta** المستقبلية مباشرةً فوق التطبيق دون حذف.
 
 ---
 
 ## المرحلة 9.1 — `v0.9.1-beta.1` (Liquid Glass المطابق لـ `rust-glass`، حركة الكلمات، قائمة Liked Songs، وميزات Mystify `v0.9.9`)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على GitHub Actions (Issues `#5`, `#6`, `#7`, `#8`)
+- **CI:** Run `52639358933` ✅ | **Release:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.1-beta.1 (Run `52640714855` ✅ — توفير Delta `96.3%` debug / `83.3%` release-unsigned)
 - **ما تم تنفيذه:**
   - **تحديث الدستور وبوابات الإصدار (`#5`):** إضافة قاعدتي **Dual-Artifact Release** (رفع `.delta` المحقّق ضد الإصدار السابق + ملفات APK الكاملة في كل إصدار) و**Zero-Regression** إلى `docs/CONSTITUTION.md` و`.agents/rules/project-constitution.md` و`AGENTS.md` و`GEMINI.md` و`.github/workflows/release.yml`.
   - **هوية Liquid Glass الأصلية وحركة التنقل والكلمات (`#6`):**

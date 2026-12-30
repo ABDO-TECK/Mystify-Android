@@ -9,7 +9,7 @@
 An independent native Android port of **Mystify** (Spotify client), combining a shared **Rust core** compiled via `cargo-ndk`/JNI with a **Kotlin + Jetpack Compose** interface faithful to Mystify's Liquid Glass and Mystify Flat visual identities.
 
 [![Channel](https://img.shields.io/badge/channel-beta-3ddc84?style=flat-square)](#release-lifecycle)
-[![Version](https://img.shields.io/badge/version-v0.9.1--beta.1-9670ff?style=flat-square)](#release-lifecycle)
+[![Version](https://img.shields.io/badge/version-v0.9.2--beta.1-9670ff?style=flat-square)](#release-lifecycle)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-3ddc84?style=flat-square)](#architecture)
 [![Rust Core](https://img.shields.io/badge/core-Rust%20%2B%20JNI-dea584?style=flat-square)](#architecture)
 [![License: MIT](https://img.shields.io/badge/license-MIT-48c6a9?style=flat-square)](LICENSE)
