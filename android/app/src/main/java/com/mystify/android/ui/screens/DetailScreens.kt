@@ -1238,6 +1238,7 @@ private fun LoadingSpinner() {
 
 @Composable
 private fun ErrorMessage(text: String) {
+    val colors = LocalMystifyColors.current
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
