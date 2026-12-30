@@ -72,19 +72,18 @@ fun MiniPlayerBar(
         if (raw != null) Color(0xFF000000.toInt() or (raw and 0xFFFFFF)) else colors.accent
     }
 
+    val backdrop = LocalLiquidBackdrop.current
+    val useRealBackdrop = isGlass && backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
     val containerModifier = if (isGlass) {
         val base = modifier
             .fillMaxWidth()
             .liquidPressFeedback(interactionSource = barInteraction)
-            .shadow(
-                elevation = 18.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = coverTint.copy(alpha = 0.30f),
-            )
             .clip(shape)
 
-        val painted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val painted = if (useRealBackdrop) {
+            base
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             base.agslLiquidGlassSurface(
                 cornerRadiusPx = with(density) { 24.dp.toPx() },
                 panelColor = coverTint.copy(alpha = 0.16f).let {
@@ -127,6 +126,17 @@ fun MiniPlayerBar(
     }
 
     Box(modifier = containerModifier) {
+        if (useRealBackdrop) {
+            RealLiquidGlassBackdropLayer(
+                modifier = Modifier.matchParentSize(),
+                cornerRadiusPx = with(density) { 24.dp.toPx() },
+                tintColor = androidx.compose.ui.graphics.lerp(colors.popup, coverTint, 0.22f).copy(alpha = 0.42f),
+                opacity = 0.86f,
+                preset = GlassMaterialPreset.REGULAR,
+                isCapsule = false,
+                isLight = colors.isLight,
+            )
+        }
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier

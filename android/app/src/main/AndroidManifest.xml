@@ -53,6 +53,10 @@
         </service>
 
         <receiver
+            android:name=".playback.MystifyMediaActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".playback.MystifyPlayerWidgetProvider"
             android:exported="true"
             android:label="@string/app_name">

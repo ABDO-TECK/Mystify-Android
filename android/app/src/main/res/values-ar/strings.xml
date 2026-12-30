@@ -318,4 +318,7 @@
     <string name="p91_stats_this_week">هذا الأسبوع</string>
     <string name="p91_stats_weeks_ago">قبل %1$d أ</string>
     <string name="p91_stats_past_weeks">الأسابيع السابقة</string>
+
+    <!-- Phase 9.2 (v0.9.2-beta.1): Permanent Signing, Real Liquid Glass, Connect & Playback Fixes -->
+    <string name="p92_sig_mismatch_notice">ينتقل هذا الإصدار إلى مفتاح التوقيع الدائم لتطبيق Mystify. إذا أظهر Android رسالة تعارض الحزمة، احذف الإصدار التجريبي القديم مرة واحدة فقط ثم ثبّت هذا التحديث — وستُثبّت جميع تحديثات Binary Delta المستقبلية مباشرةً بدون حذف.</string>
 </resources>

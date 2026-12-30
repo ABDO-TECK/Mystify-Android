@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mystify.android.R
+import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.UpdateOffer
 import com.mystify.android.core.UpdatePolicy
 import com.mystify.android.core.UpdateProgress
@@ -64,17 +66,25 @@ fun LiquidGlassUpdateSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val signatureMismatch = readyApk != null && !AppUpdater.checkSigningCompatibility(context, readyApk)
 
     Dialog(
         onDismissRequest = { if (!downloading) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        LiquidGlassSurface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            cornerRadius = 28.dp,
-            padding = 20.dp,
+                .padding(horizontal = 18.dp)
+                .clip(SquircleShape(28.dp))
+                .background(colors.popup.copy(alpha = 0.94f))
+                .border(
+                    width = 1.dp,
+                    color = colors.tone(0.22f),
+                    shape = SquircleShape(28.dp),
+                )
+                .padding(20.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -239,6 +249,23 @@ fun LiquidGlassUpdateSheet(
                             text = "${UpdatePolicy.formatBytes(progress.downloadedBytes)} / ${UpdatePolicy.formatBytes(progress.totalBytes)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.muted,
+                        )
+                    }
+                }
+
+                if (signatureMismatch) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFFFB74D).copy(alpha = 0.14f))
+                            .border(1.dp, Color(0xFFFFB74D).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .padding(10.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.p92_sig_mismatch_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFFFD180),
                         )
                     }
                 }

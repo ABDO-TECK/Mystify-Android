@@ -222,6 +222,109 @@ impl ApiClient {
         Ok((status, bytes))
     }
 
+    /// Opens a minimal TLS HTTP/1.1 WebSocket handshake against `dealer.g2.spotify.com:443`
+    /// solely to read the server-assigned `Spotify-Connection-Id` from the initial hello frame.
+    /// Closes immediately afterward and never leaks tokens in errors.
+    pub async fn dealer_connection_id(&self) -> Result<String, SpotifyError> {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        use ring::rand::{SecureRandom, SystemRandom};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let token = self.bearer().await?;
+        let mut nonce = [0u8; 16];
+        SystemRandom::new()
+            .fill(&mut nonce)
+            .map_err(|_| SpotifyError::Status {
+                status: 0,
+                body: "RNG unavailable".into(),
+            })?;
+        let ws_key = STANDARD.encode(nonce);
+
+        let ws_http = crate::proxy::client_builder()
+            .http1_only()
+            .timeout(std::time::Duration::from_secs(6))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?;
+
+        let mut url = reqwest::Url::parse("https://dealer.g2.spotify.com/")
+            .map_err(|e| SpotifyError::Status {
+                status: 0,
+                body: e.to_string(),
+            })?;
+        url.query_pairs_mut().append_pair("access_token", &token);
+
+        let resp = ws_http
+            .get(url)
+            .header("Connection", "Upgrade")
+            .header("Upgrade", "websocket")
+            .header("Sec-WebSocket-Version", "13")
+            .header("Sec-WebSocket-Key", &ws_key)
+            .send()
+            .await?;
+
+        if resp.status().as_u16() != 101 {
+            return Err(SpotifyError::Status {
+                status: resp.status().as_u16(),
+                body: "Dealer handshake refused".into(),
+            });
+        }
+
+        let mut upgraded = resp.upgrade().await?;
+        // Read first server text frame (RFC 6455 unmasked).
+        let mut hdr = [0u8; 2];
+        tokio::time::timeout(std::time::Duration::from_secs(4), upgraded.read_exact(&mut hdr))
+            .await
+            .map_err(|_| SpotifyError::Status {
+                status: 0,
+                body: "Dealer hello timed out".into(),
+            })??;
+
+        let len_code = hdr[1] & 0x7f;
+        let payload_len = match len_code {
+            0..=125 => len_code as usize,
+            126 => {
+                let mut ext = [0u8; 2];
+                tokio::time::timeout(std::time::Duration::from_secs(3), upgraded.read_exact(&mut ext))
+                    .await
+                    .map_err(|_| SpotifyError::Status {
+                        status: 0,
+                        body: "Dealer frame timeout".into(),
+                    })??;
+                u16::from_be_bytes(ext) as usize
+            }
+            _ => 0,
+        };
+        if payload_len == 0 || payload_len > 64 * 1024 {
+            let _ = upgraded.shutdown().await;
+            return Err(SpotifyError::Status {
+                status: 0,
+                body: "Unexpected dealer frame size".into(),
+            });
+        }
+        let mut buf = vec![0u8; payload_len];
+        tokio::time::timeout(std::time::Duration::from_secs(4), upgraded.read_exact(&mut buf))
+            .await
+            .map_err(|_| SpotifyError::Status {
+                status: 0,
+                body: "Dealer payload timeout".into(),
+            })??;
+        let _ = upgraded.shutdown().await;
+
+        let hello: Value = serde_json::from_slice(&buf)?;
+        let conn_id = hello
+            .get("headers")
+            .and_then(|h| h.get("Spotify-Connection-Id").or_else(|| h.get("spotify-connection-id")))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .ok_or_else(|| SpotifyError::Status {
+                status: 0,
+                body: "Missing Spotify-Connection-Id".into(),
+            })?;
+        Ok(conn_id)
+    }
+
     /// Authenticated POST returning unit (e.g., Connect `next`/`previous` commands).
     pub async fn post_empty(&self, url: &str) -> Result<(), SpotifyError> {
         self.send_auth(|token| {

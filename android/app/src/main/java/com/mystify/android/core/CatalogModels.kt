@@ -1,5 +1,6 @@
 package com.mystify.android.core
 
+import androidx.compose.runtime.Immutable
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,6 +32,7 @@ private fun parseCardArray(arr: JSONArray?): List<CatalogCard> = buildList {
     }
 }
 
+@Immutable
 data class CatalogCard(
     val uri: String,
     val kind: String,
@@ -55,11 +57,13 @@ data class CatalogCard(
     }
 }
 
+@Immutable
 data class HomeChip(
     val id: String,
     val label: String,
 )
 
+@Immutable
 data class HomeSection(
     val uri: String,
     val title: String,
@@ -67,6 +71,7 @@ data class HomeSection(
     val cards: List<CatalogCard>,
 )
 
+@Immutable
 data class HomePageData(
     val ok: Boolean,
     val cached: Boolean = false,

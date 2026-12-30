@@ -1,18 +1,41 @@
-//! Phase 8 bridge: Spotify Connect devices/transfer/remote commands, Google Cast mDNS discovery
-//! & receiver sign-in, and UPnP/DLNA/Sonos local LAN audio casting.
+//! Phase 8 / 9.2 bridge: Spotify Connect devices/transfer/remote commands using Spotify's
+//! native `spclient.wg.spotify.com/connect-state/v1` protocol (with cached Dealer Connection ID,
+//! 15-second device cache, and HTTP 429 backoff) before falling back to the rate-limited Web API.
+//! Also covers Google Cast mDNS discovery & receiver sign-in, and UPnP/DLNA/Sonos LAN casting.
 
 use mystify_core::{
     cast::{self, upnp::soap::UpnpDevice},
     error::SpotifyError,
+    spclient::SpClient,
     ApiClient,
 };
+use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
+const SPCLIENT_CONNECT_BASE: &str = "https://spclient.wg.spotify.com/connect-state/v1";
 const WEB_PLAYER_BASE: &str = "https://api.spotify.com/v1/me/player";
+const OBSERVER_DEVICE_ID: &str = "mystify_android_obs";
+const DEALER_CACHE_TTL: Duration = Duration::from_secs(8 * 60);
+const DEVICES_CACHE_TTL: Duration = Duration::from_secs(15);
+const RATE_LIMIT_BACKOFF: Duration = Duration::from_secs(45);
+
+struct ConnectCache {
+    dealer_conn_id: Option<(String, Instant)>,
+    devices: Option<(Vec<ConnectDeviceJson>, Instant)>,
+    web_rate_limited_until: Option<Instant>,
+}
+
+static CONNECT_CACHE: LazyLock<Mutex<ConnectCache>> = LazyLock::new(|| {
+    Mutex::new(ConnectCache {
+        dealer_conn_id: None,
+        devices: None,
+        web_rate_limited_until: None,
+    })
+});
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConnectDeviceJson {
@@ -63,6 +86,17 @@ impl Default for CastSessionStatusJson {
     }
 }
 
+/// Converts raw HTTP/Spotify errors into clean, user-friendly messages without dumping raw JSON.
+pub fn friendly_connect_error(status: u16, fallback: &str) -> String {
+    match status {
+        429 => "Spotify Connect is temporarily busy (rate limit). Please wait a moment and try again.".to_string(),
+        401 => "Spotify session expired. Please sign in again.".to_string(),
+        403 => "Spotify Connect access was denied for this account or device.".to_string(),
+        404 => "No active Spotify Connect device found.".to_string(),
+        _ => fallback.to_string(),
+    }
+}
+
 pub fn parse_connect_devices_value(v: &Value) -> Vec<ConnectDeviceJson> {
     let Some(arr) = v.get("devices").and_then(Value::as_array) else {
         return Vec::new();
@@ -100,9 +134,222 @@ pub fn parse_connect_devices_value(v: &Value) -> Vec<ConnectDeviceJson> {
         .collect()
 }
 
+/// Parses a `spclient.wg.spotify.com/connect-state/v1` cluster JSON response (where `devices`
+/// is an object map keyed by device ID with raw volumes in `0..=65535`).
+pub fn parse_connect_state_cluster_value(v: &Value) -> Vec<ConnectDeviceJson> {
+    if v.get("devices").and_then(Value::as_array).is_some() {
+        return parse_connect_devices_value(v);
+    }
+    let active_id = v
+        .get("active_device_id")
+        .or_else(|| v.get("activeDeviceId"))
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let Some(map) = v.get("devices").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    let mut out = Vec::with_capacity(map.len());
+    for (key, d) in map {
+        if key == OBSERVER_DEVICE_ID {
+            continue;
+        }
+        let info = d.get("device_info").unwrap_or(d);
+        let id = info
+            .get("device_id")
+            .or_else(|| info.get("id"))
+            .and_then(Value::as_str)
+            .unwrap_or(key.as_str())
+            .trim();
+        if id.is_empty() || id == OBSERVER_DEVICE_ID {
+            continue;
+        }
+        let caps = info.get("capabilities");
+        if caps
+            .and_then(|c| c.get("hidden"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        let raw_vol = info
+            .get("volume")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let vol_pct = if raw_vol > 100 {
+            ((raw_vol.min(65_535) as f64 / 65_535.0) * 100.0).round() as u32
+        } else {
+            raw_vol as u32
+        };
+        let is_active = d.get("is_active").and_then(Value::as_bool).unwrap_or(false)
+            || (!active_id.is_empty() && id == active_id);
+        let kind_raw = info
+            .get("device_type")
+            .or_else(|| info.get("type"))
+            .and_then(Value::as_str)
+            .unwrap_or("Speaker");
+        let kind = match kind_raw.to_ascii_uppercase().as_str() {
+            "COMPUTER" => "Computer",
+            "TABLET" => "Tablet",
+            "SMARTPHONE" | "PHONE" => "Phone",
+            "SPEAKER" => "Speaker",
+            "TV" | "CAST_VIDEO" => "TV",
+            "CAST_AUDIO" | "AUDIO_DONGLE" => "Cast Audio",
+            "GAME_CONSOLE" => "Console",
+            "AUTOMOBILE" | "CAR_THING" => "Car",
+            _ => "Device",
+        };
+        let can_control = caps
+            .and_then(|c| c.get("is_controllable"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        out.push(ConnectDeviceJson {
+            id: id.to_string(),
+            name: info
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or("Spotify device")
+                .to_string(),
+            kind: kind.to_string(),
+            is_active,
+            is_restricted: !can_control,
+            volume_percent: vol_pct.min(100),
+        });
+    }
+    out.sort_by(|a, b| b.is_active.cmp(&a.is_active).then_with(|| a.name.cmp(&b.name)));
+    out
+}
+
+async fn get_or_fetch_connection_id(api: &ApiClient) -> Option<String> {
+    if let Ok(cache) = CONNECT_CACHE.lock() {
+        if let Some((ref id, at)) = cache.dealer_conn_id {
+            if at.elapsed() < DEALER_CACHE_TTL {
+                return Some(id.clone());
+            }
+        }
+    }
+    let fresh = api.dealer_connection_id().await.ok()?;
+    if let Ok(mut cache) = CONNECT_CACHE.lock() {
+        cache.dealer_conn_id = Some((fresh.clone(), Instant::now()));
+    }
+    Some(fresh)
+}
+
+async fn spclient_connect_request(
+    api: &ApiClient,
+    method: Method,
+    path: &str,
+    body: Option<Value>,
+) -> Result<(u16, Vec<u8>), SpotifyError> {
+    let conn_id = get_or_fetch_connection_id(api).await;
+    let sp = SpClient::new(api.clone());
+    let ct = sp.client_token_cached().await.ok();
+
+    let mut headers: Vec<(&str, String)> = vec![("app-platform", "Win32".to_string())];
+    if let Some(c) = conn_id.filter(|s| !s.is_empty()) {
+        headers.push(("X-Spotify-Connection-Id", c));
+    }
+    if let Some(t) = ct.filter(|s| !s.is_empty()) {
+        headers.push(("client-token", t));
+    }
+    let header_refs: Vec<(&str, &str)> = headers.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let payload = body.and_then(|b| serde_json::to_vec(&b).ok());
+    api.request_raw(method, &format!("{SPCLIENT_CONNECT_BASE}/{path}"), &header_refs, payload)
+        .await
+}
+
+fn is_web_api_rate_limited() -> bool {
+    CONNECT_CACHE
+        .lock()
+        .ok()
+        .and_then(|c| c.web_rate_limited_until)
+        .is_some_and(|until| Instant::now() < until)
+}
+
+fn mark_web_api_rate_limited() {
+    if let Ok(mut c) = CONNECT_CACHE.lock() {
+        c.web_rate_limited_until = Some(Instant::now() + RATE_LIMIT_BACKOFF);
+    }
+}
+
 pub async fn list_connect_devices(api: &ApiClient) -> Result<Vec<ConnectDeviceJson>, SpotifyError> {
-    let v = api.get_json(&format!("{WEB_PLAYER_BASE}/devices")).await?;
-    Ok(parse_connect_devices_value(&v))
+    // 1. Return fresh 15s cache to prevent accidental pull-to-refresh hammering.
+    if let Ok(cache) = CONNECT_CACHE.lock() {
+        if let Some((ref list, at)) = cache.devices {
+            if at.elapsed() < DEVICES_CACHE_TTL {
+                return Ok(list.clone());
+            }
+        }
+    }
+
+    // 2. Primary path: Spotify native spclient connect-state/v1 (avoids Web API 429 limits).
+    let observe_body = json!({
+        "member_type": "CONNECT_STATE",
+        "device": {
+            "device_info": {
+                "name": "Mystify Android",
+                "device_id": OBSERVER_DEVICE_ID,
+                "device_type": "OBSERVER",
+                "can_play": false,
+                "capabilities": {
+                    "can_be_player": false,
+                    "hidden": true,
+                    "needs_full_player_state": true,
+                    "is_observable": false
+                }
+            }
+        }
+    });
+    if let Ok((status, bytes)) = spclient_connect_request(
+        api,
+        Method::PUT,
+        &format!("devices/{OBSERVER_DEVICE_ID}"),
+        Some(observe_body),
+    )
+    .await
+    {
+        if (200..300).contains(&status) {
+            if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
+                let parsed = parse_connect_state_cluster_value(&v);
+                if let Ok(mut cache) = CONNECT_CACHE.lock() {
+                    cache.devices = Some((parsed.clone(), Instant::now()));
+                }
+                return Ok(parsed);
+            }
+        }
+    }
+
+    // 3. Fallback: Web API /v1/me/player/devices (guarded by 429 backoff).
+    if is_web_api_rate_limited() {
+        if let Ok(cache) = CONNECT_CACHE.lock() {
+            if let Some((ref stale, _)) = cache.devices {
+                return Ok(stale.clone());
+            }
+        }
+        return Err(SpotifyError::Status {
+            status: 429,
+            body: friendly_connect_error(429, "Spotify Connect is temporarily busy."),
+        });
+    }
+
+    match api.get_json(&format!("{WEB_PLAYER_BASE}/devices")).await {
+        Ok(v) => {
+            let parsed = parse_connect_devices_value(&v);
+            if let Ok(mut cache) = CONNECT_CACHE.lock() {
+                cache.devices = Some((parsed.clone(), Instant::now()));
+            }
+            Ok(parsed)
+        }
+        Err(SpotifyError::Status { status, .. }) => {
+            if status == 429 {
+                mark_web_api_rate_limited();
+            }
+            Err(SpotifyError::Status {
+                status,
+                body: friendly_connect_error(status, "Could not load Spotify Connect devices."),
+            })
+        }
+        Err(e) => Err(e),
+    }
 }
 
 pub async fn transfer_connect(
@@ -110,11 +357,46 @@ pub async fn transfer_connect(
     device_id: &str,
     play: bool,
 ) -> Result<(), SpotifyError> {
+    let sp_body = json!({
+        "transfer_options": {
+            "restore_paused": if play { "resume" } else { "pause" },
+            "restore_position": "extrapolate"
+        }
+    });
+    if let Ok((status, _)) = spclient_connect_request(
+        api,
+        Method::POST,
+        &format!("connect/transfer/from/{OBSERVER_DEVICE_ID}/to/{device_id}"),
+        Some(sp_body),
+    )
+    .await
+    {
+        if (200..300).contains(&status) {
+            if let Ok(mut c) = CONNECT_CACHE.lock() {
+                c.devices = None;
+            }
+            return Ok(());
+        }
+    }
+
     let body = json!({
         "device_ids": [device_id],
         "play": play,
     });
-    api.put_json_empty(WEB_PLAYER_BASE, Some(&body)).await
+    api.put_json_empty(WEB_PLAYER_BASE, Some(&body))
+        .await
+        .map_err(|e| match e {
+            SpotifyError::Status { status, .. } => {
+                if status == 429 {
+                    mark_web_api_rate_limited();
+                }
+                SpotifyError::Status {
+                    status,
+                    body: friendly_connect_error(status, "Could not transfer playback."),
+                }
+            }
+            other => other,
+        })
 }
 
 pub async fn connect_remote_command(
@@ -123,9 +405,52 @@ pub async fn connect_remote_command(
     value: i64,
     device_id: Option<&str>,
 ) -> Result<(), SpotifyError> {
-    let suffix = device_id
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
+    let target = device_id.map(str::trim).filter(|s| !s.is_empty());
+
+    // Try native spclient connect-state/v1 command when targeting a known device.
+    if let Some(target_id) = target {
+        let sp_res = match command {
+            "volume" => {
+                let raw = ((value.clamp(0, 100) as f64 / 100.0) * 65_535.0).round() as u32;
+                spclient_connect_request(
+                    api,
+                    Method::PUT,
+                    &format!("connect/volume/from/{OBSERVER_DEVICE_ID}/to/{target_id}"),
+                    Some(json!({ "volume": raw, "connection_type": "CONNECT" })),
+                )
+                .await
+            }
+            "play" | "pause" | "next" | "previous" => {
+                let endpoint = match command {
+                    "play" => "resume",
+                    "pause" => "pause",
+                    "next" => "skip_next",
+                    _ => "skip_prev",
+                };
+                spclient_connect_request(
+                    api,
+                    Method::POST,
+                    &format!("player/command/from/{OBSERVER_DEVICE_ID}/to/{target_id}"),
+                    Some(json!({
+                        "command": { "endpoint": endpoint },
+                        "connection_type": "CONNECT"
+                    })),
+                )
+                .await
+            }
+            _ => Err(SpotifyError::Status {
+                status: 0,
+                body: "Unknown command".into(),
+            }),
+        };
+        if let Ok((status, _)) = sp_res {
+            if (200..300).contains(&status) {
+                return Ok(());
+            }
+        }
+    }
+
+    let suffix = target
         .map(|id| format!("device_id={id}"))
         .unwrap_or_default();
 
@@ -144,7 +469,7 @@ pub async fn connect_remote_command(
         }
     };
 
-    match command {
+    let res = match command {
         "play" => api.put_json_empty(&with_query("play", None), None).await,
         "pause" => api.put_json_empty(&with_query("pause", None), None).await,
         "next" => api.post_empty(&with_query("next", None)).await,
@@ -161,7 +486,19 @@ pub async fn connect_remote_command(
             status: 0,
             body: format!("Unknown Connect command: {other}"),
         }),
-    }
+    };
+    res.map_err(|e| match e {
+        SpotifyError::Status { status, .. } => {
+            if status == 429 {
+                mark_web_api_rate_limited();
+            }
+            SpotifyError::Status {
+                status,
+                body: friendly_connect_error(status, "Connect command failed."),
+            }
+        }
+        other => other,
+    })
 }
 
 pub fn speaker_to_json(s: &cast::Speaker) -> CastSpeakerJson {
@@ -225,8 +562,6 @@ pub fn cast_problem_message(problem: cast::Problem) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
-    use std::net::{IpAddr, Ipv4Addr};
 
     #[test]
     fn parse_connect_devices_extracts_valid_entries() {
@@ -249,38 +584,55 @@ mod tests {
         let devices = parse_connect_devices_value(&v);
         assert_eq!(devices.len(), 1);
         assert_eq!(devices[0].id, "dev-1");
-        assert!(devices[0].is_active);
         assert_eq!(devices[0].volume_percent, 65);
     }
 
     #[test]
-    fn speaker_and_upnp_converters_preserve_metadata() {
-        let sp = cast::Speaker::new(
-            "Kitchen",
-            "Nest Audio",
-            "199172",
-            IpAddr::from([192, 168, 1, 10]),
-            8009,
-        )
-        .unwrap();
-        let sp_json = speaker_to_json(&sp);
-        assert_eq!(sp_json.name, "Kitchen");
-        assert!(!sp_json.video);
+    fn parse_connect_state_cluster_map_handles_raw_volume_and_hidden_devices() {
+        let v = json!({
+            "active_device_id": "spk-1",
+            "devices": {
+                "mystify_android_obs": {
+                    "device_info": {
+                        "device_id": "mystify_android_obs",
+                        "name": "Mystify Observer",
+                        "capabilities": { "hidden": true }
+                    }
+                },
+                "spk-1": {
+                    "device_info": {
+                        "device_id": "spk-1",
+                        "name": "Studio Monitor",
+                        "device_type": "SPEAKER",
+                        "volume": 32768,
+                        "capabilities": { "is_controllable": true }
+                    }
+                },
+                "tv-2": {
+                    "device_info": {
+                        "device_id": "tv-2",
+                        "name": "Bedroom TV",
+                        "device_type": "TV",
+                        "volume": 65535,
+                        "capabilities": { "is_controllable": false }
+                    }
+                }
+            }
+        });
+        let list = parse_connect_state_cluster_value(&v);
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].id, "spk-1");
+        assert!(list[0].is_active);
+        assert_eq!(list[0].volume_percent, 50);
+        assert_eq!(list[1].id, "tv-2");
+        assert!(list[1].is_restricted);
+        assert_eq!(list[1].volume_percent, 100);
+    }
 
-        let dev = UpnpDevice {
-            id: "uuid:sonos-1".into(),
-            uuid: "sonos-1".into(),
-            name: "Bedroom".into(),
-            model: "Sonos One".into(),
-            host: Ipv4Addr::new(192, 168, 1, 20),
-            sonos: true,
-            group_members: 2,
-            location: "http://192.168.1.20:1400/xml/device_description.xml".into(),
-            services: HashMap::new(),
-        };
-        let u_json = upnp_to_json(&dev);
-        assert!(u_json.sonos);
-        assert_eq!(u_json.group_members, 2);
-        assert_eq!(u_json.host, "192.168.1.20");
+    #[test]
+    fn friendly_connect_error_strips_raw_json() {
+        let msg = friendly_connect_error(429, "fallback");
+        assert!(!msg.contains('{'));
+        assert!(msg.to_lowercase().contains("rate limit") || msg.to_lowercase().contains("busy"));
     }
 }

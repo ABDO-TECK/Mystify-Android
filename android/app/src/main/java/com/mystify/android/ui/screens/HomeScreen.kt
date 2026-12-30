@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -37,9 +38,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.HomePageData
@@ -47,8 +55,16 @@ import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.theme.LocalMystifyColors
 import kotlinx.coroutines.launch
+
+/**
+ * Pure helper mirroring upstream `crates/mystify/src/home.rs`:
+ * the opening shelf renders as Mystify's signature 2-column compact Quick Access grid.
+ */
+fun shouldRenderAsQuickAccessGrid(sectionIndex: Int, cardCount: Int): Boolean =
+    sectionIndex == 0 && cardCount >= 4
 
 @Composable
 fun HomeScreen(
@@ -230,36 +246,149 @@ fun HomeScreen(
                 )
             }
         } else if (data != null) {
-            items(data.sections, key = { it.uri.ifEmpty { it.title } }) { section ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        if (section.subtitle.isNotEmpty()) {
+            itemsIndexed(
+                items = data.sections,
+                key = { idx, s -> "${s.uri.ifEmpty { s.title }}:$idx" },
+                contentType = { idx, s -> if (shouldRenderAsQuickAccessGrid(idx, s.cards.size)) "quick_grid" else "shelf" },
+            ) { sectionIndex, section ->
+                if (shouldRenderAsQuickAccessGrid(sectionIndex, section.cards.size)) {
+                    QuickAccessGrid(
+                        cards = section.cards.take(6),
+                        onOpenCard = onOpenCard,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            if (section.subtitle.isNotEmpty()) {
+                                Text(
+                                    text = section.subtitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.faint,
+                                )
+                            }
                             Text(
-                                text = section.subtitle,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.faint,
+                                text = section.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.text,
                             )
                         }
-                        Text(
-                            text = section.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.text,
-                        )
-                    }
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(section.cards, key = { "${section.uri}:${it.uri}:${it.title}" }) { card ->
-                            CatalogCardTile(
-                                card = card,
-                                onClick = { onOpenCard(card) },
-                            )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(
+                                items = section.cards,
+                                key = { "${section.uri}:${it.uri}:${it.title}" },
+                                contentType = { "card" },
+                            ) { card ->
+                                CatalogCardTile(
+                                    card = card,
+                                    onClick = { onOpenCard(card) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Mystify's signature 2-column compact Quick Access grid matching upstream `home.rs`.
+ * Uses crisp translucent squircle pills with zero inner shadow bleed-through for 60/120fps scrolling.
+ */
+@Composable
+private fun QuickAccessGrid(
+    cards: List<CatalogCard>,
+    onOpenCard: (CatalogCard) -> Unit,
+) {
+    val rows = remember(cards) { cards.chunked(2) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rows.forEach { pair ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { card ->
+                    QuickAccessTile(
+                        card = card,
+                        onClick = { onOpenCard(card) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAccessTile(
+    card: CatalogCard,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val shape = remember { SquircleShape(12.dp) }
+    val imageRequest = remember(card.artUrl, context) {
+        card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(168, 168)
+                .crossfade(100)
+                .build()
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .height(56.dp)
+            .clip(shape)
+            .background(colors.tone(if (colors.isLight) 0.55f else 0.08f))
+            .border(0.8.dp, colors.tone(0.14f), shape)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .background(colors.raised),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (imageRequest != null) {
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = card.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(56.dp),
+                )
+            } else {
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.mystify_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+        Text(
+            text = card.title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.text,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp),
+        )
     }
 }
 

@@ -12,10 +12,32 @@ android {
         applicationId = "com.mystify.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.9.1-beta.1"
+        versionCode = 11
+        versionName = "0.9.2-beta.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val ksPath = System.getenv("MYSTIFY_KEYSTORE_PATH")
+    val ksPassword = System.getenv("MYSTIFY_KEYSTORE_PASSWORD")
+    val ksAlias = System.getenv("MYSTIFY_KEY_ALIAS")
+    val ksKeyPassword = System.getenv("MYSTIFY_KEY_PASSWORD")
+    val hasBetaKeystore = !ksPath.isNullOrBlank() &&
+        !ksPassword.isNullOrBlank() &&
+        !ksAlias.isNullOrBlank() &&
+        !ksKeyPassword.isNullOrBlank() &&
+        file(ksPath).isFile
+
+    signingConfigs {
+        if (hasBetaKeystore) {
+            create("betaStable") {
+                storeFile = file(ksPath!!)
+                storePassword = ksPassword
+                keyAlias = ksAlias
+                keyPassword = ksKeyPassword
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
@@ -29,6 +51,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            if (hasBetaKeystore) {
+                signingConfig = signingConfigs.getByName("betaStable")
+            }
         }
     }
 

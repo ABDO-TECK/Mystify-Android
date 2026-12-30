@@ -53,12 +53,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.LibraryItemData
@@ -76,13 +78,25 @@ fun CatalogCardTile(
 ) {
     val colors = LocalMystifyColors.current
     val look = LocalMystifyLook.current
+    val context = LocalContext.current
     val cardWidth = width ?: look.cardWidth
-    val imgShape = if (card.round || card.kind == "artist") CircleShape else RoundedCornerShape(12.dp)
+    val imgShape = remember(card.round, card.kind) {
+        if (card.round || card.kind == "artist") CircleShape else SquircleShape(12.dp)
+    }
+    val imageRequest = remember(card.artUrl, context) {
+        card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(360, 360)
+                .crossfade(120)
+                .build()
+        }
+    }
 
     Column(
         modifier = modifier
             .width(cardWidth)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SquircleShape(14.dp))
             .clickable(onClick = onClick)
             .padding(4.dp),
     ) {
@@ -93,9 +107,9 @@ fun CatalogCardTile(
                 .background(colors.raised),
             contentAlignment = Alignment.Center,
         ) {
-            if (!card.artUrl.isNullOrEmpty()) {
+            if (imageRequest != null) {
                 AsyncImage(
-                    model = card.artUrl,
+                    model = imageRequest,
                     contentDescription = card.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(cardWidth - 8.dp),

@@ -318,4 +318,7 @@
     <string name="p91_stats_this_week">This week</string>
     <string name="p91_stats_weeks_ago">%1$dw ago</string>
     <string name="p91_stats_past_weeks">Past weeks</string>
+
+    <!-- Phase 9.2 (v0.9.2-beta.1): Permanent Signing, Real Liquid Glass, Connect & Playback Fixes -->
+    <string name="p92_sig_mismatch_notice">This build switches to Mystify\'s permanent update signing key. If Android reports a package conflict, uninstall the old beta once and install this APK — all future Binary Delta updates will install seamlessly in place.</string>
 </resources>

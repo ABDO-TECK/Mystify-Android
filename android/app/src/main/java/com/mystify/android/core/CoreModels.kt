@@ -1,5 +1,6 @@
 package com.mystify.android.core
 
+import androidx.compose.runtime.Immutable
 import org.json.JSONObject
 
 data class InitResult(
@@ -219,6 +220,7 @@ enum class AudioQualityOption(val index: Int, val label: String, val detail: Str
     }
 }
 
+@Immutable
 data class TrackItem(
     val uri: String,
     val title: String,
@@ -257,6 +259,7 @@ data class UpcomingTrack(
     val track: TrackItem,
 )
 
+@Immutable
 data class PlayerSnapshot(
     val hasTrack: Boolean = false,
     val nowPlaying: TrackItem? = null,

@@ -106,9 +106,32 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Configure persistent Beta signing keystore
+        env:
+          KS_B64: ${{ secrets.MYSTIFY_KEYSTORE_BASE64 }}
+          KS_PW: ${{ secrets.MYSTIFY_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.MYSTIFY_KEY_ALIAS }}
+          KS_KEY_PW: ${{ secrets.MYSTIFY_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ] && [ -n "$KS_ALIAS" ] && [ -n "$KS_KEY_PW" ]; then
+            KS_FILE="$RUNNER_TEMP/mystify-beta.p12"
+            printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > "$KS_FILE"
+            echo "MYSTIFY_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "MYSTIFY_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
+            echo "MYSTIFY_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+            echo "MYSTIFY_KEY_PASSWORD=$KS_KEY_PW" >> "$GITHUB_ENV"
+            echo "Permanent Beta keystore configured."
+          else
+            echo "Warning: Beta keystore secrets missing; falling back to default debug keystore."
+          fi
+
       - name: Test, Lint & build Android APKs
         working-directory: android
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
+
+      - name: Remove temporary signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mystify-beta.p12"
 
       - name: Package APKs, generate Binary Delta vs previous release, manifest & checksums
         env:

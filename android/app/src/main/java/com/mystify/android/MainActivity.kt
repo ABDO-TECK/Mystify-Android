@@ -15,12 +15,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.mystify.android.core.AppUpdater
@@ -82,6 +86,7 @@ import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CreatePlaylistDialog
 import com.mystify.android.ui.components.ExpandedNowPlayingPane
 import com.mystify.android.ui.components.LiquidGlassUpdateSheet
+import com.mystify.android.ui.components.LocalLiquidBackdrop
 import com.mystify.android.ui.components.MainTab
 import com.mystify.android.ui.components.MiniPlayerBar
 import com.mystify.android.ui.components.MystifyBackground
@@ -93,6 +98,9 @@ import com.mystify.android.ui.components.TrackContextMenuSheet
 import com.mystify.android.ui.components.UndoBanner
 import com.mystify.android.ui.components.WindowWidthClass
 import com.mystify.android.ui.components.classifyWindowWidth
+import com.mystify.android.ui.components.liquidBackdropSource
+import com.mystify.android.ui.components.mystifyBackdropBlur
+import com.mystify.android.ui.components.rememberLiquidBackdropState
 import com.mystify.android.ui.screens.AccountHubScreen
 import com.mystify.android.ui.screens.AiDjScreen
 import com.mystify.android.ui.screens.AlbumDetailScreen
@@ -618,7 +626,9 @@ class MainActivity : ComponentActivity() {
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (isActive) {
                         val next = MystifyNative.playerSnapshot()
-                        snapshot = next
+                        if (next != snapshot) {
+                            snapshot = next
+                        }
                         if (next.hasTrack && !serviceStarted) {
                             serviceStarted = true
                             MystifyPlaybackService.startIfNeeded(applicationContext)
@@ -701,7 +711,22 @@ class MainActivity : ComponentActivity() {
             ) {
                 val profile = signedInProfile
                 if (profile != null) {
-                    MystifyBackground {
+                    val backdropState = rememberLiquidBackdropState()
+                    val anyModalOpen = (showUpdateSheet && updateOffer != null) ||
+                        activeMenu != null ||
+                        trackForPlaylistSheet != null ||
+                        showCreatePlaylistDialog
+                    val modalBlur by animateDpAsState(
+                        targetValue = if (anyModalOpen && !reduceMotion) 14.dp else 0.dp,
+                        animationSpec = tween(180),
+                        label = "modalBackdropBlur",
+                    )
+
+                    CompositionLocalProvider(LocalLiquidBackdrop provides backdropState) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                    MystifyBackground(
+                        modifier = if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier,
+                    ) {
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -735,6 +760,7 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val currentRoute = navStack.lastOrNull()
                             val navKey: Any = currentRoute ?: activeTab
+                            Box(modifier = Modifier.fillMaxSize().liquidBackdropSource(backdropState)) {
                             AnimatedContent(
                                 targetState = navKey,
                                 transitionSpec = {
@@ -1122,6 +1148,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             }
+                            }
 
                             // Bottom chrome: UndoBanner + MiniPlayerBar + adaptive navigation bar
                             Column(
@@ -1166,6 +1193,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             } // end adaptive Row
                         }
+                    }
+                    if (anyModalOpen) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF06060D).copy(alpha = 0.54f)),
+                        )
+                    }
+                    }
                     }
 
                     // Beta Binary Delta Update Sheet

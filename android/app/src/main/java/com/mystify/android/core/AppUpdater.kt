@@ -87,6 +87,17 @@ object UpdatePolicy {
     }
 
     /**
+     * Pure certificate-digest matcher used before launching Android's package installer so
+     * signing-key mismatches are explained clearly instead of failing cryptically.
+     */
+    fun certificatesMatch(installedDigests: Set<String>, candidateDigests: Set<String>): Boolean {
+        if (installedDigests.isEmpty() || candidateDigests.isEmpty()) return false
+        val normInstalled = installedDigests.map { it.trim().lowercase(Locale.US) }.toSet()
+        val normCandidate = candidateDigests.map { it.trim().lowercase(Locale.US) }.toSet()
+        return normInstalled.intersect(normCandidate).isNotEmpty()
+    }
+
+    /**
      * Parses semantic versions like `v0.9.0-beta.2` or `0.8.0-alpha.1`.
      */
     data class SemVer(
@@ -564,6 +575,46 @@ object AppUpdater {
             runCatching { context.startActivity(intent) }
         }
     }
+
+    @Suppress("DEPRECATION")
+    private fun extractCertDigests(pkgInfo: android.content.pm.PackageInfo?): Set<String> {
+        if (pkgInfo == null) return emptySet()
+        val sigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pkgInfo.signingInfo ?: return emptySet()
+            if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+        } else {
+            pkgInfo.signatures
+        } ?: return emptySet()
+        val md = MessageDigest.getInstance("SHA-256")
+        return sigs.mapNotNull { sig ->
+            val bytes = sig?.toByteArray() ?: return@mapNotNull null
+            md.reset()
+            md.digest(bytes).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
+
+    /**
+     * Checks whether the downloaded APK is signed by the same certificate as the installed app.
+     * Returns `true` when compatible, `false` when a one-time reinstall is required.
+     */
+    @Suppress("DEPRECATION")
+    fun checkSigningCompatibility(context: Context, apkFile: File): Boolean = runCatching {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        val installed = pm.getPackageInfo(context.packageName, flags)
+        val archive = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+        val installedDigests = extractCertDigests(installed)
+        val candidateDigests = extractCertDigests(archive)
+        if (installedDigests.isEmpty() || candidateDigests.isEmpty()) {
+            true
+        } else {
+            UpdatePolicy.certificatesMatch(installedDigests, candidateDigests)
+        }
+    }.getOrDefault(true)
 
     fun launchApkInstaller(context: Context, apkFile: File): Result<Unit> = runCatching {
         val updatesRoot = updatesDir(context).canonicalFile

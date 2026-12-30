@@ -128,6 +128,7 @@ fun LiquidGlassSurface(
     useShader: Boolean = true,
     material: GlassMaterialPreset = GlassMaterialPreset.THICK,
     isCapsule: Boolean = false,
+    useBackdrop: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -135,87 +136,108 @@ fun LiquidGlassSurface(
     val skin = LocalMystifySkin.current
     val radius = cornerRadius ?: look.panelRadius
     val density = LocalDensity.current
+    val backdrop = LocalLiquidBackdrop.current
     val tier = remember { resolveGlassRenderTier(Build.VERSION.SDK_INT) }
+    val canUseRealBackdrop = useBackdrop &&
+        useShader &&
+        backdrop != null &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    val surfaceModifier = if (skin == MystifySkin.LIQUID_GLASS) {
+    if (skin == MystifySkin.LIQUID_GLASS) {
         val shape = remember(radius, isCapsule) { SquircleShape(radius, isCapsule = isCapsule) }
         val rimBrush = Brush.linearGradient(
             colors = listOf(
-                borderColor ?: colors.tone(0.36f * material.rim.coerceAtLeast(0.6f)),
-                borderColor?.copy(alpha = 0.28f) ?: colors.tone(0.08f),
-                borderColor?.copy(alpha = 0.34f) ?: colors.tone(0.18f),
-                borderColor?.copy(alpha = 0.42f) ?: colors.accent.copy(alpha = 0.16f),
+                borderColor ?: colors.tone(0.30f * material.rim.coerceAtLeast(0.6f)),
+                borderColor?.copy(alpha = 0.22f) ?: colors.tone(0.06f),
+                borderColor?.copy(alpha = 0.28f) ?: colors.tone(0.14f),
+                borderColor?.copy(alpha = 0.36f) ?: colors.accent.copy(alpha = 0.14f),
             ),
             start = Offset.Zero,
             end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
         )
         val radiusPx = with(density) { radius.toPx() }
-        val elevationDp = (material.shadowY.dp).coerceIn(4.dp, 18.dp)
-        val baseModifier = modifier
-            .shadow(
-                elevation = if (tier == GlassRenderTier.LEGACY_TRANSLUCENT) (elevationDp * 0.7f) else elevationDp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = (material.shadow + 0.12f).coerceAtMost(0.45f)),
-                spotColor = colors.accent.copy(alpha = 0.18f),
-            )
-            .clip(shape)
+        val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.20f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
+            .coerceIn(0.16f, 0.88f)
 
-        val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.14f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
-            .coerceIn(0.10f, 0.86f)
-
-        val paintedModifier = if (
-            useShader &&
-            tier == GlassRenderTier.AGSL_SHADER &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        ) {
-            baseModifier.agslLiquidGlassSurface(
-                cornerRadiusPx = radiusPx,
-                panelColor = colors.panel,
-                accentColor = colors.accent,
-                rimColor = borderColor ?: colors.tone(0.95f),
-                opacity = effectiveOpacity,
-                refractionStrength = (material.refraction / 40f).coerceIn(0.12f, 0.9f),
-                rimIntensity = material.rim,
-                preset = material,
-                isCapsule = isCapsule,
-                isLight = colors.isLight,
-            )
-        } else {
-            val fillBrush = Brush.verticalGradient(
-                colors = listOf(
-                    colors.tone(if (colors.isLight) 0.65f else 0.15f).copy(
-                        alpha = (effectiveOpacity + 0.08f).coerceAtMost(0.88f)
-                    ),
-                    colors.panel.copy(alpha = effectiveOpacity),
-                    colors.accent.copy(alpha = (effectiveOpacity * 0.22f).coerceAtMost(0.14f)),
+        // Note: NO `.shadow(...)` on translucent surfaces — Android renders elevation shadow
+        // behind the clip alpha, producing the dark inner rectangle artifact seen in Screenshot 2.
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .then(
+                    if (canUseRealBackdrop) {
+                        Modifier
+                    } else if (
+                        useShader &&
+                        tier == GlassRenderTier.AGSL_SHADER &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    ) {
+                        Modifier.agslLiquidGlassSurface(
+                            cornerRadiusPx = radiusPx,
+                            panelColor = colors.panel,
+                            accentColor = colors.accent,
+                            rimColor = borderColor ?: colors.tone(0.95f),
+                            opacity = effectiveOpacity,
+                            refractionStrength = (material.refraction / 40f).coerceIn(0.12f, 0.9f),
+                            rimIntensity = material.rim,
+                            preset = material,
+                            isCapsule = isCapsule,
+                            isLight = colors.isLight,
+                        )
+                    } else {
+                        Modifier.background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    colors.tone(if (colors.isLight) 0.65f else 0.12f).copy(
+                                        alpha = (effectiveOpacity + 0.06f).coerceAtMost(0.86f)
+                                    ),
+                                    colors.panel.copy(alpha = effectiveOpacity),
+                                    colors.accent.copy(alpha = (effectiveOpacity * 0.18f).coerceAtMost(0.12f)),
+                                )
+                            ),
+                            shape = shape,
+                        )
+                    }
                 )
+                .border(width = 0.85.dp, brush = rimBrush, shape = shape),
+        ) {
+            if (canUseRealBackdrop) {
+                RealLiquidGlassBackdropLayer(
+                    modifier = Modifier.matchParentSize(),
+                    cornerRadiusPx = radiusPx,
+                    tintColor = colors.panel.copy(alpha = effectiveOpacity * 0.55f),
+                    opacity = 0.84f,
+                    preset = material,
+                    isCapsule = isCapsule,
+                    isLight = colors.isLight,
+                )
+            }
+            Box(
+                modifier = Modifier.padding(padding),
+                content = content,
             )
-            baseModifier.background(brush = fillBrush, shape = shape)
         }
-
-        paintedModifier
-            .border(width = 0.9.dp, brush = rimBrush, shape = shape)
-            .padding(padding)
     } else {
         val shape = RoundedCornerShape(radius)
-        modifier
-            .clip(shape)
-            .background(color = colors.panel, shape = shape)
-            .then(
-                if (borderColor != null || colors.panelBorder != null) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = borderColor ?: colors.panelBorder ?: colors.tone(0.12f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .padding(padding)
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(color = colors.panel, shape = shape)
+                .then(
+                    if (borderColor != null || colors.panelBorder != null) {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = borderColor ?: colors.panelBorder ?: colors.tone(0.12f),
+                            shape = shape,
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(padding),
+            content = content,
+        )
     }
-
-    Box(modifier = surfaceModifier, content = content)
 }
 
 /**
