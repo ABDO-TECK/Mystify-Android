@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
 
 private enum class LibraryFilter(val labelRes: Int) {
@@ -132,57 +133,44 @@ fun LibraryScreen(
                     color = colors.text,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.tone(0.08f))
-                            .border(1.dp, colors.tone(0.14f), CircleShape)
-                            .clickable {
-                                val next = !gridMode
-                                gridMode = next
-                                onGridModeChange(next)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (gridMode) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
-                            contentDescription = stringResource(
-                                if (gridMode) R.string.p91_view_list else R.string.p91_view_grid
-                            ),
-                            tint = colors.text,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent)
-                            .clickable(onClick = onNewPlaylist),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.new_playlist),
-                            tint = colors.ink,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.tone(0.08f))
-                            .border(1.dp, colors.tone(0.14f), CircleShape)
-                            .clickable(enabled = !loading, onClick = onRefresh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (loading && library != null) {
+                    MystifyIconButton(
+                        icon = if (gridMode) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                        contentDescription = stringResource(
+                            if (gridMode) R.string.p91_view_list else R.string.p91_view_grid
+                        ),
+                        onClick = {
+                            val next = !gridMode
+                            gridMode = next
+                            onGridModeChange(next)
+                        },
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                        active = gridMode,
+                    )
+                    MystifyIconButton(
+                        icon = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.new_playlist),
+                        onClick = onNewPlaylist,
+                        size = 38.dp,
+                        iconSize = 20.dp,
+                        prominent = true,
+                    )
+                    if (loading && library != null) {
+                        Box(
+                            modifier = Modifier.size(38.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                        } else {
-                            Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.refresh), tint = colors.text, modifier = Modifier.size(18.dp))
                         }
+                    } else {
+                        MystifyIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.refresh),
+                            onClick = onRefresh,
+                            size = 38.dp,
+                            iconSize = 18.dp,
+                            enabled = !loading,
+                        )
                     }
                 }
             }

@@ -56,8 +56,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,6 +106,8 @@ import com.mystify.android.playback.StatsCardRenderer
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidGlassTextField
+import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.TrackRowItem
 import com.mystify.android.ui.theme.LocalMystifyColors
@@ -130,16 +130,14 @@ private fun P7HeaderBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(colors.tone(0.10f))
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back), tint = colors.text)
-        }
+        MystifyIconButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            size = 38.dp,
+            iconSize = 20.dp,
+            floatingGlass = true,
+        )
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -1004,18 +1002,11 @@ fun AiDjScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
+                        LiquidGlassTextField(
                             value = prompt,
                             onValueChange = { prompt = it },
-                            placeholder = { Text(stringResource(R.string.p7_ai_dj_hint)) },
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = colors.accent,
-                                unfocusedBorderColor = colors.tone(0.16f),
-                                focusedTextColor = colors.text,
-                                unfocusedTextColor = colors.text,
-                            ),
-                            shape = RoundedCornerShape(12.dp),
+                            placeholder = stringResource(R.string.p7_ai_dj_hint),
+                            showClearButton = true,
                             modifier = Modifier.weight(1f),
                         )
                         Box(

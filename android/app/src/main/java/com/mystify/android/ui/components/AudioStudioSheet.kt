@@ -30,17 +30,10 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Usb
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -89,7 +82,6 @@ private enum class StudioTab(val labelRes: Int) {
     MIX(R.string.studio_tab_mix),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioStudioSheet(
     snapshot: PlayerSnapshot,
@@ -109,21 +101,14 @@ fun AudioStudioSheet(
 ) {
     val colors = LocalMystifyColors.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var activeTab by remember { mutableStateOf(StudioTab.EQ) }
+    val tabLabels = StudioTab.entries.map { stringResource(it.labelRes) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.popup,
-        contentColor = colors.text,
-    ) {
+    LiquidGlassSheet(onDismissRequest = onDismiss, maxHeight = 680.dp) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 680.dp)
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 24.dp),
+                .heightIn(max = 620.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -136,36 +121,12 @@ fun AudioStudioSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 4-tab segmented bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.tone(0.06f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                StudioTab.entries.forEach { tab ->
-                    val selected = tab == activeTab
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) colors.accent else Color.Transparent)
-                            .clickable { activeTab = tab }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(tab.labelRes),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) colors.ink else colors.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+            // 4-tab Liquid Glass Segmented control
+            LiquidGlassSegmented(
+                options = tabLabels,
+                selectedIndex = StudioTab.entries.indexOf(activeTab),
+                onSelect = { idx -> activeTab = StudioTab.entries[idx] },
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -235,9 +196,9 @@ private fun EqualizerTabContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SquircleShape(14.dp))
             .background(colors.tone(0.06f))
-            .border(1.dp, colors.tone(0.10f), RoundedCornerShape(14.dp))
+            .border(1.dp, colors.tone(0.10f), SquircleShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,15 +214,9 @@ private fun EqualizerTabContent(
                 Text(stringResource(R.string.eq_per_device_hint), style = MaterialTheme.typography.labelSmall, color = colors.muted)
             }
         }
-        Switch(
+        LiquidGlassToggle(
             checked = perDeviceEqEnabled,
             onCheckedChange = onPerDeviceEqToggle,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.ink,
-                checkedTrackColor = colors.accent,
-                uncheckedThumbColor = colors.muted,
-                uncheckedTrackColor = colors.raised,
-            ),
         )
     }
 
@@ -276,13 +231,9 @@ private fun EqualizerTabContent(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(stringResource(R.string.eq_enable), style = MaterialTheme.typography.bodyLarge, color = colors.text)
-            Switch(
+            LiquidGlassToggle(
                 checked = eqSettings.enabled,
                 onCheckedChange = { onEqChange(eqSettings.copy(enabled = it)) },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = colors.ink,
-                    checkedTrackColor = colors.accent,
-                ),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -315,9 +266,9 @@ private fun EqualizerTabContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SquircleShape(16.dp))
             .background(colors.tone(0.05f))
-            .border(1.dp, colors.tone(0.10f), RoundedCornerShape(16.dp))
+            .border(1.dp, colors.tone(0.10f), SquircleShape(16.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -355,21 +306,17 @@ private fun EqualizerTabContent(
                 color = colors.accent,
             )
         }
-        Switch(
+        LiquidGlassToggle(
             checked = eqSettings.autoPreamp,
             onCheckedChange = { onEqChange(eqSettings.copy(autoPreamp = it)) },
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.ink,
-                checkedTrackColor = colors.accent,
-            ),
         )
     }
     if (!eqSettings.autoPreamp) {
-        Slider(
+        LiquidGlassSlider(
             value = eqSettings.preampDb,
             onValueChange = { onEqChange(eqSettings.copy(preampDb = it)) },
             valueRange = -18f..6f,
-            colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent),
+            scale = 0.85f,
         )
     }
 
@@ -391,17 +338,15 @@ private fun EqualizerTabContent(
                     color = colors.muted,
                     modifier = Modifier.size(width = 36.dp, height = 20.dp),
                 )
-                Slider(
+                LiquidGlassSlider(
                     value = gain,
                     onValueChange = { db ->
                         onEqChange(eqSettings.withBandGain(bandIdx, db).copy(enabled = true))
                     },
                     valueRange = -6f..6f,
-                    colors = SliderDefaults.colors(
-                        thumbColor = if (eqSettings.enabled) colors.accent else colors.faint,
-                        activeTrackColor = if (eqSettings.enabled) colors.accent else colors.faint,
-                        inactiveTrackColor = colors.tone(0.14f),
-                    ),
+                    activeColor = if (eqSettings.enabled) colors.accent else colors.faint,
+                    trackColor = colors.tone(0.14f),
+                    scale = 0.78f,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -435,10 +380,10 @@ private fun EffectsPitchTabContent(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(SquircleShape(14.dp))
                         .background(if (selected) colors.accent.copy(alpha = 0.22f) else colors.tone(0.06f))
-                        .border(1.dp, if (selected) colors.accent else colors.tone(0.12f), RoundedCornerShape(14.dp))
-                        .clickable { onEqChange(eqSettings.copy(effectIndex = opt.index)) }
+                        .border(1.dp, if (selected) colors.accent else colors.tone(0.12f), SquircleShape(14.dp))
+                        .liquidPressFeedback(onClick = { onEqChange(eqSettings.copy(effectIndex = opt.index)) })
                         .padding(horizontal = 12.dp, vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -472,12 +417,12 @@ private fun EffectsPitchTabContent(
         )
     }
 
-    Slider(
+    LiquidGlassSlider(
         value = eqSettings.pitchSemitones,
         onValueChange = { onEqChange(eqSettings.copy(pitchSemitones = it)) },
         valueRange = -12f..12f,
         steps = 23,
-        colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent),
+        scale = 0.85f,
     )
 
     Row(
@@ -507,10 +452,9 @@ private fun EffectsPitchTabContent(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(stringResource(R.string.pitch_current_only), style = MaterialTheme.typography.bodyMedium, color = colors.text)
-        Switch(
+        LiquidGlassToggle(
             checked = eqSettings.pitchCurrentOnly,
             onCheckedChange = { onEqChange(eqSettings.copy(pitchCurrentOnly = it)) },
-            colors = SwitchDefaults.colors(checkedThumbColor = colors.ink, checkedTrackColor = colors.accent),
         )
     }
 }
@@ -536,7 +480,7 @@ private fun SleepTimerTabContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SquircleShape(16.dp))
             .background(colors.tone(0.06f))
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -566,7 +510,7 @@ private fun SleepTimerTabContent(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(SquircleShape(12.dp))
                         .background(if (selected) colors.accent else colors.tone(0.08f))
                         .clickable {
                             onSetSleepTimer(
@@ -593,7 +537,7 @@ private fun SleepTimerTabContent(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SquircleShape(12.dp))
                 .background(if (sleepTimer is SleepTimerMode.EndOfTrack) colors.accent else colors.tone(0.08f))
                 .clickable(enabled = nowPlayingUri.isNotEmpty()) {
                     onSetSleepTimer(SleepTimerMode.EndOfTrack(nowPlayingUri))
@@ -612,13 +556,13 @@ private fun SleepTimerTabContent(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFF83AC).copy(alpha = 0.2f))
-                    .clickable { onSetSleepTimer(SleepTimerMode.Off) }
+                    .clip(SquircleShape(12.dp))
+                    .background(colors.danger.copy(alpha = 0.2f))
+                    .liquidPressFeedback(onClick = { onSetSleepTimer(SleepTimerMode.Off) })
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = Color(0xFFFF83AC))
+                Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, color = colors.danger)
             }
         }
     }
@@ -641,10 +585,9 @@ private fun MixTransitionsTabContent(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(stringResource(R.string.mix_gapless), style = MaterialTheme.typography.bodyLarge, color = colors.text)
-        Switch(
+        LiquidGlassToggle(
             checked = transitions.gapless,
             onCheckedChange = { onTransitionsChange(transitions.copy(gapless = it)) },
-            colors = SwitchDefaults.colors(checkedThumbColor = colors.ink, checkedTrackColor = colors.accent),
         )
     }
 
@@ -653,12 +596,12 @@ private fun MixTransitionsTabContent(
             Text(stringResource(R.string.mix_crossfade), style = MaterialTheme.typography.bodyMedium, color = colors.text)
             Text("${transitions.crossfadeSecs}s", style = MaterialTheme.typography.labelLarge, color = colors.accent)
         }
-        Slider(
+        LiquidGlassSlider(
             value = transitions.crossfadeSecs.toFloat(),
             onValueChange = { onTransitionsChange(transitions.copy(crossfadeSecs = it.toInt())) },
             valueRange = 0f..12f,
             steps = 11,
-            colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent),
+            scale = 0.85f,
         )
     }
 
@@ -668,10 +611,9 @@ private fun MixTransitionsTabContent(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(stringResource(R.string.mix_smart_crossfade), style = MaterialTheme.typography.bodyMedium, color = colors.text)
-        Switch(
+        LiquidGlassToggle(
             checked = transitions.smartCrossfade,
             onCheckedChange = { onTransitionsChange(transitions.copy(smartCrossfade = it)) },
-            colors = SwitchDefaults.colors(checkedThumbColor = colors.ink, checkedTrackColor = colors.accent),
         )
     }
 
@@ -681,10 +623,9 @@ private fun MixTransitionsTabContent(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(stringResource(R.string.mix_normalize), style = MaterialTheme.typography.bodyMedium, color = colors.text)
-        Switch(
+        LiquidGlassToggle(
             checked = transitions.normalizeAudio,
             onCheckedChange = { onTransitionsChange(transitions.copy(normalizeAudio = it)) },
-            colors = SwitchDefaults.colors(checkedThumbColor = colors.ink, checkedTrackColor = colors.accent),
         )
     }
 
@@ -822,8 +763,8 @@ private fun MixTransitionsTabContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = if (res.ok) colors.accent else Color(0xFFFF83AC), modifier = Modifier.size(16.dp))
-            Text(summary, style = MaterialTheme.typography.labelLarge, color = if (res.ok) colors.accent else Color(0xFFFF83AC))
+            Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = if (res.ok) colors.accent else colors.danger, modifier = Modifier.size(16.dp))
+            Text(summary, style = MaterialTheme.typography.labelLarge, color = if (res.ok) colors.accent else colors.danger)
         }
     }
 }

@@ -54,9 +54,16 @@ import com.mystify.android.core.HomePageData
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
+import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
+import com.mystify.android.ui.components.liquidPressFeedback
 import com.mystify.android.ui.theme.LocalMystifyColors
+import com.mystify.android.ui.theme.LocalMystifySkin
+import com.mystify.android.ui.theme.MystifySkin
+import androidx.compose.ui.graphics.Brush
 import kotlinx.coroutines.launch
 
 /**
@@ -125,29 +132,26 @@ fun HomeScreen(
                         color = colors.text,
                         modifier = Modifier.weight(1f),
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(colors.tone(0.08f))
-                            .border(1.dp, colors.tone(0.14f), CircleShape)
-                            .clickable(enabled = !loading) { load(selectedFacet, allowCache = false) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (loading && data != null) {
+                    if (loading && data != null) {
+                        Box(
+                            modifier = Modifier.size(38.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             CircularProgressIndicator(
                                 color = colors.accent,
                                 strokeWidth = 2.dp,
                                 modifier = Modifier.size(16.dp),
                             )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = stringResource(R.string.refresh),
-                                tint = colors.text,
-                                modifier = Modifier.size(18.dp),
-                            )
                         }
+                    } else {
+                        MystifyIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = stringResource(R.string.refresh),
+                            onClick = { load(selectedFacet, allowCache = false) },
+                            size = 38.dp,
+                            iconSize = 18.dp,
+                            enabled = !loading,
+                        )
                     }
                 }
 
@@ -224,15 +228,12 @@ fun HomeScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(error!!, style = MaterialTheme.typography.bodyLarge, color = colors.danger)
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(colors.accent)
-                                .clickable { load(selectedFacet, allowCache = false) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Text(stringResource(R.string.retry), style = MaterialTheme.typography.labelLarge, color = colors.ink)
-                        }
+                        MystifyGlassButton(
+                            label = stringResource(R.string.retry),
+                            onClick = { load(selectedFacet, allowCache = false) },
+                            style = GlassButtonStyle.Prominent,
+                            minHeight = 38.dp,
+                        )
                     }
                 }
             }
@@ -399,12 +400,26 @@ fun FacetPill(
     onClick: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val skin = LocalMystifySkin.current
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val shape = remember(isGlass) { if (isGlass) SquircleShape(999.dp, isCapsule = true) else CircleShape }
+    val bgBrush = when {
+        selected -> Brush.verticalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.88f)))
+        isGlass -> Brush.verticalGradient(listOf(colors.tone(0.14f), colors.tone(0.065f)))
+        else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
+    }
+    val borderColor = when {
+        selected && isGlass -> Color.White.copy(alpha = 0.36f)
+        selected -> colors.accent
+        isGlass -> colors.tone(0.20f)
+        else -> colors.tone(0.14f)
+    }
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) colors.accent else colors.tone(0.08f))
-            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), CircleShape)
-            .clickable(onClick = onClick)
+            .clip(shape)
+            .background(bgBrush, shape)
+            .border(0.85.dp, borderColor, shape)
+            .liquidPressFeedback(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

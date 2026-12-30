@@ -86,10 +86,14 @@ import java.io.File
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CreatePlaylistDialog
 import com.mystify.android.ui.components.ExpandedNowPlayingPane
+import com.mystify.android.ui.components.LiquidGlassToastOverlay
 import com.mystify.android.ui.components.LiquidGlassUpdateSheet
+import com.mystify.android.ui.components.LiquidOverlayLayer
 import com.mystify.android.ui.components.LocalBackgroundBackdrop
 import com.mystify.android.ui.components.LocalInsideContentBackdrop
 import com.mystify.android.ui.components.LocalLiquidBackdrop
+import com.mystify.android.ui.components.LocalLiquidOverlayHost
+import com.mystify.android.ui.components.LocalLiquidToastHost
 import com.mystify.android.ui.components.MainTab
 import com.mystify.android.ui.components.MiniPlayerBar
 import com.mystify.android.ui.components.MystifyBackground
@@ -104,6 +108,8 @@ import com.mystify.android.ui.components.classifyWindowWidth
 import com.mystify.android.ui.components.liquidBackdropSource
 import com.mystify.android.ui.components.mystifyBackdropBlur
 import com.mystify.android.ui.components.rememberLiquidBackdropState
+import com.mystify.android.ui.components.rememberLiquidOverlayHostState
+import com.mystify.android.ui.components.rememberLiquidToastHostState
 import com.mystify.android.ui.screens.AccountHubScreen
 import com.mystify.android.ui.screens.AiDjScreen
 import com.mystify.android.ui.screens.AlbumDetailScreen
@@ -286,6 +292,8 @@ class MainActivity : ComponentActivity() {
             var undoJob by remember { mutableStateOf<Job?>(null) }
 
             val scope = rememberCoroutineScope()
+            val rootOverlayHost = rememberLiquidOverlayHostState()
+            val rootToastHost = rememberLiquidToastHostState()
 
             fun applyAndPersistEq(next: EqSettings, deviceKey: String = activeDevice.key) {
                 eqSettings = next
@@ -365,7 +373,7 @@ class MainActivity : ComponentActivity() {
             }
 
             fun showToast(msg: String) {
-                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                rootToastHost.show(msg)
             }
 
             fun persistAppearance(skin: MystifySkin, presetId: String?, dynAccent: Boolean) {
@@ -713,11 +721,17 @@ class MainActivity : ComponentActivity() {
                 cssOverrides = cssOverrides,
                 glassOpacityScale = glassOpacity,
             ) {
+                CompositionLocalProvider(
+                    LocalLiquidOverlayHost provides rootOverlayHost,
+                    LocalLiquidToastHost provides rootToastHost,
+                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 val profile = signedInProfile
                 if (profile != null) {
                     val bgBackdropState = rememberLiquidBackdropState()
                     val backdropState = rememberLiquidBackdropState()
-                    val anyModalOpen = (showUpdateSheet && updateOffer != null) ||
+                    val anyModalOpen = rootOverlayHost.hasActiveOverlay ||
+                        (showUpdateSheet && updateOffer != null) ||
                         activeMenu != null ||
                         trackForPlaylistSheet != null ||
                         showCreatePlaylistDialog
@@ -1222,13 +1236,8 @@ class MainActivity : ComponentActivity() {
                             } // end adaptive Row
                         }
                     }
-                    if (anyModalOpen) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(com.mystify.android.ui.theme.LocalMystifyColors.current.scrim.copy(alpha = 0.54f)),
-                        )
-                    }
+                    // In-window overlays refract the real captured backdrop pixels.
+                    LiquidOverlayLayer(state = rootOverlayHost)
                     }
                     }
 
@@ -1483,6 +1492,10 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     )
+                }
+                // Floating Liquid Glass toast capsule rendered above all app & Stage surfaces.
+                LiquidGlassToastOverlay(state = rootToastHost)
+                }
                 }
             }
         }

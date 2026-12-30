@@ -68,53 +68,56 @@ fun MystifyNavigationRail(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
-    val shape = RoundedCornerShape(if (skin == MystifySkin.LIQUID_GLASS) 26.dp else 10.dp)
-    val bg = if (skin == MystifySkin.LIQUID_GLASS) {
-        Brush.verticalGradient(
-            listOf(colors.popup.copy(alpha = 0.84f), colors.bgBottom.copy(alpha = 0.92f))
-        )
-    } else {
-        Brush.verticalGradient(listOf(colors.panel, colors.panel))
-    }
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
 
-    Column(
+    LiquidGlassSurface(
         modifier = modifier
             .width(84.dp)
-            .fillMaxHeight()
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, colors.tone(if (skin == MystifySkin.LIQUID_GLASS) 0.18f else 0.08f), shape)
-            .padding(vertical = 16.dp, horizontal = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxHeight(),
+        cornerRadius = if (isGlass) 26.dp else 10.dp,
+        padding = 8.dp,
+        material = GlassMaterialPreset.REGULAR,
+        useBackdrop = true,
     ) {
-        MainTab.entries.forEach { tab ->
-            val selected = tab == activeTab
-            val tint = if (selected) colors.accent else colors.muted
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (selected) colors.accent.copy(alpha = 0.16f) else Color.Transparent)
-                    .clickable { onSelectTab(tab) }
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = stringResource(tab.labelRes),
-                    tint = tint,
-                    modifier = Modifier.size(24.dp),
-                )
-                Text(
-                    text = stringResource(tab.labelRes),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            MainTab.entries.forEach { tab ->
+                val selected = tab == activeTab
+                val tint = if (selected) colors.accent else colors.muted
+                val pillShape = if (isGlass) SquircleShape(18.dp, isCapsule = true) else RoundedCornerShape(10.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(pillShape)
+                        .background(if (selected) colors.accent.copy(alpha = 0.20f) else Color.Transparent)
+                        .then(
+                            if (selected && isGlass) {
+                                Modifier.border(0.85.dp, colors.accent.copy(alpha = 0.36f), pillShape)
+                            } else Modifier
+                        )
+                        .liquidPressFeedback(onClick = { onSelectTab(tab) })
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = stringResource(tab.labelRes),
+                        tint = tint,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -152,12 +155,14 @@ fun ExpandedNowPlayingPane(
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.accent,
             )
+            val artShape = SquircleShape(20.dp)
             Box(
                 modifier = Modifier
                     .size(210.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(artShape)
                     .background(colors.raised)
-                    .clickable(enabled = track != null, onClick = onOpenStage),
+                    .mystifyCoverOutline(colors, artShape)
+                    .liquidPressFeedback(enabled = track != null, onClick = onOpenStage),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!track?.artUrl.isNullOrEmpty()) {
@@ -204,41 +209,27 @@ fun ExpandedNowPlayingPane(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(colors.tone(0.10f))
-                        .clickable(enabled = track != null, onClick = onPrev),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.SkipPrevious, contentDescription = stringResource(R.string.action_previous), tint = colors.text)
-                }
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent)
-                        .clickable(enabled = track != null, onClick = onTogglePlay),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
-                        tint = colors.ink,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(colors.tone(0.10f))
-                        .clickable(enabled = track != null, onClick = onNext),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.SkipNext, contentDescription = stringResource(R.string.action_next), tint = colors.text)
-                }
+                MystifyIconButton(
+                    icon = Icons.Rounded.SkipPrevious,
+                    contentDescription = stringResource(R.string.action_previous),
+                    onClick = onPrev,
+                    enabled = track != null,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                )
+                MystifyPlayButton(
+                    playing = snapshot.playing,
+                    size = 52.dp,
+                    onClick = { if (track != null) onTogglePlay() },
+                )
+                MystifyIconButton(
+                    icon = Icons.Rounded.SkipNext,
+                    contentDescription = stringResource(R.string.action_next),
+                    onClick = onNext,
+                    enabled = track != null,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                )
             }
         }
     }

@@ -29,8 +29,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +55,11 @@ import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.SearchPageData
 import com.mystify.android.core.TrackItem
 import com.mystify.android.ui.components.CatalogCardTile
+import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidGlassTextField
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.TrackRowItem
 import com.mystify.android.ui.theme.LocalMystifyColors
 import kotlinx.coroutines.delay
@@ -122,32 +124,12 @@ fun SearchScreen(
                     color = colors.text,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
+                LiquidGlassTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.search_placeholder)) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.cancel),
-                                tint = colors.muted,
-                                modifier = Modifier.clickable { query = "" },
-                            )
-                        }
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.accent,
-                        unfocusedBorderColor = colors.tone(0.16f),
-                        focusedTextColor = colors.text,
-                        unfocusedTextColor = colors.text,
-                        cursorColor = colors.accent,
-                        focusedContainerColor = colors.tone(0.06f),
-                        unfocusedContainerColor = colors.tone(0.04f),
-                    ),
-                    shape = RoundedCornerShape(16.dp),
+                    placeholder = stringResource(R.string.search_placeholder),
+                    leadingIcon = Icons.Rounded.Search,
+                    showClearButton = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -205,18 +187,12 @@ fun SearchScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(colors.accent)
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.p91_jam_join),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.ink,
-                            )
-                        }
+                        MystifyGlassButton(
+                            label = stringResource(R.string.p91_jam_join),
+                            onClick = { onOpenJamLink(detectedJamLink) },
+                            style = GlassButtonStyle.Prominent,
+                            minHeight = 36.dp,
+                        )
                     }
                 }
             }
@@ -245,7 +221,7 @@ fun SearchScreen(
                 Text(
                     text = error!!,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFFFF83AC),
+                    color = colors.danger,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
@@ -373,7 +349,7 @@ private fun TopResultCard(
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .clip(if (round) CircleShape else RoundedCornerShape(12.dp))
+                    .clip(if (round) CircleShape else SquircleShape(12.dp))
                     .background(colors.raised),
                 contentAlignment = Alignment.Center,
             ) {

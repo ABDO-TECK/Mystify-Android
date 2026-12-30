@@ -59,18 +59,10 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +102,15 @@ import com.mystify.android.core.MystifyPlugin
 import com.mystify.android.core.UpnpDeviceInfo
 import com.mystify.android.core.mergeActivePluginCss
 import com.mystify.android.playback.StatsCardRenderer
+import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.LiquidGlassModal
+import com.mystify.android.ui.components.LiquidGlassSlider
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidGlassTextField
+import com.mystify.android.ui.components.LiquidGlassToggle
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.MystifyIconButton
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.MYSTIFY_GALLERY_THEMES
 import com.mystify.android.ui.theme.MystifyGalleryTheme
@@ -140,20 +140,14 @@ private fun Phase8TopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(colors.tone(0.10f))
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = colors.text,
-            )
-        }
+        MystifyIconButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack,
+            size = 40.dp,
+            iconSize = 20.dp,
+            floatingGlass = true,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -327,7 +321,7 @@ fun CastConnectScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(SquircleShape(12.dp))
                                         .background(colors.tone(0.06f))
                                         .clickable {
                                             clipboard.setText(AnnotatedString(activeJam.shareUrl))
@@ -405,7 +399,7 @@ fun CastConnectScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Text(stringResource(R.string.p91_jam_queue_only), style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                                    Switch(
+                                    LiquidGlassToggle(
                                         checked = activeJam.queueOnlyMode,
                                         onCheckedChange = { qo ->
                                             scope.launch {
@@ -419,7 +413,6 @@ fun CastConnectScreen(
                                                 jamBusy = false
                                             }
                                         },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = colors.ink, checkedTrackColor = colors.accent),
                                     )
                                 }
                             }
@@ -480,18 +473,11 @@ fun CastConnectScreen(
                                 Text(stringResource(R.string.p91_jam_start), style = MaterialTheme.typography.labelLarge, color = colors.ink)
                             }
 
-                            OutlinedTextField(
+                            LiquidGlassTextField(
                                 value = jamInput,
                                 onValueChange = { jamInput = it },
-                                placeholder = { Text(stringResource(R.string.p91_jam_link_hint)) },
-                                singleLine = true,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = colors.accent,
-                                    unfocusedBorderColor = colors.tone(0.16f),
-                                    focusedTextColor = colors.text,
-                                    unfocusedTextColor = colors.text,
-                                ),
-                                shape = RoundedCornerShape(12.dp),
+                                placeholder = stringResource(R.string.p91_jam_link_hint),
+                                showClearButton = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
 
@@ -629,18 +615,14 @@ fun CastConnectScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
-                                Slider(
+                                LiquidGlassSlider(
                                     value = upnpVolume,
                                     onValueChange = { upnpVolume = it },
                                     onValueChangeFinished = {
                                         val pct = (upnpVolume * 100f).toLong().coerceIn(0L, 100L)
                                         scope.launch { MystifyNative.upnpCommand("volume", pct) }
                                     },
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = colors.accent,
-                                        activeTrackColor = colors.accent,
-                                        inactiveTrackColor = colors.tone(0.16f),
-                                    ),
+                                    scale = 0.85f,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text("${(upnpVolume * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.muted)
@@ -933,15 +915,11 @@ fun ThemeStudioScreen(
                         Text(stringResource(R.string.p8_glass_opacity), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         Text("${(glassOpacity * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.accent)
                     }
-                    Slider(
+                    LiquidGlassSlider(
                         value = glassOpacity,
                         onValueChange = onGlassOpacityChange,
                         valueRange = 0.4f..1.4f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = colors.accent,
-                            activeTrackColor = colors.accent,
-                            inactiveTrackColor = colors.tone(0.16f),
-                        ),
+                        scale = 0.88f,
                     )
                 }
             }
@@ -1041,30 +1019,17 @@ fun ThemeStudioScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.muted,
                     )
-                    OutlinedTextField(
+                    LiquidGlassTextField(
                         value = cssDraft,
                         onValueChange = { cssDraft = it },
-                        placeholder = {
-                            Text(
-                                "--accent: #35E6FF;\n--bg-top: #0D1B2A;\n--panel-radius: 20px;",
-                                fontFamily = FontFamily.Monospace,
-                                color = colors.faint,
-                            )
-                        },
+                        placeholder = "--accent: #35E6FF;\n--bg-top: #0D1B2A;\n--panel-radius: 20px;",
                         textStyle = MaterialTheme.typography.bodySmall.copy(
                             color = colors.text,
                             fontFamily = FontFamily.Monospace,
                         ),
+                        singleLine = false,
                         minLines = 5,
                         maxLines = 10,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accent,
-                            unfocusedBorderColor = colors.tone(0.18f),
-                            cursorColor = colors.accent,
-                            focusedContainerColor = colors.tone(0.05f),
-                            unfocusedContainerColor = colors.tone(0.04f),
-                        ),
-                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     val appliedMsg = stringResource(R.string.p8_css_applied)
@@ -1076,7 +1041,7 @@ fun ThemeStudioScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(SquircleShape(12.dp))
                                 .background(colors.accent)
                                 .clickable {
                                     onApplyCss(cssDraft)
@@ -1089,7 +1054,7 @@ fun ThemeStudioScreen(
                         Box(
                             modifier = Modifier
                                 .height(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(SquircleShape(12.dp))
                                 .background(colors.tone(0.10f))
                                 .clickable {
                                     cssDraft = ""
@@ -1103,7 +1068,7 @@ fun ThemeStudioScreen(
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(SquircleShape(12.dp))
                                 .background(colors.tone(0.10f))
                                 .clickable {
                                     val cssToShare = cssDraft.ifBlank {
@@ -1156,82 +1121,73 @@ fun PluginsScreen(
         var name by remember { mutableStateOf("") }
         var description by remember { mutableStateOf("") }
         var cssHook by remember { mutableStateOf("--accent: #35E6FF;") }
-        AlertDialog(
+        LiquidGlassModal(
             onDismissRequest = { showAddDialog = false },
-            containerColor = colors.popup,
-            titleContentColor = colors.text,
-            textContentColor = colors.muted,
-            title = { Text(stringResource(R.string.p8_add_plugin)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text(stringResource(R.string.p8_plugin_name)) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accent,
-                            unfocusedBorderColor = colors.tone(0.18f),
-                            focusedTextColor = colors.text,
-                            unfocusedTextColor = colors.text,
-                        ),
-                    )
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text(stringResource(R.string.p8_plugin_desc)) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accent,
-                            unfocusedBorderColor = colors.tone(0.18f),
-                            focusedTextColor = colors.text,
-                            unfocusedTextColor = colors.text,
-                        ),
-                    )
-                    OutlinedTextField(
-                        value = cssHook,
-                        onValueChange = { cssHook = it },
-                        label = { Text(stringResource(R.string.p8_plugin_css_hook)) },
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        minLines = 3,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.accent,
-                            unfocusedBorderColor = colors.tone(0.18f),
-                            focusedTextColor = colors.text,
-                            unfocusedTextColor = colors.text,
-                        ),
-                    )
-                }
+            title = {
+                Text(
+                    stringResource(R.string.p8_add_plugin),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
             },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank() && cssHook.isNotBlank(),
-                    onClick = {
-                        val slug = name.trim().lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "-") + "-${System.currentTimeMillis() % 10000}"
-                        onAddPlugin(
-                            MystifyPlugin(
-                                id = slug,
-                                name = name.trim(),
-                                version = "1.0.0",
-                                author = "Custom",
-                                description = description.trim().ifEmpty { "Custom CSS hook plugin" },
-                                enabled = true,
-                                builtIn = false,
-                                cssHook = cssHook.trim(),
-                            )
-                        )
-                        showAddDialog = false
-                    },
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(R.string.create), color = colors.accent)
+                    MystifyGlassButton(
+                        label = stringResource(R.string.cancel),
+                        onClick = { showAddDialog = false },
+                        style = GlassButtonStyle.Glass,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MystifyGlassButton(
+                        label = stringResource(R.string.create),
+                        enabled = name.isNotBlank() && cssHook.isNotBlank(),
+                        onClick = {
+                            val slug = name.trim().lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "-") + "-${System.currentTimeMillis() % 10000}"
+                            onAddPlugin(
+                                MystifyPlugin(
+                                    id = slug,
+                                    name = name.trim(),
+                                    version = "1.0.0",
+                                    author = "Custom",
+                                    description = description.trim().ifEmpty { "Custom CSS hook plugin" },
+                                    enabled = true,
+                                    builtIn = false,
+                                    cssHook = cssHook.trim(),
+                                )
+                            )
+                            showAddDialog = false
+                        },
+                        style = GlassButtonStyle.Prominent,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = colors.text)
-                }
-            },
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LiquidGlassTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = stringResource(R.string.p8_plugin_name),
+                )
+                LiquidGlassTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    placeholder = stringResource(R.string.p8_plugin_desc),
+                )
+                LiquidGlassTextField(
+                    value = cssHook,
+                    onValueChange = { cssHook = it },
+                    placeholder = stringResource(R.string.p8_plugin_css_hook),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    singleLine = false,
+                    minLines = 3,
+                    maxLines = 6,
+                )
+            }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1294,15 +1250,9 @@ fun PluginsScreen(
                                         Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp))
                                     }
                                 }
-                                Switch(
+                                LiquidGlassToggle(
                                     checked = plugin.enabled,
                                     onCheckedChange = { onTogglePlugin(plugin.id, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = colors.ink,
-                                        checkedTrackColor = colors.accent,
-                                        uncheckedThumbColor = colors.muted,
-                                        uncheckedTrackColor = colors.raised,
-                                    ),
                                 )
                             }
                         }
@@ -1398,38 +1348,53 @@ fun SettingsHubScreen(
     }
 
     expandedCrash?.let { report ->
-        AlertDialog(
+        LiquidGlassModal(
             onDismissRequest = { expandedCrash = null },
-            containerColor = colors.popup,
-            titleContentColor = colors.text,
-            textContentColor = colors.muted,
-            title = { Text(report.timestampLabel) },
-            text = {
+            title = {
                 Text(
-                    text = report.content.take(2500),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    report.timestampLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
                 )
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    runCatching {
-                        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-                        val out = File(dir, report.filename)
-                        out.writeText(report.content)
-                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
-                        StatsCardRenderer.shareFileUri(context, uri, "text/plain", "Crash Report")
-                    }
-                }) {
-                    Text(stringResource(R.string.p8_share_report), color = colors.accent)
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    MystifyGlassButton(
+                        label = stringResource(R.string.cancel),
+                        onClick = { expandedCrash = null },
+                        style = GlassButtonStyle.Glass,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MystifyGlassButton(
+                        label = stringResource(R.string.p8_share_report),
+                        onClick = {
+                            runCatching {
+                                val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                                val out = File(dir, report.filename)
+                                out.writeText(report.content)
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", out)
+                                StatsCardRenderer.shareFileUri(context, uri, "text/plain", "Crash Report")
+                            }
+                        },
+                        style = GlassButtonStyle.Prominent,
+                        modifier = Modifier.weight(1.2f),
+                    )
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { expandedCrash = null }) {
-                    Text(stringResource(R.string.cancel), color = colors.text)
-                }
-            },
-        )
+        ) {
+            Text(
+                text = report.content.take(2500),
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                color = colors.muted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .verticalScroll(rememberScrollState()),
+            )
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1439,32 +1404,13 @@ fun SettingsHubScreen(
             onBack = onBack,
         )
 
-        // Live search bar
-        OutlinedTextField(
+        // Live Liquid Glass search bar
+        LiquidGlassTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text(stringResource(R.string.p8_settings_search_hint), color = colors.faint) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.muted) },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    Icon(
-                        Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = colors.muted,
-                        modifier = Modifier.clickable { query = "" },
-                    )
-                }
-            },
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = colors.accent,
-                unfocusedBorderColor = colors.tone(0.14f),
-                focusedTextColor = colors.text,
-                unfocusedTextColor = colors.text,
-                focusedContainerColor = colors.tone(0.06f),
-                unfocusedContainerColor = colors.tone(0.04f),
-            ),
-            shape = RoundedCornerShape(14.dp),
+            placeholder = stringResource(R.string.p8_settings_search_hint),
+            leadingIcon = Icons.Rounded.Search,
+            showClearButton = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
@@ -1592,9 +1538,9 @@ fun SettingsHubScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(SquircleShape(12.dp))
                                     .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.04f))
-                                    .border(1.dp, if (selected) colors.accent else Color.Transparent, RoundedCornerShape(12.dp))
+                                    .border(1.dp, if (selected) colors.accent else Color.Transparent, SquircleShape(12.dp))
                                     .clickable { onSelectLanguage(lang.tag) }
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1696,7 +1642,7 @@ fun SettingsHubScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(SquircleShape(10.dp))
                                         .background(colors.tone(0.05f))
                                         .clickable { expandedCrash = entry }
                                         .padding(10.dp),
@@ -1780,9 +1726,9 @@ private fun StudioChip(
     Box(
         modifier = modifier
             .height(42.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SquircleShape(14.dp))
             .background(bg)
-            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), SquircleShape(14.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1802,9 +1748,9 @@ private fun GalleryThemeCard(
     val radius = (theme.panelRadiusDp / 3f).coerceIn(2f, 14f).dp
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SquircleShape(14.dp))
             .background(activeColors.tone(0.05f))
-            .border(if (selected) 2.dp else 1.dp, if (selected) activeColors.accent else activeColors.tone(0.12f), RoundedCornerShape(14.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) activeColors.accent else activeColors.tone(0.12f), SquircleShape(14.dp))
             .clickable(onClick = onClick)
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1860,9 +1806,9 @@ private fun PresetMiniCard(
     Column(
         modifier = Modifier
             .width(114.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SquircleShape(12.dp))
             .background(activeColors.tone(0.05f))
-            .border(if (selected) 2.dp else 1.dp, if (selected) activeColors.accent else activeColors.tone(0.10f), RoundedCornerShape(12.dp))
+            .border(if (selected) 2.dp else 1.dp, if (selected) activeColors.accent else activeColors.tone(0.10f), SquircleShape(12.dp))
             .clickable(onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1871,7 +1817,7 @@ private fun PresetMiniCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(SquircleShape(8.dp))
                 .background(Brush.linearGradient(listOf(palette.bgTop, palette.bgBottom)))
                 .padding(6.dp),
         ) {
@@ -1896,7 +1842,7 @@ private fun LauncherRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SquircleShape(12.dp))
             .background(colors.tone(0.05f))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1943,15 +1889,9 @@ private fun ToggleSettingRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Switch(
+        LiquidGlassToggle(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.ink,
-                checkedTrackColor = colors.accent,
-                uncheckedThumbColor = colors.muted,
-                uncheckedTrackColor = colors.raised,
-            ),
         )
     }
 }
@@ -1962,7 +1902,7 @@ private fun InfoPairRow(icon: ImageVector, label: String, value: String, valueCo
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(SquircleShape(10.dp))
             .background(colors.tone(0.05f))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,

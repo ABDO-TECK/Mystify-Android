@@ -24,8 +24,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,8 +38,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.mystify.android.R
 import com.mystify.android.core.EqSettings
 import com.mystify.android.core.PitchKeyMath
@@ -67,51 +63,37 @@ fun PitchKeyPopup(
     val keyName = PitchKeyMath.keyLabel(eqSettings.pitchSemitones, isMinor)
     val camelot = PitchKeyMath.camelotCode(eqSettings.pitchSemitones, isMinor)
 
-    Dialog(
+    LiquidGlassModal(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        LiquidGlassSurface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            material = GlassMaterialPreset.THICK,
-            padding = 18.dp,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // Header
+        maxWidth = 460.dp,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Rounded.Piano, contentDescription = null, tint = colors.accent)
-                        Text(
-                            text = stringResource(R.string.p91_pitch_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.text,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(colors.tone(0.10f))
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.cancel),
-                            tint = colors.text,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
+                    Icon(Icons.Rounded.Piano, contentDescription = null, tint = colors.accent)
+                    Text(
+                        text = stringResource(R.string.p91_pitch_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.text,
+                    )
                 }
+                MystifyIconButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.cancel),
+                    onClick = onDismiss,
+                    size = 34.dp,
+                    iconSize = 18.dp,
+                )
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
                 // Readout row: Key + Camelot + Semitone offset
                 Row(
@@ -135,31 +117,17 @@ fun PitchKeyPopup(
                             color = colors.muted,
                         )
                     }
-                    // Major / Minor toggle
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.tone(0.08f))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        listOf(false to R.string.p91_pitch_major, true to R.string.p91_pitch_minor).forEach { (minorOpt, labelRes) ->
-                            val selected = isMinor == minorOpt
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (selected) colors.accent else Color.Transparent)
-                                    .clickable { isMinor = minorOpt }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (selected) colors.ink else colors.muted,
-                                )
-                            }
-                        }
-                    }
+                    // Major / Minor Liquid Glass Segmented toggle
+                    LiquidGlassSegmented(
+                        options = listOf(
+                            stringResource(R.string.p91_pitch_major),
+                            stringResource(R.string.p91_pitch_minor),
+                        ),
+                        selectedIndex = if (isMinor) 1 else 0,
+                        onSelect = { idx -> isMinor = idx == 1 },
+                        compact = true,
+                        modifier = Modifier.width(136.dp),
+                    )
                 }
 
                 // Interactive 12-key piano keyboard
@@ -300,14 +268,9 @@ fun PitchKeyPopup(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
+                    LiquidGlassToggle(
                         checked = eqSettings.pitchCurrentOnly,
                         onCheckedChange = { onEqChange(eqSettings.copy(pitchCurrentOnly = it)) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.ink,
-                            checkedTrackColor = colors.accent,
-                            uncheckedTrackColor = colors.tone(0.14f),
-                        ),
                     )
                 }
             }
@@ -326,9 +289,9 @@ private fun PitchStepButton(
     val colors = LocalMystifyColors.current
     Row(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(SquircleShape(999.dp, isCapsule = true))
             .background(if (enabled) colors.tone(0.11f) else colors.tone(0.04f))
-            .clickable(enabled = enabled, onClick = onClick)
+            .liquidPressFeedback(enabled = enabled, onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

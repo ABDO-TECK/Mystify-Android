@@ -38,14 +38,10 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +65,13 @@ import com.mystify.android.BuildConfig
 import com.mystify.android.R
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.UserProfileInfo
+import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.LiquidGlassModal
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidGlassToggle
+import com.mystify.android.ui.components.MystifyGlassButton
+import com.mystify.android.ui.components.MystifyIconButton
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifyLook
 import com.mystify.android.ui.theme.MystifyPalette
@@ -112,27 +114,45 @@ fun AccountHubScreen(
     var playplayOk by remember { mutableStateOf<Boolean?>(null) }
 
     if (showLogoutDialog) {
-        AlertDialog(
+        LiquidGlassModal(
             onDismissRequest = { showLogoutDialog = false },
-            containerColor = colors.popup,
-            titleContentColor = colors.text,
-            textContentColor = colors.muted,
-            title = { Text(stringResource(R.string.sign_out_title)) },
-            text = { Text(stringResource(R.string.sign_out_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLogoutDialog = false
-                    onSignOut()
-                }) {
-                    Text(stringResource(R.string.sign_out), color = colors.danger)
+            title = {
+                Text(
+                    stringResource(R.string.sign_out_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+            },
+            buttons = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    MystifyGlassButton(
+                        label = stringResource(R.string.cancel),
+                        onClick = { showLogoutDialog = false },
+                        style = GlassButtonStyle.Glass,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MystifyGlassButton(
+                        label = stringResource(R.string.sign_out),
+                        onClick = {
+                            showLogoutDialog = false
+                            onSignOut()
+                        },
+                        style = GlassButtonStyle.Tinted,
+                        tintColor = colors.danger,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(stringResource(R.string.cancel), color = colors.text)
-                }
-            },
-        )
+        ) {
+            Text(
+                stringResource(R.string.sign_out_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.muted,
+            )
+        }
     }
 
     Column(
@@ -221,22 +241,13 @@ fun AccountHubScreen(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(colors.tone(0.08f))
-                        .border(1.dp, colors.tone(0.14f), CircleShape)
-                        .clickable { showLogoutDialog = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = stringResource(R.string.sign_out),
-                        tint = colors.text,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                MystifyIconButton(
+                    icon = Icons.AutoMirrored.Rounded.Logout,
+                    contentDescription = stringResource(R.string.sign_out),
+                    onClick = { showLogoutDialog = true },
+                    size = 40.dp,
+                    iconSize = 18.dp,
+                )
             }
         }
 
@@ -261,7 +272,7 @@ fun AccountHubScreen(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(SquircleShape(10.dp))
                             .background(Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -427,15 +438,9 @@ fun AccountHubScreen(
                             Text(stringResource(R.string.dynamic_accent_desc), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
                     }
-                    Switch(
+                    LiquidGlassToggle(
                         checked = dynamicAccentEnabled,
                         onCheckedChange = onDynamicAccentChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.ink,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.muted,
-                            uncheckedTrackColor = colors.raised,
-                        ),
                     )
                 }
 
@@ -457,15 +462,9 @@ fun AccountHubScreen(
                             Text(stringResource(R.string.canvas_toggle_desc), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                         }
                     }
-                    Switch(
+                    LiquidGlassToggle(
                         checked = canvasEnabled,
                         onCheckedChange = onCanvasChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.ink,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.muted,
-                            uncheckedTrackColor = colors.raised,
-                        ),
                     )
                 }
 
@@ -487,15 +486,9 @@ fun AccountHubScreen(
                             Text("$activeDeviceLabel · $eqSummary", style = MaterialTheme.typography.bodyMedium, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    Switch(
+                    LiquidGlassToggle(
                         checked = visualizerEnabled,
                         onCheckedChange = onVisualizerChange,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.ink,
-                            checkedTrackColor = colors.accent,
-                            uncheckedThumbColor = colors.muted,
-                            uncheckedTrackColor = colors.raised,
-                        ),
                     )
                 }
 
@@ -621,7 +614,7 @@ private fun DiagnosticRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SquircleShape(12.dp))
             .background(colors.tone(0.05f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -652,9 +645,9 @@ private fun SkinToggleChip(
     Box(
         modifier = modifier
             .height(44.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SquircleShape(14.dp))
             .background(bg)
-            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), RoundedCornerShape(14.dp))
+            .border(1.dp, if (selected) colors.accent else colors.tone(0.14f), SquircleShape(14.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -679,9 +672,9 @@ private fun ThemeSwatchCard(
     Column(
         modifier = Modifier
             .width(126.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SquircleShape(14.dp))
             .background(activeColors.tone(0.05f))
-            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
+            .border(if (selected) 2.dp else 1.dp, borderColor, SquircleShape(14.dp))
             .clickable(onClick = onClick)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -690,7 +683,7 @@ private fun ThemeSwatchCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp)
-                .clip(RoundedCornerShape(9.dp))
+                .clip(SquircleShape(9.dp))
                 .background(Brush.linearGradient(listOf(palette.bgTop, palette.bgBottom)))
                 .padding(8.dp),
         ) {
@@ -699,7 +692,7 @@ private fun ThemeSwatchCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(palette.accent))
+                Box(modifier = Modifier.size(26.dp).clip(SquircleShape(6.dp)).background(palette.accent))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(modifier = Modifier.width(42.dp).height(6.dp).clip(CircleShape).background(palette.text))
                     Box(modifier = Modifier.width(28.dp).height(4.dp).clip(CircleShape).background(palette.muted.copy(alpha = 0.7f)))

@@ -36,8 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.mystify.android.R
 import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.UpdateOffer
@@ -69,27 +67,15 @@ fun LiquidGlassUpdateSheet(
     val context = LocalContext.current
     val signatureMismatch = readyApk != null && !AppUpdater.checkSigningCompatibility(context, readyApk)
 
-    Dialog(
+    LiquidGlassModal(
         onDismissRequest = { if (!downloading) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        dismissible = !downloading,
+        maxWidth = 460.dp,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .clip(SquircleShape(28.dp))
-                .background(colors.popup.copy(alpha = 0.94f))
-                .border(
-                    width = 1.dp,
-                    color = colors.tone(0.22f),
-                    shape = SquircleShape(28.dp),
-                )
-                .padding(16.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
                 // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -104,9 +90,9 @@ fun LiquidGlassUpdateSheet(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(SquircleShape(12.dp))
                                 .background(colors.accent.copy(alpha = 0.20f))
-                                .border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                .border(1.dp, colors.accent.copy(alpha = 0.45f), SquircleShape(12.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.accent)
@@ -153,26 +139,23 @@ fun LiquidGlassUpdateSheet(
                     }
 
                     if (!downloading) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.tone(0.10f))
-                                .clickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cancel), tint = colors.text, modifier = Modifier.size(18.dp))
-                        }
+                        MystifyIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.cancel),
+                            onClick = onDismiss,
+                            size = 34.dp,
+                            iconSize = 18.dp,
+                        )
                     }
                 }
 
-                // Size comparison card (concentric: outer 28dp - padding 16dp = inner 12dp)
+                // Size comparison card (concentric: outer 30dp - padding 20dp = inner 10..12dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(SquircleShape(12.dp))
                         .background(colors.tone(0.06f))
-                        .border(1.dp, colors.tone(0.12f), RoundedCornerShape(12.dp))
+                        .border(1.dp, colors.tone(0.12f), SquircleShape(12.dp))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -213,7 +196,7 @@ fun LiquidGlassUpdateSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(140.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(SquircleShape(12.dp))
                             .background(colors.tone(0.04f))
                             .verticalScroll(rememberScrollState())
                             .padding(12.dp),
@@ -257,9 +240,9 @@ fun LiquidGlassUpdateSheet(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(SquircleShape(12.dp))
                             .background(colors.warning.copy(alpha = 0.14f))
-                            .border(1.dp, colors.warning.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .border(1.dp, colors.warning.copy(alpha = 0.45f), SquircleShape(12.dp))
                             .padding(10.dp),
                     ) {
                         Text(
@@ -310,7 +293,6 @@ fun LiquidGlassUpdateSheet(
                         modifier = Modifier.weight(1.4f),
                     )
                 }
-            }
         }
     }
 }

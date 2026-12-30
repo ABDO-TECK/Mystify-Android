@@ -41,8 +41,6 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,7 +70,10 @@ import com.mystify.android.ui.components.ContextualIconSwap
 import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LiquidGlassTextField
 import com.mystify.android.ui.components.LocalLiquidBackdrop
+import com.mystify.android.ui.components.LocalLiquidToastHost
+import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.MystifyBackground
 import com.mystify.android.ui.components.MystifyEqualizerHeader
 import com.mystify.android.ui.components.MystifyGlassButton
@@ -342,20 +343,22 @@ private fun PairingContent(
         color = colors.muted,
         textAlign = TextAlign.Center,
     )
+    val toastHost = LocalLiquidToastHost.current
     Spacer(modifier = Modifier.height(20.dp))
 
     // Code box matching Mystify's frosted pairing box (concentric inner radius: 36 - 26 = 10..20dp).
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SquircleShape(20.dp))
             .background(colors.tone(0.10f))
-            .border(1.dp, colors.tone(0.18f), RoundedCornerShape(20.dp))
+            .border(1.dp, colors.tone(0.18f), SquircleShape(20.dp))
             .clickable {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("Spotify Pairing Code", state.code.userCode))
                 justCopied = true
-                Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                if (toastHost != null) toastHost.show(copiedMsg)
+                else Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
             }
             .padding(vertical = 18.dp, horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -449,16 +452,6 @@ private fun ProxySettingsForm(
         password = password,
     )
 
-    val textFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = colors.accent,
-        unfocusedBorderColor = colors.tone(0.18f),
-        focusedTextColor = colors.text,
-        unfocusedTextColor = colors.text,
-        focusedLabelColor = colors.accent,
-        unfocusedLabelColor = colors.muted,
-        cursorColor = colors.accent,
-    )
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -507,46 +500,34 @@ private fun ProxySettingsForm(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedTextField(
+                LiquidGlassTextField(
                     value = host,
                     onValueChange = { host = it },
-                    label = { Text(stringResource(R.string.proxy_host)) },
-                    singleLine = true,
-                    colors = textFieldColors,
-                    shape = RoundedCornerShape(14.dp),
+                    placeholder = stringResource(R.string.proxy_host),
                     modifier = Modifier.weight(0.68f),
                 )
-                OutlinedTextField(
+                LiquidGlassTextField(
                     value = portText,
                     onValueChange = { if (it.length <= 5 && it.all(Char::isDigit)) portText = it },
-                    label = { Text(stringResource(R.string.proxy_port)) },
-                    singleLine = true,
+                    placeholder = stringResource(R.string.proxy_port),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    colors = textFieldColors,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(0.32f),
                 )
             }
             if (mode.hasLogin) {
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
+                LiquidGlassTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text(stringResource(R.string.proxy_username)) },
-                    singleLine = true,
-                    colors = textFieldColors,
-                    shape = RoundedCornerShape(14.dp),
+                    placeholder = stringResource(R.string.proxy_username),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
+                LiquidGlassTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.proxy_password)) },
-                    singleLine = true,
+                    placeholder = stringResource(R.string.proxy_password),
                     visualTransformation = PasswordVisualTransformation(),
-                    colors = textFieldColors,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
