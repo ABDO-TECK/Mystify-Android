@@ -1518,7 +1518,7 @@ fun SettingsHubScreen(
                                 stringResource(R.string.skin_mystify_flat),
                             ),
                             selectedIndex = if (activeSkin == MystifySkin.LIQUID_GLASS) 0 else 1,
-                            onSelected = { idx ->
+                            onSelect = { idx ->
                                 onSkinChange(if (idx == 0) MystifySkin.LIQUID_GLASS else MystifySkin.MYSTIFY_FLAT)
                             },
                             modifier = Modifier.fillMaxWidth(),

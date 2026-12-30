@@ -510,17 +510,23 @@ class MainActivity : ComponentActivity() {
                     card.uri.startsWith("spotify:show:") || card.uri.startsWith("spotify:audiobook:") ->
                         openRoute(AppRoute.Show(card.uri, card.title))
                     card.track != null || card.uri.startsWith("spotify:track:") || card.uri.startsWith("spotify:episode:") -> {
-                        val targetUri = card.track?.uri ?: card.uri
-                        if (card.track != null) {
-                            playTrack(card.track)
-                        } else {
-                            snapshot = snapshot.copy(audioLoading = true, playing = true, paused = false)
-                            scope.launch {
-                                MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
-                                MystifyNative.playTrackUri(targetUri)
-                                val refreshed = MystifyNative.playerSnapshot()
-                                if (refreshed != snapshot) snapshot = refreshed
+                        val targetTrack = card.track
+                        val targetUri = targetTrack?.uri ?: card.uri
+                        snapshot = snapshot.copy(
+                            hasTrack = if (targetTrack != null) true else snapshot.hasTrack,
+                            nowPlaying = targetTrack ?: snapshot.nowPlaying,
+                            audioLoading = true,
+                            playing = true,
+                            paused = false,
+                        )
+                        scope.launch {
+                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                            val res = MystifyNative.playTrackUri(targetUri)
+                            if (!res.ok) {
+                                showToast(getString(R.string.toast_action_failed, res.error ?: ""))
                             }
+                            val refreshed = MystifyNative.playerSnapshot()
+                            if (refreshed != snapshot) snapshot = refreshed
                         }
                     }
                 }
