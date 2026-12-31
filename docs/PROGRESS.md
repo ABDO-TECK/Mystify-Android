@@ -1,18 +1,36 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.18 (`v0.9.11-beta.1` / `versionCode = 20`, `Pre-release` — يشمل أيضاً جميع إصلاحات المرحلة 9.17!) — يتضمن تسريع شامل للتطبيق، أنيميشن انكماش وخروج شاشة الأغنية مثل قطرة الماء مباشرةً نحو `MiniPlayerBar` فوق شريط التنقل السفلي (`computeStageDropletMorph`)، تحسين دقة وسلاسة قطرة شريط التنقل السفلي للوقوف بسهولة على التبويب الأوسط (`resolveDropletReleaseSlot` + `Animatable`)، واستقرار Android Auto والمكالمات وضعف الإنترنت واللغة العربية أوفلاين، مع تطابق جميع الترجمات الـ 12 (**568/568 مفتاح**) ✅
+- **آخر إصدار منشور:** المرحلة 9.19 (`v0.9.12-beta.1` / `versionCode = 21`, `Pre-release`) — استعادة نقاء زجاج قوائم الثلاث نقاط مع الحفاظ على سرعة المرحلة 9.18، حفظ مستوى الصوت عبر إعادة التشغيل، تلوّن الأزرار والأيقونات وبطاقة الأغاني المفضلة بألوان غلاف الأغنية بالكامل، أنيميشن قطرة ماء زجاجية متناسقة لصفحة الأغنية فوق شريط التنقل السفلي بدون تشوّه، حفظ أغلفة الأغاني أوفلاين (`OfflineArtworkStore` + `OfflineArtworkCoilInterceptor` + `MystifyPlaybackService`)، وإصلاح أيقونة المزامنة الكاذبة أوفلاين، مع تطابق جميع الترجمات الـ 12 (**578/578 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.18 (`v0.9.11-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.11-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m4s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 4m51s — Run `53043915081`)
-- **حالة Release (آخر إصدار منشور `v0.9.11-beta.1`):** ✅ منشور (Run `53044963240` — 13m24s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.11-beta.1-release.apk` (**موقَّعة رسمياً** — `80.71 MiB`)
-  - `Mystify-Android-0.9.11-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.24 MiB`)
-  - `Mystify-Android-0.9.10-beta.1-to-0.9.11-beta.1-release.delta` (`5.51 MiB` — **توفير 93.2%!**)
-  - `Mystify-Android-0.9.10-beta.1-to-0.9.11-beta.1-debug.delta` (`3.45 MiB` — **توفير 96.0%!**)
+- **إصدار المرحلة 9.19 (`v0.9.12-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.12-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m5s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 6m57s — Run `53052856319`)
+- **حالة Release (آخر إصدار منشور `v0.9.12-beta.1`):** ✅ منشور (Run `53054051856` — 14m59s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.12-beta.1-release.apk` (**موقَّعة رسمياً** — `80.74 MiB`)
+  - `Mystify-Android-0.9.12-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.27 MiB`)
+  - `Mystify-Android-0.9.11-beta.1-to-0.9.12-beta.1-release.delta` (`4.17 MiB` — **توفير 94.8%!**)
+  - `Mystify-Android-0.9.11-beta.1-to-0.9.12-beta.1-debug.delta` (`2.14 MiB` — **توفير 97.5%!**)
   - `update-manifest.json` (`2,637 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.19 — Released (`v0.9.12-beta.1` / `versionCode = 21`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#47` مغلقة)
+- **CI:** Run `53052856319` ✅ (`Rust Core & Stress Tests` 2m5s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 6m57s)
+- **Release:** Run `53054051856` ✅ (14m59s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.12-beta.1
+- **Commit:** `d8b1da1`
+- **ما تم إنجازه:**
+  - **استعادة نقاء زجاج قوائم الثلاث نقاط دون التضحية بالسرعة:** في `LiquidBackdrop.kt` تمت استعادة `state.recordedFrames >= 2` في `liquidBackdropSource` حتى يلتقط `rootSceneBackdrop` إطاراً مستقراً بعد تخطيط الواجهة، مع إبقاء `OffsetRef` غير المسبّب لإعادة التركيب للبطاقات المتحركة واستخدام `settledOverlayOffset` (`MutableState<Offset>`) حصرياً عند `freezePos == true` (`overlayFrosted || staticBackdropOffset`) حتى تُرسم قوائم الثلاث نقاط بموقعها النهائي النقي بدلاً من بقائها على `(0, 0)`.
+  - **حفظ مستوى الصوت تلقائياً عبر إعادة التشغيل:** إضافة `clampPersistedVolume` و`saveVolume` و`loadVolume` في `PlaybackStateStore.kt` وتمرير الصوت المحفوظ لـ `toPausedSnapshot`، حفظه عند أوامر `"volume"` الصريحة في `MainActivity.kt` (دون أن يكتب خفض الصوت المؤقت فوقه)، وإعادة إرساله إلى Rust عند `sessionReady` وداخل `MystifyColdStartHelper.ensureNativeSessionReady`.
+  - **تلوّن الأزرار والأيقونات وبطاقة الأغاني المفضلة بألوان غلاف الأغنية بالكامل:** إضافة `isDynamicAccentActive` في `MystifyColors.kt`؛ استبدال الألوان الثابتة `Color(0xFF450AF5)` في `DetailScreens.kt` و`LibraryScreen.kt` و`AccountHubScreen.kt` بـ `colors.secondaryAccent` → `colors.accent`؛ استبدال `0xFFD0C4FF` في `MystifyPlayButton` بـ `colors.secondaryAccent`؛ وتحديث `DownloadProgressRing` و`MystifyIconButton` و`MystifyGlassButton` و`DetailTopWash` لتتناغم كلها مع ألوان غلاف الأغنية عند تفعيل `WHOLE_APP`.
+  - **حركة قطرة الماء الزجاجية المتناسقة لصفحة الأغنية (بدون تسطيح أو تشوّه):** إعادة كتابة `computeStageDropletMorph(...)` في `StageScreen.kt` للحفاظ على نسبة الأبعاد متناسقة (`0.64f..1.0f` مع مرونة سطحية لطيفة `sy/sx` بين `0.94..1.06`) واستقرار الحافة السفلية فوق `MystifyBottomBar` تماماً على `MiniPlayerBar`، وترقية `MainActivity.kt` بإطار زجاجي مزدوج ولمعان كوستيك علوي أيسر وحواف مستديرة حتى `42dp`.
+  - **حفظ أغلفة الأغاني أوفلاين وإصلاح أيقونة المزامنة الكاذبة:**
+    - إنشاء `OfflineArtworkStore.kt` (`filesDir/offline_art/<sha256>.img`، HTTPS فقط، حد 2 MiB، كتابة ذرّية، وتنظيف الملفات اليتيمة عند الحذف).
+    - ربط `OfflineArtworkCoilInterceptor` في `MystifyApplication.newImageLoader()`، والمسار السريع المحلي في `MystifyPlaybackService.fetchArtwork`، وتحميل الأغلفة في `OfflineDownloadWorker.doWork()`، والاستكمال الكسول أونلاين وتنظيف الأغلفة اليتيمة في `DetailScreens.kt` و`Phase7Screens.kt`.
+    - إضافة `computeHasPendingOfflineSync(...)` في `DetailScreens.kt` بحيث تُرجع `false` دائماً أوفلاين وتقارن الأغاني القابلة للتشغيل فقط بدلاً من إجمالي `baseTracks.size`، وحراسة النقر أوفلاين.
+  - **الترقيات والترجمة والاختبارات:** رفع الإصدار إلى `0.9.12-beta.1` (`versionCode = 21`)، تحديث `WhatsNewDialog.kt` وإضافة 10 مفاتيح `wn_0912_*` في جميع اللغات الـ 12 (**578/578 مفتاح** بصفر BOM)، تحديث `Phase9_18Release0911Test.kt`، وإضافة `Phase9_19Release0912Test.kt` (اختبارات ضغط `10,000` دورة للتحوّل المتناسب وتجزئة عناوين الأغلفة، اختبارات الصوت والمزامنة وحرّاس المصدر).
 
 ---
 
