@@ -1,18 +1,50 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.10 (`v0.9.6-beta.1` / `versionCode = 15`, `Pre-release`) — يشمل جميع تحسينات المراحل 9.6–9.10 (توافق `v0.9.10`–`v0.10.0`، إصلاح بصريات شريط التنقل السفلي، Skeleton Loading مخصّص لكل الصفحات، مزامنة Desktop → Mobile، حفظ الموضع عند حذف الإشعار، تحسين Home وSearch، تصدير ملفات الأغاني محلياً باختيار مجلد دائم، قوة الزجاج Low/Medium/High، زر إغلاق فيديو الأغنية، إصلاح قوائم الثلاث نقاط الزجاجية والانعكاس الحيّ، إيقاف/استئناف التحميلات بتقدّم 0% → 100%، زر السابقة في MiniPlayerBar، وضع أوفلاين حقيقي وإعادة اتصال تلقائية، فحص وتنبيه التحديث الفوري، ونافذة ما الجديد بعد التحديث) ✅
+- **آخر إصدار منشور:** المرحلة 9.12 (`v0.9.7-beta.1` / `versionCode = 16`, `Pre-release`) — يشمل جميع إصلاحات المراحل 9.11–9.12 (إصلاح قائمة التالي الفارغة بعد إعادة التشغيل والتشغيل المنفرد والأجهزة البعيدة، فيديو الأغنية بملء الشاشة مع عودة الغلاف المتحركة، خلفية متدرجة ديناميكية مستوحاة من غلاف الأغنية، ثبات أعمدة الطيف الصوتي، تسريع شاشة الرئيسية للأجهزة الضعيفة، تعتيم الأغاني غير القابلة للتشغيل، شفافية الزجاج الحقيقية في جميع القوائم المنزلقة، أنيميشن الكلمات الأصلي من Mystify مع حفظ ترابط الحروف العربية، وإعدادات افتراضية جديدة بسمة Midnight وAMOLED Pure Black وشفافية 40% وجودة متوسطة، إضافة إلى إكمال جميع الترجمات الـ 12 بمجموع 500/500 مفتاح) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.10 (`v0.9.6-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.6-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m6s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 8m15s — Run `52902252326`)
-- **حالة Release (آخر إصدار منشور `v0.9.6-beta.1`):** ✅ منشور (Run `52889174630` — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.6-beta.1-release.apk` (**موقَّعة رسمياً** — `79.67 MiB`)
-  - `Mystify-Android-0.9.6-beta.1-debug.apk` (**موقَّعة رسمياً** — `86.14 MiB`)
-  - `Mystify-Android-0.9.5-beta.1-to-0.9.6-beta.1-release.delta` (`13.70 MiB` — **توفير 82.8%!**)
-  - `Mystify-Android-0.9.5-beta.1-to-0.9.6-beta.1-debug.delta` (`3.96 MiB` — **توفير 95.4%!**)
+- **إصدار المرحلة 9.12 (`v0.9.7-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.7-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m25s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 8m3s — Run `52911120888`)
+- **حالة Release (آخر إصدار منشور `v0.9.7-beta.1`):** ✅ منشور (Run `52912591231` — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.7-beta.1-release.apk` (**موقَّعة رسمياً** — `80.49 MiB`)
+  - `Mystify-Android-0.9.7-beta.1-debug.apk` (**موقَّعة رسمياً** — `86.97 MiB`)
+  - `Mystify-Android-0.9.6-beta.1-to-0.9.7-beta.1-release.delta` (`12.88 MiB` — **توفير 84.0%!**)
+  - `Mystify-Android-0.9.6-beta.1-to-0.9.7-beta.1-debug.delta` (`3.85 MiB` — **توفير 95.6%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.12 — Released (`v0.9.7-beta.1` / `versionCode = 16`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#40` مغلقة)
+- **CI:** Run `52911120888` ✅ (`Rust Core & Stress Tests` 3m25s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 8m3s — 113/113 اختبار JVM وضغط + Android Lint)
+- **Release:** Run `52912591231` ✅ — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.7-beta.1
+- **Commits:** `d8fba95`, `dbb6723`, `5b96a38`, `e8a29dd`, `96ed7a5`
+- **ما تم إنجازه:**
+  - **إصلاح قائمة التالي (Next Up / Queue) الفارغة:**
+    - `rust/crates/mystify-android/src/lib.rs`: إضافة `load_context_tracks_for_uri` (ذاكرة → `OfflineManifest` → `page_cache` على القرص → جلب مقيّد بـ 6 ثوانٍ عبر Pathfinder) واستخدامه في `nativeResumeSavedPlayback` و`nativePlayContext` (كلاهما محروس بـ `catch_unwind`).
+    - `rust/crates/mystify-player/src/engine.rs` و`rust/crates/mystify-core/src/catalog.rs`: تفعيل الجلب المسبق التلقائي فوراً داخل `PlayTrack` مع إعادة المحاولة عند الأخطاء العابرة (`autoplay_failures` حتى محاولتين)، والسماح بالتشغيل التلقائي طالما `repeat != RepeatMode::Track`، وإضافة بديل تلقائي من أفضل أغاني الفنان أو أغاني الألبوم إذا أعادت خدمة التشغيل التلقائي قائمة فارغة.
+    - `rust/crates/mystify-android/src/connect_service.rs`: إضافة `RemoteUpcomingTrack` وفك ترميز `ps.next_tracks` (حتى 40 أغنية مع استبعاد `spotify:delimiter`) لعرضها داخل `snapshot.upcoming` أثناء التحكم بأجهزة Spotify Connect، مع اختبار وحدة.
+  - **فيديو الأغنية بملء الشاشة مع عودة الغلاف المتحركة + خلفية متدرجة مستوحاة من الغلاف:**
+    - `StageScreen.kt` و`CanvasBackdrop.kt`: إخفاء الغلاف الأوسط بسلاسة (`AnimatedVisibility`) عند تشغيل فيديو الأغنية ودفع العنوان وأزرار التحكم للأسفل فوق طبقة تظليل سينمائية خفيفة؛ وعند إيقاف الفيديو يعود الغلاف بحركة نابضة وتظهر خلفية `StageCoverBackdrop` متدرجة متعددة الألوان مستوحاة من ألوان غلاف كل أغنية (`deriveStageCoverPalette`) تتغير بنعومة مع كل أغنية.
+  - **إصلاح توقف أعمدة الطيف الصوتي (Spectrum Visualizer):**
+    - `rust/crates/mystify-audio/src/spectrum.rs`: رفع `Tap::lease` من `24` إلى `256` (`Acquire`/`Release`)، وحماية `sample_rate().max(44_100)`، وتنقية قيم `NaN`/`Inf` في كل المراحل لمنع التسمم الدائم للأعمدة، وتلاشي سلس عند توقف العينات، مع اختبارات وحدة في Rust.
+    - `SpectrumVisualizer.kt` و`StageScreen.kt`: إزالة إعادة إنشاء الـ coroutine كل 42ms واستبدالها بحساب قمم مباشر بالوقت الفعلي داخل `Canvas`، وإضافة موجة ترددية ناعمة أثناء التشغيل البعيد عبر Spotify Connect.
+  - **تحسين الأداء والسلاسة على الأجهزة الضعيفة:**
+    - `LiquidBackdrop.kt` و`MainActivity.kt`: إضافة `enabled` لـ `liquidBackdropSource` بحيث لا يُلتقط المشهد الكامل إلا عند فتح نافذة منبثقة (وتعطيل الطبقات غير اللازمة عند جودة `LOW`)، وحصر `activeTrackUri` و`hasTrack` و`isSnapshotPlaying` و`dynamicAccentColor` داخل `derivedStateOf` لتفادي إعادة بناء `HomeScreen` 4 مرات بالثانية، مع انتقالات تبويب خفيفة عند `REDUCED`/`LOW`.
+    - `HomeScreen.kt` و`ActionSheets.kt`: تخزين `visibleSections` بـ `remember`، وتحسين تحميل صور Coil (`allowRgb565(true)` + `Precision.INEXACT` + تعطيل `crossfade` في الجودات المنخفضة)، وتخزين الفرش والأشكال بـ `remember`.
+  - **تعتيم الأغاني غير القابلة للتشغيل (توافق Mystify الأصلي):**
+    - `ActionSheets.kt` و`StageScreen.kt` و`MainActivity.kt`: تعتيم الأغاني التي فيها `!track.playable` (`alpha = 0.42f` ونص خافت)، ومنع تشغيلها مع إظهار إشعار واضح بلغة المستخدم مع إبقاء زر الثلاث نقاط متاحاً.
+  - **إصلاح شفافية قوائم الخيارات المنزلقة (بما فيها 3 نقاط البحث) + الإعدادات الافتراضية الجديدة:**
+    - `Phase8Models.kt`: تحويل لوحة إضافة `amoled-pure` من `#0A0A0A` المصمت إلى `rgba(20, 20, 28, 0.36)` الشفافة مع بقاء الخلفية `#000000` الحقيقية، وتحديث نصوص الإضافات المدمجة عند الترقية مع حفظ اختيارات المستخدم والإضافات المخصصة، وتفعيل `amoled-pure` و`high-contrast-rim` فقط افتراضياً.
+    - `LiquidGlassOverlays.kt` و`LiquidGlass.kt` و`MainActivity.kt` و`StageScreen.kt`: إزالة التضبيب المزدوج عن `rootSceneBackdrop`/`stageSceneBackdrop`، وتحويل جميع النوافذ والقوائم المنزلقة والإشعارات إلى `GlassMaterialPreset.REGULAR` مع احترام `colors.panelBorder` لتعزيز اللمعان.
+    - تطبيق الإعدادات الافتراضية الجديدة لمرة واحدة (`defaults_v097_applied`): `preset_id = "midnight"`، `glass_opacity = 0.40f` (40%)، `glass_quality = "reduced"` (Medium)، مع تفعيل `AMOLED Pure Black` و`Glass Specular Boost` فقط.
+  - **أنيميشن الكلمات الأصلي من Mystify (`verse.rs` + `sung.rs`):**
+    - `LyricsPanel.kt`: إضافة `computeUpstreamWordVisual` وإضاءة أفقية متدرجة كلمة بكلمة (`Brush.horizontalGradient`) مع ارتفاع وتوهج انسيابي، وموجة حرف بحرف للكلمات الممدودة غير المتصلة، مع الحفاظ الكامل على ترابط الحروف العربية في RTL.
+  - **الترجمة ونافذة «ما الجديد» والاختبارات:**
+    - تحديث `WhatsNewDialog.kt` وإضافة 12 مفتاحاً جديداً (`track_unavailable`, `queue_loading_next`, `wn_097_*`) في جميع اللغات الـ 12 (**500/500 مفتاح** بصفر أخطاء وصفر BOM).
+    - إضافة `Phase9_12Release097Test.kt` (اختبارات ضغط `10,000` دورة لكل من `deriveStageCoverPalette` و`computeUpstreamWordVisual`، وحرّاس الإعدادات الافتراضية والإضافات وتعتيم الأغاني والزجاج) وتحديث حرّاس النسخة في اختبارات 9.10 و9.11 لمراقبة قناة Beta تصاعدياً.
 
 ---
 
