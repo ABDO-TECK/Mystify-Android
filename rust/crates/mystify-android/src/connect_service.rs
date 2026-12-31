@@ -414,7 +414,7 @@ impl ConnectPublisher {
 
 // --- Live shared snapshot exposed to JNI / CastConnectBridge ---
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RemotePlaybackSnapshot {
     pub active_device_id: String,
     pub active_device_name: String,
@@ -438,6 +438,35 @@ pub struct RemotePlaybackSnapshot {
     pub duration_ms: u64,
     pub shuffle: bool,
     pub repeat: RepeatMode,
+}
+
+impl Default for RemotePlaybackSnapshot {
+    fn default() -> Self {
+        Self {
+            active_device_id: String::new(),
+            active_device_name: String::new(),
+            active_device_kind: String::new(),
+            volume_percent: 0,
+            track_uri: String::new(),
+            title: String::new(),
+            artists: String::new(),
+            album: String::new(),
+            album_uri: String::new(),
+            artist_uri: String::new(),
+            art_url: None,
+            context_uri: String::new(),
+            context_label: String::new(),
+            is_playing: false,
+            is_paused: false,
+            is_buffering: false,
+            position_as_of_timestamp_ms: 0,
+            timestamp_ms: 0,
+            playback_speed: 1.0,
+            duration_ms: 0,
+            shuffle: false,
+            repeat: RepeatMode::Off,
+        }
+    }
 }
 
 impl RemotePlaybackSnapshot {
@@ -1277,8 +1306,10 @@ async fn enrich_remote_metadata(
             if rp.art_url.is_none() {
                 rp.art_url = t
                     .art
-                    .best_for(640)
-                    .or_else(|| t.art.sources.first().map(|s| s.url.as_str()))
+                    .sources
+                    .iter()
+                    .max_by_key(|s| s.width.unwrap_or(0))
+                    .map(|s| s.url.as_str())
                     .and_then(spotify_image_uri_to_https);
             }
             if rp.duration_ms == 0 {

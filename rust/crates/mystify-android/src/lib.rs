@@ -351,8 +351,6 @@ fn snapshot_with_remote_overlay(
                     playable: true,
                     explicit: false,
                     uid: None,
-                    added_at: None,
-                    has_video: false,
                 }),
                 context_uri: remote.context_uri.clone(),
                 context_label: remote.context_label.clone(),
