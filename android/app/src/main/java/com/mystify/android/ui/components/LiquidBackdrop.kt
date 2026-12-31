@@ -394,31 +394,35 @@ half4 main(float2 fragCoord) {
     float nearL = max(facing, 0.0);
     float farL = max(-facing, 0.0);
 
-    // Real optical refraction, corner-boosted RGB dispersion & depth-adaptive blur.
+    // Real optical refraction, bounded RGB prism dispersion & depth-adaptive blur.
+    float maxSafeShift = min(min(halfSize.x, halfSize.y) * 0.26, 22.0);
     float cornerMask = clamp(abs(n.x * n.y) * 2.0, 0.0, 1.0);
     float even = mix(1.0, -0.55, smoothstep(0.0, 0.5, farL));
-    float disp = (iDispersion + iCornerDispersion * cornerMask) * even;
-    float shift = lensShift(depth, 0.0);
+    float shift = clamp(lensShift(depth, 0.0) * 0.58, -maxSafeShift, maxSafeShift * 0.55);
     float localBlur = iBlurPx * mix(0.22, 1.0, smoothstep(0.0, max(iInnerHeight, 1.0), depth));
 
-    float2 magP = halfSize + p / max(iMagnify, 0.8);
-    float2 nBend = float2(n.x * (1.0 + iSideways * 0.55), n.y * max(1.0 - iSideways * 0.55, 0.25));
-    float2 baseUv = magP + nBend * shift;
+    float mag = clamp(iMagnify, 1.0, 1.055);
+    float2 magP = halfSize + p / mag;
+    float2 nBend = float2(n.x * (1.0 + iSideways * 0.35), n.y * max(1.0 - iSideways * 0.35, 0.45));
+    float2 baseUv = clamp(magP + nBend * shift, float2(0.5), res - float2(0.5));
+    float dispScale = clamp(iDispersion * 0.10 + iCornerDispersion * 0.12 * cornerMask, 0.0, 0.16);
+    float rgbSplit = clamp(shift * dispScale * even, -2.2, 2.2);
     half3 c;
-    if (abs(shift * disp) > 0.35 && localBlur < 8.0) {
-        // Sharp RGB dispersion on rim cuts texture taps ~5x while sharpening optical fringe.
-        c.r = sampleBg(magP + nBend * shift * (1.0 + disp), res).r;
+    if (abs(rgbSplit) > 0.25 && localBlur < 8.0) {
+        // Bounded pixel-space prism split prevents channel inversion and color distortion.
+        c.r = sampleBg(baseUv + nBend * rgbSplit, res).r;
         c.g = sampleBlurredBg(baseUv, res, localBlur).g;
-        c.b = sampleBg(magP + nBend * shift * (1.0 - disp), res).b;
+        c.b = sampleBg(baseUv - nBend * rgbSplit, res).b;
     } else {
         c = sampleBlurredBg(baseUv, res, localBlur);
     }
 
-    // Light spill: bleed vibrant surrounding backdrop light just inside the curved rim.
+    // Soft light spill clamped inside safe radius so neighboring boxes do not bleed harsh patches.
     if (iLightSpill > 0.001) {
         float spillFalloff = exp(-depth / max(iInnerHeight * 1.35, 2.0));
-        half3 outerColor = vibrance(sampleBg(fragCoord + n * (iInnerHeight * 0.65), res), 1.35);
-        c = mix(c, max(c, outerColor), half(clamp(iLightSpill * spillFalloff * op, 0.0, 0.42)));
+        float spillReach = min(iInnerHeight * 0.25, maxSafeShift * 0.65);
+        half3 outerColor = vibrance(sampleBg(fragCoord + n * spillReach, res), 1.18);
+        c = mix(c, max(c, outerColor), half(clamp(iLightSpill * spillFalloff * op * 0.55, 0.0, 0.18)));
     }
 
     // Face vibrancy boost + luminance range compression (matching rust-glass).
@@ -544,6 +548,44 @@ fun resolveRealGlassConfig(
 }
 
 /**
+ * Pure bounded optical limits matching `REAL_LIQUID_GLASS_AGSL` so refraction never crosses
+ * the center axis, never mirrors neighboring boxes, and never inverts RGB channels.
+ */
+data class BoundedGlassOptics(
+    val maxSafeShiftPx: Float,
+    val maxRgbSplitPx: Float,
+    val clampedMagnify: Float,
+    val clampedDispersionScale: Float,
+    val clampedSpillReachPx: Float,
+)
+
+fun computeBoundedGlassOptics(
+    widthPx: Float,
+    heightPx: Float,
+    innerHeightPx: Float,
+    dispersion: Float,
+    cornerDispersion: Float,
+    magnify: Float,
+): BoundedGlassOptics {
+    val w = if (widthPx.isFinite()) max(widthPx, 1f) else 1f
+    val h = if (heightPx.isFinite()) max(heightPx, 1f) else 1f
+    val ih = if (innerHeightPx.isFinite()) max(innerHeightPx, 1f) else 1f
+    val d = if (dispersion.isFinite()) dispersion.coerceAtLeast(0f) else 0f
+    val cd = if (cornerDispersion.isFinite()) cornerDispersion.coerceAtLeast(0f) else 0f
+    val mag = if (magnify.isFinite()) magnify.coerceIn(1.0f, 1.055f) else 1.0f
+    val safeShift = min(min(w * 0.5f, h * 0.5f) * 0.26f, 22f)
+    val dispScale = (d * 0.10f + cd * 0.12f).coerceIn(0f, 0.16f)
+    val spillReach = min(ih * 0.25f, safeShift * 0.65f)
+    return BoundedGlassOptics(
+        maxSafeShiftPx = safeShift,
+        maxRgbSplitPx = 2.2f,
+        clampedMagnify = mag,
+        clampedDispersionScale = dispScale,
+        clampedSpillReachPx = spillReach,
+    )
+}
+
+/**
  * Selects the safe non-recursive backdrop source for the current subtree.
  */
 @Composable
@@ -580,7 +622,7 @@ fun RealLiquidGlassBackdropLayer(
     val quality = LocalGlassQuality.current
     val shader = remember { RuntimeShader(REAL_LIQUID_GLASS_AGSL) }
     val effectCache = remember { GlassEffectCacheHolder() }
-    val localOffset = remember { OffsetRef() }
+    val localOffset = remember { mutableStateOf(Offset.Zero) }
     val localSize = remember { mutableStateOf(IntSize.Zero) }
     val tintArgb = tintColor.toArgb()
 
@@ -588,8 +630,10 @@ fun RealLiquidGlassBackdropLayer(
         modifier = modifier
             .onGloballyPositioned { coords ->
                 val pos = coords.positionInWindow()
-                localOffset.x = pos.x
-                localOffset.y = pos.y
+                val prev = localOffset.value
+                if (kotlin.math.abs(pos.x - prev.x) > 0.5f || kotlin.math.abs(pos.y - prev.y) > 0.5f) {
+                    localOffset.value = pos
+                }
                 if (coords.size != localSize.value) {
                     localSize.value = coords.size
                 }
@@ -666,8 +710,9 @@ fun RealLiquidGlassBackdropLayer(
             }
             .drawWithContent {
                 if (backdrop.isReady) {
-                    val dx = backdrop.rootOffset.x - localOffset.x
-                    val dy = backdrop.rootOffset.y - localOffset.y
+                    val curOffset = localOffset.value
+                    val dx = backdrop.rootOffset.x - curOffset.x
+                    val dy = backdrop.rootOffset.y - curOffset.y
                     translate(left = dx, top = dy) {
                         drawLayer(backdrop.layer)
                     }
