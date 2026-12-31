@@ -488,7 +488,7 @@ fun LiquidGlassToastOverlay(
                 cornerRadius = if (isGlass) 999.dp else 12.dp,
                 isCapsule = isGlass,
                 padding = 0.dp,
-                material = GlassMaterialPreset.THICK,
+                material = GlassMaterialPreset.REGULAR,
                 useBackdrop = true,
             ) {
                 Row(

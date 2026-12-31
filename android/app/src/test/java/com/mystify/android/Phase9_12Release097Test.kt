@@ -107,7 +107,7 @@ class Phase9_12Release097Test {
         assertEquals(0f, settled.glowAlpha, 0.0001f)
 
         var lastFill = -1f
-        for (i in 0 until 10_000) {
+        for (i in 0..10_000) {
             val pos = 1000L + i / 5
             val v = computeUpstreamWordVisual(posMs = pos, startMs = 1000L, endMs = 3000L, letterCount = 8)
             assertTrue(v.fillFraction.isFinite() && v.fillFraction in 0f..1f)
