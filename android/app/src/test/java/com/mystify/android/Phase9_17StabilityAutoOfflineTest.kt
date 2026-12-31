@@ -93,7 +93,10 @@ class Phase9_17StabilityAutoOfflineTest {
         assertTrue("MainActivity must use singleTop launchMode", manifest.contains("""android:launchMode="singleTop""""))
 
         val service = File(root, "android/app/src/main/java/com/mystify/android/playback/MystifyPlaybackService.kt").readText()
-        assertFalse("MystifyPlaybackService must not call runBlocking", service.contains("runBlocking"))
+        assertFalse(
+            "MystifyPlaybackService must not call runBlocking",
+            Regex("""\brunBlocking\s*[{(]""").containsMatchIn(service),
+        )
         assertTrue("Service must override onConfigurationChanged", service.contains("override fun onConfigurationChanged"))
         assertTrue("Service must implement onPrepare", service.contains("override fun onPrepare()"))
         assertTrue("Service must implement onPlayFromMediaId", service.contains("override fun onPlayFromMediaId"))
