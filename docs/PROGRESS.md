@@ -1,11 +1,12 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.16 (`v0.9.10-beta.1` / `versionCode = 19`, `Pre-release`) — يشمل استعادة شفافية الزجاج الكلاسيكية لقوائم الثلاث نقاط مع الاحتفاظ بسرعة 120fps، إزالة تقطيع رمي قطرة الشريط السفلي عبر `resolveFlingTargetSlot` والحجم الثابت، تنعيم سحب شاشة الأغنية ببطء نزولاً وصعوداً بإحداثيات `localToWindow` وحالة `dragProgressLive` المتزامنة، ودمج مزايا وإصلاحات Mystify الأصلية (`v0.10.1`–`v0.10.2`: إصلاح انهيار UTF-8 في روابط Jam، تقوية عشوائية nonce في Cast، تحميل ألبومات الفنان في الخلفية عبر `extend_context`، ميزة الجلسة الخاصة المتزامنة مع Spotify Connect وإيقاف سجل الاستماع، توسيع الإجراءات الجماعية في قوائم التشغيل، وألوان الأغلفة المحايدة الدقيقة للأغلفة بالأبيض والأسود، مع اكتمال جميع الترجمات الـ 12 بمجموع **545/545 مفتاح**) ✅
+- **أحدث مرحلة مدمجة (Staged على `main` بدون إصدار جديد):** المرحلة 9.17 (Issue `#45` — فحص وإصلاح استقرار **Android Auto**، تجمّد التطبيق بعد **المكالمات الهاتفية**، تقوية الأداء مع **ضعف الإنترنت**، وإصلاح أخطاء **اللغة العربية أوفلاين** وتوحيد ترجمة رسائل الخطأ في اللغات الـ 12 بمجموع **558/558 مفتاح**) — **لم يُنشر إصدار جديد بناءً على طلب المستخدم** (الإصدار المقفل: `v0.9.10-beta.1` / `versionCode = 19`) ✅
+- **آخر إصدار منشور:** المرحلة 9.16 (`v0.9.10-beta.1` / `versionCode = 19`, `Pre-release`) — يشمل استعادة شفافية الزجاج الكلاسيكية لقوائم الثلاث نقاط مع الاحتفاظ بسرعة 120fps، إزالة تقطيع رمي قطرة الشريط السفلي عبر `resolveFlingTargetSlot` والحجم الثابت، تنعيم سحب شاشة الأغنية ببطء نزولاً وصعوداً بإحداثيات `localToWindow` وحالة `dragProgressLive` المتزامنة، ودمج مزايا وإصلاحات Mystify الأصلية (`v0.10.1`–`v0.10.2`) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.16 (`v0.9.10-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.10-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m8s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 5m45s — Run `52978033031`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m40s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 3m47s — Run `53039408019`)
 - **حالة Release (آخر إصدار منشور `v0.9.10-beta.1`):** ✅ منشور (Run `52979519126` — 11m12s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
   - `Mystify-Android-0.9.10-beta.1-release.apk` (**موقَّعة رسمياً** — `80.64 MiB`)
   - `Mystify-Android-0.9.10-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.18 MiB`)
@@ -13,6 +14,33 @@
   - `Mystify-Android-0.9.9-beta.1-to-0.9.10-beta.1-debug.delta` (`3.25 MiB` — **توفير 96.3%!**)
   - `update-manifest.json` (`2,632 B`), `SHA256SUMS.txt` (`551 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.17 — Staged on `main` (NO New Release — Locked at `v0.9.10-beta.1` / `versionCode = 19`)
+- **الحالة:** ✅ مكتملة ومُتحقق منها على `main` (Issue `#45` مغلقة) — **دون نشر إصدار جديد**
+- **CI:** Run `53039408019` ✅ (`Rust Core & Stress Tests` 2m40s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 3m47s)
+- **Commits:** `82aeee4`, `1398b24`, `b20e8ce`
+- **ما تم إنجازه:**
+  - **استقرار Android Auto وإعادة التشغيل بعد إطفاء السيارة:**
+    - إضافة `onPrepare()` و`onPlayFromMediaId()` و`ACTION_PREPARE` / `ACTION_PLAY_FROM_MEDIA_ID` و`setSessionActivity(...)` واستعادة الجلسة والمسار التلقائية (أو أول قائمة أوفلاين متاحة عبر `ensureTrackReadyForPlayback`) في `MystifyPlaybackService.kt` و`MystifyColdStartHelper.kt`.
+    - ترقية `onLoadChildren(...)` لاستخدام `result.detach()` وتحميل غير حاجز على `Dispatchers.IO` مع شجرة تصفح حقيقية: **استئناف آخر تشغيل**، **التنزيلات (أوفلاين)**، و**المكتبة (الأغاني المفضلة + القوائم المحفوظة)**.
+    - تقوية مخرجات **AAudio** (`rust/crates/mystify-audio/src/android_aaudio.rs`) بضبط `AAUDIO_USAGE_MEDIA` و`AAUDIO_CONTENT_TYPE_MUSIC` ديناميكياً عبر `libc::dlsym` لحماية أجهزة API 26–27، وسعة مخزن مؤقت `~320 ms` + `4 bursts` لتفادي التقطيع عبر Bluetooth/Auto، وإشارة `closing`/`lost` لإيقاف `data_callback` وتفادي استدعاء `requestStop` على مخرج مفصول.
+    - رفع سعة المخزن الحلقي الصوتي على أندرويد إلى **4 ثوانٍ** (`playback.rs`)، ورفع تحمّل انقطاعات جهاز الصوت في `engine.rs` إلى `8` محاولات خلال `20s` مع تصفير `device_losses` عند التشغيل/الاستئناف الصريح أو استقرار التشغيل.
+  - **منع قتل التطبيق وتجمّده بعد المكالمات الهاتفية:**
+    - الاحتفاظ بخدمة `Foreground Service` حية أثناء التوقف المؤقت بسبب المكالمات (`pausedByTransientFocus` و`NotificationLifecyclePolicy.shouldKeepForegroundWhilePaused`) لمنع Android من قتل العملية وترك إشعار معلّق.
+    - إزالة `runBlocking` من `MystifyPlaybackService.onDestroy()` واستبداله بـ `MystifyNative.playerCommandImmediate(...)` غير الحاجز.
+    - إضافة `android:launchMode="singleTop"` لـ `.MainActivity` في `AndroidManifest.xml`، وإعادة استخدام الجلسة الحية (`should_reuse_live_auth`) داخل `nativeRestoreSession` في `rust/crates/mystify-android/src/lib.rs` حتى لا يُدمّر `Player`/`AAudio`/`Connect` عند فتح الإشعار.
+    - تغليف `nativePlayerCommand` بـ `catch_unwind`.
+  - **تحسين الأداء مع ضعف الإنترنت وحماية الكاش من التلف:**
+    - فرض مهلات افتراضية شاملة (`connect_timeout = 10s`, `read_timeout = 15s`, `tcp_keepalive = 20s`) في `rust/crates/mystify-core/src/proxy.rs` لكل أوضاع البروكسي، ورفع إعادة المحاولات إلى `5` مع مهلة `12s` لكل حزمة في `spclient.rs`، وتوسيع `start_with_retry` في `loader.rs` لإعادة محاولة أخطاء الشبكة/المهل المؤقتة.
+    - ضبط مهلات `OkHttpClient` في `MystifyApplication.kt` (`6s`/`8s`/`12s`) مع `buildSafeCoverDiskCache` للإصلاح الذاتي لكاش الصور التالف ونقل `AppUpdater.pruneTempFiles` إلى خيط خلفي، وإضافة `withTimeoutOrNull(4_000L)` في `CoverPaletteExtractor.kt`، وتحميل صور إشعار `MystifyPlaybackService` بشكل غير حاجز وبحد أقصى `512px`.
+    - إضافة حدود حماية حجم والتقاط `Throwable` في `HistoryStore` و`PluginStore`.
+  - **إصلاح أخطاء اللغة العربية أوفلاين وتوحيد رسائل الخطأ في 12 لغة:**
+    - استبدال `Locale.getDefault()` بـ `LocaleHelper.currentLanguageTag(appContext)` في `MystifyColdStartHelper.kt` لمنع مسح `page_cache` عن طريق الخطأ.
+    - إضافة `onConfigurationChanged` في `MystifyApplication.kt` و`MystifyPlaybackService.kt`، وإضافة `LocaleHelper.isRtlLanguageTag` وتثبيت `LocalLayoutDirection` والخط العربي في `MystifyTheme.kt`.
+    - إنشاء `LocalizedErrorMapper.kt` وتطبيقه على `MainActivity.kt` و`LibraryScreen.kt` و`SearchScreen.kt` و`DetailScreens.kt` و`Phase7Screens.kt` و`Phase8Screens.kt` و`StageScreen.kt` و`MystifyPlaybackService.kt`، ومنع الطلبات الشبكية المحكوم بفشلها في الوضع الأوفلاين.
+    - إضافة **13 مفتاحاً** مترجماً بالكامل عبر جميع اللغات الـ 12 (**558/558 مفتاح**، صفر أخطاء، صفر BOM) وإضافة اختبارات `Phase9_17StabilityAutoOfflineTest.kt` (تشمل ضغط `10,000` دورة وحرّاس المصدر والـ ANR).
 
 ---
 
