@@ -1832,6 +1832,7 @@ mod tests {
                 uri: "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T".into(),
                 ..Default::default()
             }),
+            playing: true,
             paused: false,
             ..Default::default()
         });
