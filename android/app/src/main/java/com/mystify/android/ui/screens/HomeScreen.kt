@@ -237,6 +237,7 @@ fun HomeScreen(
     }
 
     val data = homeData
+    val visibleSections = remember(data) { data?.sections?.filter { it.cards.isNotEmpty() }.orEmpty() }
     val spinDeg = if (isUserRefreshing) {
         val tr = rememberInfiniteTransition(label = "homePullSpin")
         tr.animateFloat(
@@ -471,7 +472,6 @@ fun HomeScreen(
                 )
             }
         } else if (data != null) {
-            val visibleSections = remember(data) { data.sections.filter { it.cards.isNotEmpty() } }
             if (visibleSections.isEmpty()) {
                 item {
                     Text(
