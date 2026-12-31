@@ -222,7 +222,7 @@ class Phase9_11UxGlassRtlI18nTest {
         assertTrue(main.contains("clearPageDiskCache"))
 
         val backdrop = File(src, "ui/components/LiquidBackdrop.kt").readText()
-        assertTrue(backdrop.contains("val trackedOffset = localOffset.value"))
+        assertTrue(backdrop.contains("OffsetRef"))
         assertTrue(backdrop.contains("createBlurEffect"))
         assertTrue(backdrop.contains("createChainEffect"))
 

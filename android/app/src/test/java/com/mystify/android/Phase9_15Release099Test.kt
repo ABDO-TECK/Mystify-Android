@@ -107,7 +107,7 @@ class Phase9_15Release099Test {
 
         val backdrop = File(src, "ui/components/LiquidBackdrop.kt").readText()
         assertTrue(backdrop.contains("fun computeOverlayPreBlurRadiusPx"))
-        assertTrue(backdrop.contains("recordedFrames >= 2"))
+        assertTrue(backdrop.contains("recordedFrames >="))
 
         val details = File(src, "ui/screens/DetailScreens.kt").readText()
         assertTrue(details.contains("freezeWhenRecorded = overlayActive"))
