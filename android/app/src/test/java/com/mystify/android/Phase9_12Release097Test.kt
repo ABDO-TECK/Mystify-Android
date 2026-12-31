@@ -122,8 +122,8 @@ class Phase9_12Release097Test {
 
     @Test
     fun unplayable_track_helper_and_v097_beta_source_guards() {
-        val playable = TrackItem(uri = "spotify:track:a", title = "A", playable = true)
-        val unplayable = TrackItem(uri = "spotify:track:b", title = "B", playable = false)
+        val playable = TrackItem(uri = "spotify:track:a", title = "A", artists = "Artist", playable = true)
+        val unplayable = TrackItem(uri = "spotify:track:b", title = "B", artists = "Artist", playable = false)
         assertTrue(isTrackPlayable(playable))
         assertFalse(isTrackPlayable(unplayable))
 
