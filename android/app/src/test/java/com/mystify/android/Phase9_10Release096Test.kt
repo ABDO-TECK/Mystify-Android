@@ -101,17 +101,18 @@ class Phase9_10Release096Test {
 
     @Test
     fun source_guards_for_overlays_mini_player_video_toggle_and_beta_release() {
-        val androidRoot = sequenceOf(
+        val appRoot = sequenceOf(
             File("."),
-            File("android"),
-        ).firstOrNull { File(it, "app/build.gradle.kts").isFile }
-            ?: error("Could not locate android root")
+            File("app"),
+            File("android/app"),
+        ).firstOrNull { File(it, "build.gradle.kts").isFile }
+            ?: error("Could not locate android app root")
 
-        val gradle = File(androidRoot, "app/build.gradle.kts").readText()
+        val gradle = File(appRoot, "build.gradle.kts").readText()
         assertTrue(gradle.contains("versionCode = 15"))
         assertTrue(gradle.contains("versionName = \"0.9.6-beta.1\""))
 
-        val src = File(androidRoot, "app/src/main/java/com/mystify/android")
+        val src = File(appRoot, "src/main/java/com/mystify/android")
 
         val overlays = File(src, "ui/components/LiquidGlassOverlays.kt").readText()
         assertTrue(overlays.contains("LocalInsideContentBackdrop provides false"))
