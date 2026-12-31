@@ -293,9 +293,7 @@ fun HomeScreen(
                 )
             }
         } else if (data != null) {
-            val visibleSections = remember(data.sections) {
-                data.sections.filter { it.cards.isNotEmpty() }
-            }
+            val visibleSections = data.sections.filter { it.cards.isNotEmpty() }
             if (visibleSections.isEmpty()) {
                 item {
                     Text(
