@@ -82,6 +82,7 @@ import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.LocalIsOnline
 import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.OfflineArtworkStore
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PlaylistPageData
 import com.mystify.android.core.PlaylistSortKey
@@ -128,7 +129,26 @@ import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Computes whether a downloaded playlist actually needs an online sync.
+ * Returns `false` while offline (cannot sync without internet) and compares
+ * only playable downloadable tracks against `offlineTotalCount`.
+ */
+fun computeHasPendingOfflineSync(
+    isOnline: Boolean,
+    isDownloaded: Boolean,
+    pinnedCount: Int,
+    offlineTotalCount: Int,
+    playableTrackCount: Int,
+): Boolean {
+    if (!isOnline || !isDownloaded) return false
+    return (offlineTotalCount > 0 && pinnedCount < offlineTotalCount) ||
+        playableTrackCount > offlineTotalCount
+}
 
 @Composable
 private fun DetailTopWash(
@@ -142,9 +162,25 @@ private fun DetailTopWash(
     val quality = LocalGlassQuality.current
     val useHardwareGlass = shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
     val overlayActive = LocalLiquidOverlayHost.current?.hasActiveOverlay == true
-    val washColor = remember(rawColor, colors.accent) {
-        if (rawColor != null) Color(0xFF000000.toInt() or (rawColor and 0xFFFFFF)).copy(alpha = 0.30f)
-        else colors.accent.copy(alpha = 0.16f)
+    val washBrush = remember(rawColor, colors.accent, colors.secondaryAccent, colors.isDynamicAccentActive) {
+        when {
+            colors.isDynamicAccentActive -> Brush.verticalGradient(
+                listOf(
+                    colors.accent.copy(alpha = 0.30f),
+                    colors.secondaryAccent.copy(alpha = 0.14f),
+                    Color.Transparent,
+                )
+            )
+            rawColor != null -> Brush.verticalGradient(
+                listOf(
+                    Color(0xFF000000.toInt() or (rawColor and 0xFFFFFF)).copy(alpha = 0.30f),
+                    Color.Transparent,
+                )
+            )
+            else -> Brush.verticalGradient(
+                listOf(colors.accent.copy(alpha = 0.16f), Color.Transparent)
+            )
+        }
     }
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -160,7 +196,7 @@ private fun DetailTopWash(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(320.dp)
-                    .background(Brush.verticalGradient(listOf(washColor, Color.Transparent)))
+                    .background(washBrush)
             )
             CompositionLocalProvider(LocalInsideContentBackdrop provides true) {
                 content()
@@ -451,10 +487,31 @@ fun PlaylistDetailScreen(
     val visibleTracks = remember(baseTracks, searchQuery, sortOption) {
         sortTracks(filterTracks(baseTracks, searchQuery), sortOption)
     }
-    val hasPendingSync = offlineDownloaded && (
-        offlinePinnedCount < offlineTotalCount ||
-            (currentData != null && baseTracks.size > offlineTotalCount)
-        )
+    val playableTrackCount = remember(baseTracks) {
+        baseTracks.count {
+            it.playable && (it.uri.startsWith("spotify:track:") || it.uri.startsWith("spotify:episode:"))
+        }
+    }
+    val hasPendingSync = computeHasPendingOfflineSync(
+        isOnline = isOnline,
+        isDownloaded = offlineDownloaded,
+        pinnedCount = offlinePinnedCount,
+        offlineTotalCount = offlineTotalCount,
+        playableTrackCount = playableTrackCount,
+    )
+
+    // Lazily backfill persistent offline covers for previously downloaded playlists when online.
+    LaunchedEffect(uri, isOnline, offlineDownloaded, currentData?.tracks?.size) {
+        val data = currentData ?: return@LaunchedEffect
+        if (!isOnline || !offlineDownloaded) return@LaunchedEffect
+        val artUrls = buildList {
+            data.artUrl?.takeIf { it.isNotBlank() }?.let(::add)
+            data.tracks.forEach { t -> t.artUrl?.takeIf { it.isNotBlank() }?.let(::add) }
+        }
+        if (artUrls.isNotEmpty()) {
+            OfflineArtworkStore.prefetchUrls(context, artUrls)
+        }
+    }
 
     fun copyShareLink(targetUri: String) {
         val url = spotifyShareUrl(targetUri)
@@ -560,6 +617,20 @@ fun PlaylistDetailScreen(
                                 offlinePinnedCount = 0
                                 offlineTotalCount = 0
                                 notifyToast(context.getString(R.string.p91_download_removed))
+                                withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val remaining = MystifyNative.listOfflineDownloads()
+                                        val keepUrls = mutableListOf<String>()
+                                        remaining.playlists.forEach { pl ->
+                                            val page = MystifyNative.getOfflinePlaylistTracks(pl.uri)
+                                            if (page.ok) {
+                                                page.artUrl?.takeIf { it.isNotBlank() }?.let(keepUrls::add)
+                                                page.tracks.forEach { t -> t.artUrl?.takeIf { it.isNotBlank() }?.let(keepUrls::add) }
+                                            }
+                                        }
+                                        OfflineArtworkStore.pruneOrphans(context, keepUrls)
+                                    }
+                                }
                             }
                         },
                         style = GlassButtonStyle.Tinted,
@@ -677,7 +748,11 @@ fun PlaylistDetailScreen(
                                 modifier = Modifier
                                     .size(180.dp)
                                     .clip(likedShape)
-                                    .background(Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent)))
+                                    .background(
+                                    Brush.linearGradient(
+                                        listOf(if (colors.isDynamicAccentActive) colors.secondaryAccent else Color(0xFF450AF5), colors.accent)
+                                    )
+                                )
                                     .mystifyCoverOutline(colors, likedShape),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -748,6 +823,7 @@ fun PlaylistDetailScreen(
                                             }
                                         }
                                         offlineDownloaded && !hasPendingSync -> showRemoveDialog = true
+                                        !isOnline && !offlineDownloaded -> notifyToast(context.getString(R.string.error_offline_unavailable))
                                         else -> onDownloadOffline(data)
                                     }
                                 },

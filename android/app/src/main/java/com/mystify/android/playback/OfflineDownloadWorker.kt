@@ -12,6 +12,7 @@ import androidx.work.workDataOf
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.LIKED_SONGS_URI
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.OfflineArtworkStore
 import com.mystify.android.core.urisToJsonArray
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -164,6 +165,7 @@ class OfflineDownloadWorker(
 
     override suspend fun doWork(): Result {
         val rawUris = inputData.getString(KEY_TRACK_URIS) ?: return Result.failure()
+        val playlistUri = inputData.getString(KEY_PLAYLIST_URI).orEmpty()
         val uris = runCatching {
             val arr = JSONArray(rawUris)
             List(arr.length()) { arr.optString(it, "") }.filter { it.isNotEmpty() }
@@ -172,6 +174,21 @@ class OfflineDownloadWorker(
         val total = uris.size
         var done = 0
         var failed = 0
+
+        if (playlistUri.isNotBlank()) {
+            runCatching {
+                val page = MystifyNative.getOfflinePlaylistTracks(playlistUri)
+                if (page.ok) {
+                    val artUrls = buildList {
+                        page.artUrl?.takeIf { it.isNotBlank() }?.let(::add)
+                        page.tracks.forEach { t -> t.artUrl?.takeIf { it.isNotBlank() }?.let(::add) }
+                    }
+                    if (artUrls.isNotEmpty()) {
+                        OfflineArtworkStore.prefetchUrls(applicationContext, artUrls)
+                    }
+                }
+            }
+        }
 
         for (uri in uris) {
             if (isStopped) {

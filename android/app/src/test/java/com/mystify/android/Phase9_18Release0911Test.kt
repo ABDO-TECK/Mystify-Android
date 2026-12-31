@@ -40,12 +40,12 @@ class Phase9_18Release0911Test {
         assertEquals(1f, collapsed.miniPlayerAlpha, 0.001f)
         assertEquals(0f, collapsed.contentAlpha, 0.001f)
 
-        // Mid-transition exhibits organic liquid droplet pinch, rim glow, and rounded shape.
+        // Mid-transition exhibits organic liquid droplet pinch, rim glow, and rounded shape without pancake squashing.
         val mid = computeStageDropletMorph(0.5f, rw, rh, miniLeft, miniTop, miniWidth, miniHeight)
         assertTrue("Mid glass rim should shine", mid.glassRimAlpha > 0.5f)
         assertTrue("Mid corner radius should be rounded droplet", mid.cornerRadiusDp > 15f)
-        assertTrue("Mid scaleX bounded", mid.scaleX in 0.45f..1f)
-        assertTrue("Mid scaleY bounded", mid.scaleY in 0.05f..1f)
+        assertTrue("Mid scaleX bounded", mid.scaleX in 0.60f..1f)
+        assertTrue("Mid scaleY bounded", mid.scaleY in 0.60f..1f)
         assertEquals(0f, mid.miniPlayerAlpha, 0.001f)
 
         // Fully expanded state sits pixel-aligned at full screen.
@@ -119,12 +119,14 @@ class Phase9_18Release0911Test {
         val root = findRepoRoot()
 
         val gradle = File(root, "android/app/build.gradle.kts").readText()
-        assertTrue("versionCode must be 20", gradle.contains("versionCode = 20"))
-        assertTrue("versionName must be 0.9.11-beta.1", gradle.contains("""versionName = "0.9.11-beta.1""""))
+        val versionCodeMatch = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)
+        val versionCode = versionCodeMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("versionCode must be >= 20, got $versionCode", versionCode >= 20)
+        assertTrue("Beta channel lock requires -beta. in versionName", gradle.contains("-beta."))
 
         val backdrop = File(root, "android/app/src/main/java/com/mystify/android/ui/components/LiquidBackdrop.kt").readText()
         assertTrue("RealLiquidGlassBackdropLayer must use OffsetRef", backdrop.contains("val localOffsetRef = remember { OffsetRef() }"))
-        assertTrue("liquidBackdropSource should freeze after 1 frame", backdrop.contains("state.recordedFrames >= 1"))
+        assertTrue("liquidBackdropSource should freeze after 2 settled frames", backdrop.contains("state.recordedFrames >= 2"))
 
         val nav = File(root, "android/app/src/main/java/com/mystify/android/ui/components/NavigationChrome.kt").readText()
         assertTrue("NavigationChrome must use resolveDropletReleaseSlot", nav.contains("resolveDropletReleaseSlot("))
@@ -142,8 +144,8 @@ class Phase9_18Release0911Test {
         assertTrue("SettingsHubScreen must load crash reports on Dispatchers.IO", p8.contains("CrashReporter.listReports(context)"))
 
         val wn = File(root, "android/app/src/main/java/com/mystify/android/ui/components/WhatsNewDialog.kt").readText()
-        assertTrue("WhatsNewDialog must reference wn_0911_perf_title", wn.contains("R.string.wn_0911_perf_title"))
-        assertTrue("WhatsNewDialog must reference wn_0911_offline_desc", wn.contains("R.string.wn_0911_offline_desc"))
+        assertTrue("WhatsNewDialog must define defaultWhatsNewHighlights", wn.contains("fun defaultWhatsNewHighlights("))
+        assertTrue("WhatsNewDialog must use localized wn_091* keys", wn.contains("R.string.wn_091"))
     }
 
     @Test

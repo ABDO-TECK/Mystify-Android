@@ -56,9 +56,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import kotlin.math.roundToLong
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -76,6 +78,7 @@ import com.mystify.android.core.NetworkMonitor
 import com.mystify.android.core.UpdateExperiencePolicy
 import com.mystify.android.core.UpdateExperiencePrefs
 import com.mystify.android.core.PlaybackStateStore
+import com.mystify.android.core.clampPersistedVolume
 import com.mystify.android.core.UpdateOffer
 import com.mystify.android.core.UpdateProgress
 import com.mystify.android.core.COLLECTION_TRACKS_URI
@@ -333,8 +336,10 @@ class MainActivity : ComponentActivity() {
             var libraryLoading by remember { mutableStateOf(false) }
             var playlistRefreshCounter by remember { mutableIntStateOf(0) }
 
+            val initialSavedVolume = remember { PlaybackStateStore.loadVolume(applicationContext) }
             var snapshot by remember {
-                val restored = PlaybackStateStore.load(applicationContext)?.toPausedSnapshot() ?: PlayerSnapshot()
+                val restored = PlaybackStateStore.load(applicationContext)?.toPausedSnapshot(initialSavedVolume)
+                    ?: PlayerSnapshot(volume = initialSavedVolume)
                 latestSnapshotForSave = restored
                 mutableStateOf(restored)
             }
@@ -348,7 +353,7 @@ class MainActivity : ComponentActivity() {
             val rootWindowOffsetRef = remember { OffsetWindowRef() }
             val miniBoundsRef = remember { BoundsRectRef() }
             val stageCornerShapes = remember {
-                listOf(0, 6, 12, 16, 20, 24, 28, 32, 36).map { RoundedCornerShape(it.dp) }
+                listOf(0, 6, 12, 18, 24, 30, 34, 38, 42).map { RoundedCornerShape(it.dp) }
             }
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
             var updateOffer by remember { mutableStateOf<UpdateOffer?>(null) }
@@ -439,10 +444,19 @@ class MainActivity : ComponentActivity() {
                 historyEvents = withContext(Dispatchers.IO) { historyStore.record(event) }
             }
 
-            // Keep Spotify Connect private session flag synchronized with persisted preference.
+            // Keep Spotify Connect private session flag and persisted user volume synchronized.
             LaunchedEffect(sessionReady, privateSessionEnabled) {
                 if (sessionReady) {
                     MystifyNative.setPrivateSession(privateSessionEnabled)
+                }
+            }
+            LaunchedEffect(sessionReady) {
+                if (sessionReady) {
+                    val savedVol = PlaybackStateStore.loadVolume(applicationContext)
+                    MystifyNative.playerCommand("volume", (savedVol * 1000f).roundToLong())
+                    if (!snapshot.remoteActive) {
+                        snapshot = snapshot.copy(volume = savedVol)
+                    }
                 }
             }
 
@@ -768,6 +782,10 @@ class MainActivity : ComponentActivity() {
                 snapshot = applyOptimisticPlayerCommand(current, action, value)
                 if (!current.remoteActive) {
                     latestSnapshotForSave = snapshot
+                    if (action == "volume") {
+                        val persistedVol = clampPersistedVolume(value / 1000f)
+                        PlaybackStateStore.saveVolume(applicationContext, persistedVol)
+                    }
                 }
 
                 if (current.remoteActive && current.remoteDeviceId.isNotEmpty()) {
@@ -2093,7 +2111,7 @@ class MainActivity : ComponentActivity() {
                                     scaleX = m.scaleX
                                     scaleY = m.scaleY
                                     alpha = m.contentAlpha
-                                    val cornerIdx = ((m.cornerRadiusDp / 36f) * 8f).roundToInt().coerceIn(0, 8)
+                                    val cornerIdx = ((m.cornerRadiusDp / 42f) * 8f).roundToInt().coerceIn(0, 8)
                                     shape = stageCornerShapes[cornerIdx]
                                     clip = cornerIdx > 0
                                 }
@@ -2110,15 +2128,55 @@ class MainActivity : ComponentActivity() {
                                             miniWidthPx = miniBoundsRef.width,
                                             miniHeightPx = miniBoundsRef.height,
                                         )
+                                        val r = m.cornerRadiusDp.dp.toPx()
                                         if (m.glassVeilAlpha > 0.005f) {
-                                            drawRect(Color.White.copy(alpha = m.glassVeilAlpha * 0.34f))
+                                            // Full-page Liquid Glass droplet surface sheen & top-left caustic gloss.
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.42f),
+                                                        Color.Transparent,
+                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.20f),
+                                                    ),
+                                                ),
+                                                cornerRadius = CornerRadius(r, r),
+                                            )
+                                            drawRoundRect(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.36f),
+                                                        Color.Transparent,
+                                                    ),
+                                                    center = Offset(size.width * 0.22f, size.height * 0.08f),
+                                                    radius = (size.width * 0.72f).coerceAtLeast(1f),
+                                                ),
+                                                cornerRadius = CornerRadius(r, r),
+                                            )
                                         }
                                         if (m.glassRimAlpha > 0.01f) {
-                                            val r = m.cornerRadiusDp.dp.toPx()
+                                            // Dual-layer luminous glass bevel rim matching bottom-bar droplet optics.
                                             drawRoundRect(
-                                                color = Color.White.copy(alpha = m.glassRimAlpha * 0.78f),
+                                                brush = Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.88f),
+                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.34f),
+                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.62f),
+                                                    ),
+                                                ),
                                                 cornerRadius = CornerRadius(r, r),
-                                                style = Stroke(width = 1.6.dp.toPx()),
+                                                style = Stroke(width = 2.dp.toPx()),
+                                            )
+                                            val inset = 1.6.dp.toPx()
+                                            val innerR = (r - inset).coerceAtLeast(0f)
+                                            drawRoundRect(
+                                                color = Color.White.copy(alpha = m.glassRimAlpha * 0.38f),
+                                                topLeft = Offset(inset, inset),
+                                                size = androidx.compose.ui.geometry.Size(
+                                                    (size.width - inset * 2f).coerceAtLeast(0f),
+                                                    (size.height - inset * 2f).coerceAtLeast(0f),
+                                                ),
+                                                cornerRadius = CornerRadius(innerR, innerR),
+                                                style = Stroke(width = 1.dp.toPx()),
                                             )
                                         }
                                     }

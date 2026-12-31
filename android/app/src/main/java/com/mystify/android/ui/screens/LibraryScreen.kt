@@ -326,7 +326,9 @@ private fun LibraryGridTile(
                     .aspectRatio(1f)
                     .clip(if (isArtist) CircleShape else SquircleShape(12.dp))
                     .background(
-                        if (isLiked) Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))
+                        if (isLiked) Brush.linearGradient(
+                            listOf(if (colors.isDynamicAccentActive) colors.secondaryAccent else Color(0xFF450AF5), colors.accent)
+                        )
                         else Brush.linearGradient(listOf(colors.raised, colors.raised))
                     ),
                 contentAlignment = Alignment.Center,
@@ -360,7 +362,7 @@ private fun LibraryGridTile(
                         Icon(
                             imageVector = Icons.Rounded.DownloadDone,
                             contentDescription = stringResource(R.string.p91_filter_downloaded),
-                            tint = colors.success,
+                            tint = if (colors.isDynamicAccentActive) colors.accent else colors.success,
                             modifier = Modifier.size(13.dp),
                         )
                     }
@@ -420,7 +422,11 @@ private fun LikedSongsShortcutRow(
             modifier = Modifier
                 .size(54.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))),
+                .background(
+                    Brush.linearGradient(
+                        listOf(if (colors.isDynamicAccentActive) colors.secondaryAccent else Color(0xFF450AF5), colors.accent)
+                    )
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -432,7 +438,7 @@ private fun LikedSongsShortcutRow(
                     Icon(
                         imageVector = Icons.Rounded.DownloadDone,
                         contentDescription = stringResource(R.string.p91_filter_downloaded),
-                        tint = colors.success,
+                        tint = if (colors.isDynamicAccentActive) colors.accent else colors.success,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -466,7 +472,9 @@ private fun LibraryRow(
                 .size(54.dp)
                 .clip(if (isArtist) CircleShape else RoundedCornerShape(10.dp))
                 .background(
-                    if (isLiked) Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))
+                    if (isLiked) Brush.linearGradient(
+                        listOf(if (colors.isDynamicAccentActive) colors.secondaryAccent else Color(0xFF450AF5), colors.accent)
+                    )
                     else Brush.linearGradient(listOf(colors.raised, colors.raised))
                 ),
             contentAlignment = Alignment.Center,
@@ -506,7 +514,7 @@ private fun LibraryRow(
                     Icon(
                         imageVector = Icons.Rounded.DownloadDone,
                         contentDescription = stringResource(R.string.p91_filter_downloaded),
-                        tint = colors.success,
+                        tint = if (colors.isDynamicAccentActive) colors.accent else colors.success,
                         modifier = Modifier.size(14.dp),
                     )
                 }

@@ -586,4 +586,15 @@
     <string name="wn_0911_auto_desc">Reconexión fiable en el coche y recuperación fluida tras las llamadas.</string>
     <string name="wn_0911_offline_title">Red lenta y modo sin conexión</string>
     <string name="wn_0911_offline_desc">Streaming más resistente y textos claros en todos los idiomas sin conexión.</string>
+
+    <string name="wn_0912_glass_title">Cristal nítido restaurado en menús</string>
+    <string name="wn_0912_glass_desc">Los menús de tres puntos recuperan su reflejo de cristal esmerilado conservando toda la rapidez al abrir y desplazar.</string>
+    <string name="wn_0912_accent_title">Color dinámico en toda la app</string>
+    <string name="wn_0912_accent_desc">Botones, iconos, anillos de descarga y el degradado de Favoritas ahora siguen los colores de la portada activa.</string>
+    <string name="wn_0912_morph_title">Deslizamiento en gota líquida</string>
+    <string name="wn_0912_morph_desc">Deslizar el reproductor hacia abajo o arriba ahora se mueve de forma proporcional como una gota de cristal sobre la barra inferior.</string>
+    <string name="wn_0912_offline_art_title">Portadas sin conexión y arreglo de sincronización</string>
+    <string name="wn_0912_offline_art_desc">Las canciones descargadas conservan su portada sin conexión en la app, notificaciones y Android Auto, sin avisos falsos de sincronización.</string>
+    <string name="wn_0912_volume_title">Volumen persistente</string>
+    <string name="wn_0912_volume_desc">El nivel de volumen elegido se guarda automáticamente y se restaura al volver a abrir la app.</string>
 </resources>

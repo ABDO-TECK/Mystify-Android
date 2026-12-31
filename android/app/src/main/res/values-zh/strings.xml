@@ -588,4 +588,15 @@
     <string name="wn_0911_auto_desc">车载重连更可靠，通话结束后不卡死、不残留通知。</string>
     <string name="wn_0911_offline_title">弱网与离线多语言优化</string>
     <string name="wn_0911_offline_desc">弱网播放更稳定，离线时界面文字清晰准确。</string>
+
+    <string name="wn_0912_glass_title">恢复三点菜单清晰玻璃效果</string>
+    <string name="wn_0912_glass_desc">选项菜单重新呈现通透的磨砂玻璃折射效果，同时完整保留打开与滑动的速度提升。</string>
+    <string name="wn_0912_accent_title">全应用动态配色同步</string>
+    <string name="wn_0912_accent_desc">按钮、图标、下载进度环与喜欢的歌曲渐变色现在都会随当前播放封面自动配色。</string>
+    <string name="wn_0912_morph_title">水滴玻璃播放器手势过渡</string>
+    <string name="wn_0912_morph_desc">上下滑动播放页时，画面会保持比例，像通透的液态玻璃水滴一样在底部导航栏上方流畅滑动。</string>
+    <string name="wn_0912_offline_art_title">离线封面保存与同步提示修复</string>
+    <string name="wn_0912_offline_art_desc">已下载歌曲的封面会在应用、通知与 Android Auto 中持久离线显示，离线时不再误报需要同步。</string>
+    <string name="wn_0912_volume_title">自动记忆音量大小</string>
+    <string name="wn_0912_volume_desc">您调节的音量级别会自动保存，并在下次打开应用时自动恢复。</string>
 </resources>

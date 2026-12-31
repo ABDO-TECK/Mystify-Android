@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -133,7 +134,11 @@ fun MystifyGlassButton(
             listOf(colors.tone(0.42f), colors.tone(0.24f))
         )
         isGlass -> Brush.verticalGradient(
-            listOf(colors.tone(0.32f), colors.tone(0.10f), effectiveAccent.copy(alpha = 0.14f))
+            listOf(
+                colors.tone(0.32f),
+                if (colors.isDynamicAccentActive) lerp(colors.tone(0.10f), effectiveAccent.copy(alpha = 0.36f), 0.45f) else colors.tone(0.10f),
+                effectiveAccent.copy(alpha = if (colors.isDynamicAccentActive) 0.42f else 0.14f),
+            )
         )
         else -> Brush.verticalGradient(listOf(colors.tone(0.16f), colors.tone(0.12f)))
     }

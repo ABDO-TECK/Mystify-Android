@@ -586,4 +586,15 @@
     <string name="wn_0911_auto_desc">Reliable car reconnection, audio recovery after calls, and no orphaned notifications.</string>
     <string name="wn_0911_offline_title">Weak-internet &amp; offline Arabic</string>
     <string name="wn_0911_offline_desc">Resilient streaming on slow connections and clean localized text when offline.</string>
+
+    <string name="wn_0912_glass_title">Restored crisp 3-dot glass</string>
+    <string name="wn_0912_glass_desc">Option sheets now display the crisp frosted glass reflection again while keeping all opening and scrolling speed improvements.</string>
+    <string name="wn_0912_accent_title">Full dynamic color syncing</string>
+    <string name="wn_0912_accent_desc">Buttons, icons, download rings, and Liked Songs gradients now seamlessly follow the active song cover colors across the app.</string>
+    <string name="wn_0912_morph_title">Liquid droplet player glide</string>
+    <string name="wn_0912_morph_desc">Swiping the Now Playing screen down or up now glides proportionally like a luminous liquid glass droplet above the navigation bar.</string>
+    <string name="wn_0912_offline_art_title">Offline cover artwork &amp; sync fix</string>
+    <string name="wn_0912_offline_art_desc">Downloaded songs keep their cover artwork offline everywhere including notifications and Android Auto, and the sync icon no longer appears falsely offline.</string>
+    <string name="wn_0912_volume_title">Persistent volume level</string>
+    <string name="wn_0912_volume_desc">Your chosen volume level is now saved automatically and restored whenever you reopen the app.</string>
 </resources>

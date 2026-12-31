@@ -11,6 +11,7 @@ import coil.memory.MemoryCache
 import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.CrashReporter
 import com.mystify.android.core.LocaleHelper
+import com.mystify.android.core.OfflineArtworkCoilInterceptor
 import com.mystify.android.core.clampCoverCacheLimitMb
 import okhttp3.OkHttpClient
 import java.io.File
@@ -80,6 +81,9 @@ class MystifyApplication : Application(), ImageLoaderFactory {
 
         return ImageLoader.Builder(this)
             .okHttpClient(httpClient)
+            .components {
+                add(OfflineArtworkCoilInterceptor(this@MystifyApplication))
+            }
             .memoryCache {
                 MemoryCache.Builder(this)
                     .maxSizePercent(0.20)

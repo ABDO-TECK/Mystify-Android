@@ -303,7 +303,11 @@ fun AccountHubScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(SquircleShape(10.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF450AF5), colors.accent))),
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(if (colors.isDynamicAccentActive) colors.secondaryAccent else Color(0xFF450AF5), colors.accent)
+                                )
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))

@@ -586,4 +586,15 @@
     <string name="wn_0911_auto_desc">Riconnessione affidabile in auto e nessun blocco dopo le chiamate.</string>
     <string name="wn_0911_offline_title">Rete debole e modalità offline</string>
     <string name="wn_0911_offline_desc">Streaming più resiliente e testi localizzati chiari anche offline.</string>
+
+    <string name="wn_0912_glass_title">Vetro nitido ripristinato nei menu</string>
+    <string name="wn_0912_glass_desc">I menu a tre punti tornano a mostrare il riflesso in vetro satinato mantenendo intatta tutta la velocità di apertura.</string>
+    <string name="wn_0912_accent_title">Colori dinamici ovunque</string>
+    <string name="wn_0912_accent_desc">Pulsanti, icone, anelli di download e sfumatura dei Brani che ti piacciono seguono ora i colori della copertina attiva.</string>
+    <string name="wn_0912_morph_title">Transizione a goccia nel player</string>
+    <string name="wn_0912_morph_desc">Trascinare il player verso il basso o l’alto scorre ora in modo proporzionale come una goccia di vetro sopra la barra di navigazione.</string>
+    <string name="wn_0912_offline_art_title">Copertine offline e fix sincronizzazione</string>
+    <string name="wn_0912_offline_art_desc">I brani scaricati mantengono la copertina offline in app, notifiche e Android Auto, senza falsi avvisi di sincronizzazione.</string>
+    <string name="wn_0912_volume_title">Volume salvato</string>
+    <string name="wn_0912_volume_desc">Il livello del volume scelto viene salvato automaticamente e ripristinato a ogni riavvio dell’app.</string>
 </resources>

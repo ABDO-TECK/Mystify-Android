@@ -167,7 +167,7 @@ fun Modifier.liquidBackdropSource(
                 drawContent()
                 return@drawWithContent
             }
-            if (freezeWhenRecorded && state.hasRecorded && state.recordedFrames >= 1) {
+            if (freezeWhenRecorded && state.hasRecorded && state.recordedFrames >= 2) {
                 drawContent()
                 return@drawWithContent
             }
@@ -714,8 +714,10 @@ fun RealLiquidGlassBackdropLayer(
     val effectCache = remember { GlassEffectCacheHolder() }
     val coordsRef = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     val localOffsetRef = remember { OffsetRef() }
+    val settledOverlayOffset = remember { mutableStateOf(Offset.Zero) }
     val localSize = remember { mutableStateOf(IntSize.Zero) }
     val tintArgb = tintColor.toArgb()
+    val freezePos = overlayFrosted || staticBackdropOffset
 
     Box(
         modifier = modifier
@@ -724,6 +726,12 @@ fun RealLiquidGlassBackdropLayer(
                 val pos = coords.positionInWindow()
                 localOffsetRef.x = pos.x
                 localOffsetRef.y = pos.y
+                if (freezePos) {
+                    val prev = settledOverlayOffset.value
+                    if (kotlin.math.abs(prev.x - pos.x) > 0.5f || kotlin.math.abs(prev.y - pos.y) > 0.5f) {
+                        settledOverlayOffset.value = pos
+                    }
+                }
                 if (coords.size != localSize.value) {
                     localSize.value = coords.size
                 }
@@ -831,9 +839,9 @@ fun RealLiquidGlassBackdropLayer(
             }
             .drawWithContent {
                 if (backdrop.isReady) {
-                    val freezePos = overlayFrosted || staticBackdropOffset
                     val livePos = if (freezePos) {
-                        Offset(localOffsetRef.x, localOffsetRef.y)
+                        val s = settledOverlayOffset.value
+                        if (s != Offset.Zero) s else Offset(localOffsetRef.x, localOffsetRef.y)
                     } else {
                         coordsRef.value?.takeIf { it.isAttached }?.positionInWindow()
                             ?: Offset(localOffsetRef.x, localOffsetRef.y)

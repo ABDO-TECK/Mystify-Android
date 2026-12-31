@@ -588,4 +588,15 @@
     <string name="wn_0911_auto_desc">Araçta güvenilir yeniden bağlanma ve aramalar sonrası donma olmadan devam.</string>
     <string name="wn_0911_offline_title">Zayıf ağ ve çevrimdışı diller</string>
     <string name="wn_0911_offline_desc">Yavaş bağlantıda daha kararlı akış ve çevrimdışında temiz yerel metinler.</string>
+
+    <string name="wn_0912_glass_title">Menülerde net cam görünümü geri geldi</string>
+    <string name="wn_0912_glass_desc">Üç nokta menüleri, açılış ve kaydırma hızını koruyarak eski net buzlu cam yansımasına geri döndü.</string>
+    <string name="wn_0912_accent_title">Tüm uygulamada dinamik renk uyumu</string>
+    <string name="wn_0912_accent_desc">Düğmeler, simgeler, indirme halkaları ve Beğenilen Şarkılar geçişi artık çalan şarkının kapağına göre renklenir.</string>
+    <string name="wn_0912_morph_title">Sıvı damla oynatıcı geçişi</string>
+    <string name="wn_0912_morph_desc">Oynatma ekranını aşağı veya yukarı kaydırmak artık alt çubuğun üzerinde orantılı bir cam damla gibi akıcı ilerler.</string>
+    <string name="wn_0912_offline_art_title">Çevrimdışı kapaklar ve eşitleme düzeltmesi</string>
+    <string name="wn_0912_offline_art_desc">İndirilen şarkıların kapakları uygulama, bildirimler ve Android Auto’da çevrimdışı korunur; yanlış eşitleme uyarısı artık görünmez.</string>
+    <string name="wn_0912_volume_title">Kalıcı ses düzeyi</string>
+    <string name="wn_0912_volume_desc">Seçtiğiniz ses düzeyi otomatik kaydedilir ve uygulamayı yeniden açtığınızda geri yüklenir.</string>
 </resources>

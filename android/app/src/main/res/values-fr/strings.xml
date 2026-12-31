@@ -586,4 +586,15 @@
     <string name="wn_0911_auto_desc">Reconnexion fiable en voiture et reprise propre après les appels.</string>
     <string name="wn_0911_offline_title">Réseau faible et mode hors ligne</string>
     <string name="wn_0911_offline_desc">Streaming plus résilient et textes localisés propres hors ligne.</string>
+
+    <string name="wn_0912_glass_title">Verre net restauré sur les menus</string>
+    <string name="wn_0912_glass_desc">Les menus à trois points retrouvent leur reflet en verre dépoli tout en conservant toute la fluidité et la rapidité.</string>
+    <string name="wn_0912_accent_title">Couleurs dynamiques partout</string>
+    <string name="wn_0912_accent_desc">Boutons, icônes, anneaux de téléchargement et dégradé des Titres likés suivent désormais la pochette du titre en cours.</string>
+    <string name="wn_0912_morph_title">Glissement en goutte liquide</string>
+    <string name="wn_0912_morph_desc">Glisser le lecteur vers le bas ou le haut s’anime désormais proportionnellement comme une goutte de verre au-dessus de la barre de navigation.</string>
+    <string name="wn_0912_offline_art_title">Pochettes hors ligne et correctif de synchro</string>
+    <string name="wn_0912_offline_art_desc">Les titres téléchargés conservent leurs pochettes hors ligne dans l’app, les notifications et Android Auto, sans faux indicateur de synchro.</string>
+    <string name="wn_0912_volume_title">Volume mémorisé</string>
+    <string name="wn_0912_volume_desc">Votre niveau de volume est automatiquement enregistré et restauré à chaque ouverture de l’application.</string>
 </resources>

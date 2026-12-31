@@ -245,29 +245,30 @@ fun computeStageDropletMorph(
     val miniCx = ml + mw * 0.5f
     val miniCy = mt + mh * 0.5f
 
-    val minSx = (mw / rw).coerceIn(0.45f, 1f)
-    val minSy = (mh / rh).coerceIn(0.05f, 0.35f)
+    val minScale = 0.64f
+    val scaleCurve = p.toDouble().pow(0.78).toFloat()
+    val baseScale = (minScale + (1f - minScale) * scaleCurve).coerceIn(minScale, 1f)
+    // Proportional liquid water-droplet surface-tension elasticity (zero flat pancake squashing).
+    val sx = (baseScale - 0.022f * pinch).coerceIn(0.60f, 1f)
+    val sy = (baseScale + 0.018f * pinch).coerceIn(0.60f, 1f)
 
-    val widthCurve = p.toDouble().pow(0.76).toFloat()
-    val heightCurve = p.toDouble().pow(1.06).toFloat()
-    val sx = (minSx + (1f - minSx) * widthCurve - 0.028f * pinch).coerceIn(minSx, 1f)
-    val sy = (minSy + (1f - minSy) * heightCurve).coerceIn(minSy, 1f)
-
+    val miniBottom = (mt + mh).coerceAtMost(rh)
+    val targetCy = miniBottom - (rh * minScale * 0.5f)
     val cx = miniCx + (rootCx - miniCx) * eased
-    val cy = miniCy + (rootCy - miniCy) * eased
+    val cy = targetCy + (rootCy - targetCy) * eased
     val tx = if (p >= 0.999f) 0f else cx - rootCx
     val ty = if (p >= 0.999f) 0f else cy - rootCy
 
-    val corner = if (p >= 0.99f) 0f else ((1f - p) * 24f + pinch * 14f).coerceIn(0f, 36f)
+    val corner = if (p >= 0.99f) 0f else ((1f - p) * 28f + pinch * 14f).coerceIn(0f, 42f)
     val contentAlpha = when {
         p <= 0.04f -> 0f
-        p >= 0.26f -> 1f
-        else -> ((p - 0.04f) / 0.22f).coerceIn(0f, 1f)
+        p >= 0.28f -> 1f
+        else -> ((p - 0.04f) / 0.24f).coerceIn(0f, 1f)
     }
     val miniAlpha = (1f - (p / 0.24f)).coerceIn(0f, 1f)
     val scrim = (eased * 0.48f).coerceIn(0f, 0.48f)
-    val rim = (pinch * 0.82f + (1f - p) * 0.35f * (if (p > 0.01f) 1f else 0f)).coerceIn(0f, 0.85f)
-    val veil = (pinch * 0.28f).coerceIn(0f, 0.28f)
+    val rim = (pinch * 0.88f + (1f - p) * 0.36f * (if (p > 0.01f) 1f else 0f)).coerceIn(0f, 0.92f)
+    val veil = (pinch * 0.30f).coerceIn(0f, 0.30f)
 
     return StageDropletMorph(
         translationXPx = tx,

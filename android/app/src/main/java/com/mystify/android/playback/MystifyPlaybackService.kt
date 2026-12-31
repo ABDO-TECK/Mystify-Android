@@ -36,6 +36,7 @@ import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.LocaleHelper
 import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.OfflineArtworkStore
 import com.mystify.android.core.PlaybackStateStore
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.evaluateNetworkCapabilities
@@ -1145,38 +1146,43 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
     private suspend fun fetchArtwork(url: String): Bitmap? = withContext(Dispatchers.IO) {
         if (!url.startsWith("https://")) return@withContext null
         runCatching {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 5000
-                instanceFollowRedirects = true
-            }
-            try {
-                val bytes = conn.inputStream.use { stream ->
-                    val out = ByteArrayOutputStream()
-                    val buf = ByteArray(8192)
-                    var total = 0
-                    val maxBytes = 2 * 1024 * 1024
-                    while (true) {
-                        val n = stream.read(buf)
-                        if (n <= 0) break
-                        total += n
-                        if (total > maxBytes) return@use null
-                        out.write(buf, 0, n)
-                    }
-                    out.toByteArray()
-                } ?: return@runCatching null
-
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sample = 1
-                while (bounds.outWidth / sample > MAX_ART_PX || bounds.outHeight / sample > MAX_ART_PX) {
-                    sample *= 2
+            val localFile = OfflineArtworkStore.fileForUrl(applicationContext, url)
+            val bytes = if (localFile != null) {
+                localFile.readBytes()
+            } else {
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 4000
+                    readTimeout = 5000
+                    instanceFollowRedirects = true
                 }
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-            } finally {
-                conn.disconnect()
+                try {
+                    conn.inputStream.use { stream ->
+                        val out = ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        val maxBytes = 2 * 1024 * 1024
+                        while (true) {
+                            val n = stream.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > maxBytes) return@use null
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            } ?: return@runCatching null
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > MAX_ART_PX || bounds.outHeight / sample > MAX_ART_PX) {
+                sample *= 2
             }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
         }.getOrNull()
     }
 }

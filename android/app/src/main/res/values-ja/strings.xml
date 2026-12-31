@@ -588,4 +588,15 @@
     <string name="wn_0911_auto_desc">車載再接続の信頼性を高め、通話終了後のフリーズを防止。</string>
     <string name="wn_0911_offline_title">弱回線とオフライン表示を改善</string>
     <string name="wn_0911_offline_desc">不安定な回線でも粘り強く再生し、オフライン時の多言語表示を整えました。</string>
+
+    <string name="wn_0912_glass_title">メニューのガラス表示を復元</string>
+    <string name="wn_0912_glass_desc">3点メニューの美しいガラス反射を復元し、開閉やスクロールの高速な操作感もそのまま維持しています。</string>
+    <string name="wn_0912_accent_title">アプリ全体の動的カラー連動</string>
+    <string name="wn_0912_accent_desc">ボタン、アイコン、ダウンロードリング、お気に入り曲のグラデーションが再生中ジャケットの色に連動します。</string>
+    <string name="wn_0912_morph_title">水滴ガラスの滑らかな画面移動</string>
+    <string name="wn_0912_morph_desc">再生画面の上下スワイプが、比率を保った光沢のあるガラスの水滴のようにナビゲーションバー上で滑らかに動きます。</string>
+    <string name="wn_0912_offline_art_title">オフライン画像保存と同期表示を修正</string>
+    <string name="wn_0912_offline_art_desc">保存済み楽曲のジャケットがアプリ・通知・Android Autoでオフライン表示され、オフライン時の誤った同期表示を解消しました。</string>
+    <string name="wn_0912_volume_title">音量レベルを自動保存</string>
+    <string name="wn_0912_volume_desc">設定した音量レベルを記憶し、アプリを再起動しても自動的に復元します。</string>
 </resources>

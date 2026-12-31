@@ -58,6 +58,8 @@ object MystifyColdStartHelper {
             val restore = MystifyNative.restoreSession()
             if (!restore.ok) return@withLock false
             sessionRestored = true
+            val savedVol = PlaybackStateStore.loadVolume(appContext)
+            MystifyNative.playerCommand("volume", kotlin.math.round(savedVol * 1000f).toLong())
         }
         return@withLock true
     }

@@ -588,4 +588,15 @@
     <string name="wn_0911_auto_desc">차량 재연결이 안정화되고 통화 후 앱 멈춤 현상을 해결했습니다.</string>
     <string name="wn_0911_offline_title">약한 네트워크 및 오프라인 개선</string>
     <string name="wn_0911_offline_desc">느린 연결에서도 안정적으로 스트리밍하고 오프라인 문구를 깔끔하게 현지화했습니다.</string>
+
+    <string name="wn_0912_glass_title">메뉴의 선명한 유리 효과 복원</string>
+    <string name="wn_0912_glass_desc">더보기 시트가 이전처럼 선명한 유리 반사를 보여주며, 빠른 열림과 스크롤 성능은 그대로 유지됩니다.</string>
+    <string name="wn_0912_accent_title">앱 전체 동적 색상 연동</string>
+    <string name="wn_0912_accent_desc">버튼, 아이콘, 다운로드 링, 좋아요 표시한 곡 그라데이션이 현재 재생 중인 앨범 아트 색상에 맞춰 바뀝니다.</string>
+    <string name="wn_0912_morph_title">물방울 유리 플레이어 전환</string>
+    <string name="wn_0912_morph_desc">재생 화면을 위아래로 쓸어내릴 때 비율을 유지한 빛나는 유리 물방울처럼 하단 바 위로 부드럽게 이동합니다.</string>
+    <string name="wn_0912_offline_art_title">오프라인 앨범 아트 저장 및 동기화 수정</string>
+    <string name="wn_0912_offline_art_desc">다운로드한 곡의 앨범 아트가 앱·알림·Android Auto에서 오프라인으로 유지되며, 오프라인 시 잘못된 동기화 표시가 사라집니다.</string>
+    <string name="wn_0912_volume_title">볼륨 수준 자동 기억</string>
+    <string name="wn_0912_volume_desc">설정한 볼륨 수준이 자동으로 저장되어 앱을 다시 열어도 그대로 복원됩니다.</string>
 </resources>

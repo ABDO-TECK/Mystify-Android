@@ -217,6 +217,7 @@ data class MystifyPalette(
     val danger: Color = MystifyBrandColors.Pink,
     val warning: Color = Color(0xFFFFB74D),
     val scrim: Color = Color(0xFF06060D),
+    val isDynamicAccentActive: Boolean = false,
 ) {
     val isLight: Boolean
         get() = bgTop.perceivedLuma() > 0.5f
@@ -262,6 +263,7 @@ data class MystifyPalette(
                     playColor = ink,
                     bgGlow = if (isGlass) primary.copy(alpha = if (preset == null) 0.44f else 0.34f) else Color.Transparent,
                     bgGlowSecondary = if (isGlass) secondary.copy(alpha = if (preset == null) 0.34f else 0.26f) else Color.Transparent,
+                    isDynamicAccentActive = true,
                 )
             }
             if (dynamicAccentColor == null) return base
@@ -279,6 +281,7 @@ data class MystifyPalette(
                 playColor = ink,
                 bgGlow = glow,
                 bgGlowSecondary = if (skin == MystifySkin.LIQUID_GLASS) glow.copy(alpha = glow.alpha * 0.65f) else Color.Transparent,
+                isDynamicAccentActive = true,
             )
         }
 

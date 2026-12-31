@@ -59,6 +59,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.mystify.android.core.computeDownloadCompletedPercent
+import com.mystify.android.core.OfflineArtworkStore
 import com.mystify.android.ui.components.DiscoverDeckGlassSkeleton
 import com.mystify.android.ui.components.FriendsGlassSkeleton
 import com.mystify.android.ui.components.MediaListGlassSkeleton
@@ -416,6 +417,18 @@ fun OfflineDownloadsScreen(
                                         scope.launch {
                                             OfflineDownloadWorker.cancel(context, pl.uri)
                                             MystifyNative.removeOfflinePlaylist(pl.uri)
+                                            runCatching {
+                                                val remaining = MystifyNative.listOfflineDownloads()
+                                                val keepUrls = mutableListOf<String>()
+                                                remaining.playlists.forEach { item ->
+                                                    val page = MystifyNative.getOfflinePlaylistTracks(item.uri)
+                                                    if (page.ok) {
+                                                        page.artUrl?.takeIf { it.isNotBlank() }?.let(keepUrls::add)
+                                                        page.tracks.forEach { t -> t.artUrl?.takeIf { it.isNotBlank() }?.let(keepUrls::add) }
+                                                    }
+                                                }
+                                                OfflineArtworkStore.pruneOrphans(context, keepUrls)
+                                            }
                                             reload()
                                         }
                                     },

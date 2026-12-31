@@ -975,8 +975,9 @@ fun MystifyIconButton(
     val resolvedTint = when {
         prominent -> colors.ink
         active -> activeTint ?: colors.accent
-        isModeToggle -> tint ?: colors.muted
-        else -> tint ?: colors.text
+        tint != null -> tint
+        isModeToggle -> if (colors.isDynamicAccentActive) lerp(colors.muted, colors.accent, 0.35f) else colors.muted
+        else -> if (colors.isDynamicAccentActive) lerp(colors.text, colors.accent, 0.38f) else colors.text
     }.let { if (enabled) it else it.copy(alpha = 0.4f) }
 
     val bgBrush = when {
@@ -1032,8 +1033,8 @@ fun MystifyIconButton(
         isGlass -> Brush.linearGradient(
             listOf(
                 Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.38f),
-                colors.tone(0.10f),
-                colors.accent.copy(alpha = 0.18f),
+                if (colors.isDynamicAccentActive) lerp(colors.tone(0.10f), colors.accent.copy(alpha = 0.42f), 0.55f) else colors.tone(0.10f),
+                colors.accent.copy(alpha = if (colors.isDynamicAccentActive) 0.46f else 0.18f),
             )
         )
         else -> null
@@ -1130,8 +1131,8 @@ fun MystifyPlayButton(
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val quality = LocalGlassQuality.current
     val density = LocalDensity.current
-    val bottomTint = remember(colors.playBg, isGlass) {
-        if (isGlass) lerp(colors.playBg, Color(0xFFD0C4FF), 0.25f) else colors.playBg
+    val bottomTint = remember(colors.playBg, colors.secondaryAccent, isGlass) {
+        if (isGlass) lerp(colors.playBg, colors.secondaryAccent, 0.25f) else colors.playBg
     }
 
     Box(
@@ -1271,7 +1272,7 @@ fun DownloadProgressRing(
                     when {
                         isDownloading -> Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.30f), colors.accent.copy(alpha = 0.14f)))
                         isPaused -> Brush.verticalGradient(listOf(colors.warning.copy(alpha = 0.30f), colors.warning.copy(alpha = 0.14f)))
-                        isDownloaded && !hasPendingSync -> Brush.verticalGradient(listOf(colors.success, colors.success.copy(alpha = 0.85f)))
+                        isDownloaded && !hasPendingSync -> Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.28f), colors.accent.copy(alpha = 0.16f)))
                         isDownloaded && hasPendingSync -> Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.32f), colors.accent.copy(alpha = 0.16f)))
                         isGlass -> Brush.verticalGradient(listOf(colors.tone(0.18f), colors.tone(0.06f)))
                         else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
@@ -1286,7 +1287,10 @@ fun DownloadProgressRing(
                     },
                     brush = when {
                         hasPendingSync -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), colors.accent))
-                        isDownloaded -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent))
+                        isDownloaded -> Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.62f), colors.accent.copy(alpha = 0.38f)))
+                        isGlass && colors.isDynamicAccentActive -> Brush.linearGradient(
+                            listOf(Color.White.copy(alpha = 0.42f), lerp(colors.tone(0.10f), colors.accent.copy(alpha = 0.48f), 0.55f))
+                        )
                         isGlass -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.36f), colors.tone(0.10f)))
                         else -> Brush.verticalGradient(listOf(colors.tone(0.18f), colors.tone(0.18f)))
                     },
@@ -1332,8 +1336,9 @@ fun DownloadProgressRing(
             val iconTint = when {
                 isDownloading -> colors.accent
                 isPaused -> colors.warning
-                isDownloaded && !hasPendingSync -> colors.ink
+                isDownloaded && !hasPendingSync -> colors.accent
                 isDownloaded && hasPendingSync -> colors.accent
+                colors.isDynamicAccentActive -> lerp(colors.text, colors.accent, 0.45f)
                 else -> colors.text
             }
             Icon(

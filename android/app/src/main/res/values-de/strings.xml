@@ -586,4 +586,15 @@
     <string name="wn_0911_auto_desc">Zuverlässige Wiederverbindung im Auto und kein Einfrieren nach Anrufen.</string>
     <string name="wn_0911_offline_title">Schwaches Netz &amp; Offline-Sprachen</string>
     <string name="wn_0911_offline_desc">Stabileres Streaming und saubere übersetzte Hinweise im Offline-Modus.</string>
+
+    <string name="wn_0912_glass_title">Klares Glas für Optionsmenüs</string>
+    <string name="wn_0912_glass_desc">Die 3-Punkt-Menüs zeigen wieder die klare Glasreflexion bei unverändert hoher Öffnungs- und Scrollgeschwindigkeit.</string>
+    <string name="wn_0912_accent_title">Vollständige dynamische Farben</string>
+    <string name="wn_0912_accent_desc">Schaltflächen, Symbole, Download-Ringe und Lieblingssongs-Verläufe passen sich jetzt app-weit an das aktuelle Songcover an.</string>
+    <string name="wn_0912_morph_title">Wassertropfen-Übergang im Player</string>
+    <string name="wn_0912_morph_desc">Das Wischen der Wiedergabeansicht gleitet jetzt proportional wie ein leuchtender Glastropfen über der Navigationsleiste.</string>
+    <string name="wn_0912_offline_art_title">Offline-Cover &amp; Sync-Korrektur</string>
+    <string name="wn_0912_offline_art_desc">Geladene Songs behalten ihre Cover auch offline in App, Benachrichtigungen und Android Auto; das Sync-Symbol erscheint offline nicht mehr fälschlich.</string>
+    <string name="wn_0912_volume_title">Gespeicherte Lautstärke</string>
+    <string name="wn_0912_volume_desc">Deine gewählte Lautstärke wird automatisch gespeichert und beim nächsten Start wiederhergestellt.</string>
 </resources>

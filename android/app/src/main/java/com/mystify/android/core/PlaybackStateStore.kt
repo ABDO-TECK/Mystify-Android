@@ -4,6 +4,12 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
+ * Clamps persisted user volume into `[0f, 1f]`, returning `0.8f` for non-finite values.
+ */
+fun clampPersistedVolume(volume: Float): Float =
+    if (volume.isFinite()) volume.coerceIn(0f, 1f) else PlaybackStateStore.DEFAULT_VOLUME
+
+/**
  * Persisted non-sensitive playback state allowing instant restoration of the last played
  * track, playlist context, position, shuffle, and repeat mode across full app restarts
  * and cold-starts from the Home Screen Widget.
@@ -41,7 +47,7 @@ data class SavedPlaybackState(
         .put("saved_at_ms", savedAtMs)
         .toString()
 
-    fun toPausedSnapshot(): PlayerSnapshot = PlayerSnapshot(
+    fun toPausedSnapshot(volume: Float = PlaybackStateStore.DEFAULT_VOLUME): PlayerSnapshot = PlayerSnapshot(
         hasTrack = true,
         nowPlaying = track,
         contextUri = contextUri,
@@ -51,6 +57,7 @@ data class SavedPlaybackState(
         audioLoading = false,
         positionMs = positionMs.coerceIn(0L, track.durationMs.coerceAtLeast(positionMs.coerceAtLeast(0L))),
         durationMs = track.durationMs.coerceAtLeast(0L),
+        volume = clampPersistedVolume(volume),
         shuffle = shuffle,
         repeat = if (repeat in setOf("off", "context", "track")) repeat else "off",
     )
@@ -96,11 +103,29 @@ data class SavedPlaybackState(
 object PlaybackStateStore {
     private const val PREFS_NAME = "mystify_playback_state"
     private const val KEY_STATE_JSON = "last_playback_json"
+    private const val KEY_VOLUME = "last_user_volume"
+    const val DEFAULT_VOLUME = 0.8f
 
     @Volatile
     private var lastSavedKey: String = ""
     @Volatile
     private var lastSavedPositionMs: Long = -1L
+
+    fun saveVolume(context: Context, volume: Float) {
+        val clamped = clampPersistedVolume(volume)
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putFloat(KEY_VOLUME, clamped)
+            .apply()
+    }
+
+    fun loadVolume(context: Context): Float {
+        val raw = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getFloat(KEY_VOLUME, DEFAULT_VOLUME)
+        return clampPersistedVolume(raw)
+    }
 
     fun shouldPersist(snapshot: PlayerSnapshot): Boolean =
         snapshot.hasTrack && snapshot.nowPlaying != null && snapshot.nowPlaying.uri.isNotBlank()
