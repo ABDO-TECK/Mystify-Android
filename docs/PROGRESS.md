@@ -1,24 +1,36 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.5 (`v0.9.5-beta.1` / `versionCode = 14`, `Pre-release`) — تحسين أداء Liquid Glass لـ 120fps، حفظ واستئناف آخر أغنية وقائمة، خفض الصوت بنعومة عند الإشعارات، Widget زجاجي مع Cold-Start، تسجيل دخول وتشغيل أوفلاين كامل، وSkeleton Loading زجاجي للـ Home ✅
-- **تغييرات مُتحقَّق منها على `main` (غير منشورة بعد):**
-  - **المرحلة 9.6** (توافق `v0.9.10`–`v0.9.12`) — Issues `#29`–`#32` مغلقة، CI أخضر 100% (Run `52870549632`، Commit `1025a4e`) ✅
-  - **المرحلة 9.7** (توافق `v0.10.0`) — Issues `#33`–`#35` مغلقة، CI أخضر 100% (Run `52872758145`، Commit `65b0258`) ✅
-  - **المرحلة 9.8** (إصلاح بصريات Liquid Glass وشريط التنقل السفلي والقطرة الممسوكة) — Issue `#36` مغلقة، CI أخضر 100% (Run `52875377016`، Commit `224e18d`) ✅
-  - **المرحلة 9.9** (Skeleton Loading مخصّص لكل الصفحات، مزامنة Desktop → Mobile عند بدء التشغيل، حفظ موضع الأغنية عند حذف الإشعار، تحسين تخطيط Home، وتحسين نتائج Search وإغلاق لوحة المفاتيح) — Issue `#37` مغلقة، CI أخضر 100% (Run `52880921332`، Commits `48cb2ca`, `4f85329`, `9a9a372`) ✅
-  - **بدون إصدار GitHub Release جديد أو Tag أو رفع `versionCode`** بناءً على طلب المستخدم.
+- **آخر إصدار منشور:** المرحلة 9.10 (`v0.9.6-beta.1` / `versionCode = 15`, `Pre-release`) — يشمل جميع تحسينات المراحل 9.6–9.10 (توافق `v0.9.10`–`v0.10.0`، إصلاح بصريات شريط التنقل السفلي، Skeleton Loading مخصّص لكل الصفحات، مزامنة Desktop → Mobile، حفظ الموضع عند حذف الإشعار، تحسين Home وSearch، تصدير ملفات الأغاني محلياً باختيار مجلد دائم، قوة الزجاج Low/Medium/High، زر إغلاق فيديو الأغنية، إصلاح قوائم الثلاث نقاط الزجاجية والانعكاس الحيّ، إيقاف/استئناف التحميلات بتقدّم 0% → 100%، زر السابقة في MiniPlayerBar، وضع أوفلاين حقيقي وإعادة اتصال تلقائية، فحص وتنبيه التحديث الفوري، ونافذة ما الجديد بعد التحديث) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52880921332`)
-- **حالة Release (آخر إصدار منشور `v0.9.5-beta.1`):** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
-  - `Mystify-Android-0.9.5-beta.1-release.apk` (**موقَّعة رسمياً** — `79.10 MiB`)
-  - `Mystify-Android-0.9.5-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.45 MiB`)
-  - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-release.delta` (`12.08 MiB` — **توفير 84.7%!**)
-  - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-debug.delta` (`2.82 MiB` — **توفير 96.7%!**)
+- **إصدار المرحلة 9.10 (`v0.9.6-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.6-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52887982015`)
+- **حالة Release (آخر إصدار منشور `v0.9.6-beta.1`):** ✅ منشور (Run `52889174630` — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.6-beta.1-release.apk` (**موقَّعة رسمياً** — `79.67 MiB`)
+  - `Mystify-Android-0.9.6-beta.1-debug.apk` (**موقَّعة رسمياً** — `86.14 MiB`)
+  - `Mystify-Android-0.9.5-beta.1-to-0.9.6-beta.1-release.delta` (`13.70 MiB` — **توفير 82.8%!**)
+  - `Mystify-Android-0.9.5-beta.1-to-0.9.6-beta.1-debug.delta` (`3.96 MiB` — **توفير 95.4%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.10 — Released (`v0.9.6-beta.1` / `versionCode = 15`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#38` مغلقة)
+- **CI:** Run `52887982015` ✅ (`Rust Core & Stress Tests` 2m14s + `Security & Policy Gates` 20s + `Android NDK + Compose Build, Lint & Stress Test` 6m16s — 102/102 اختبار JVM وضغط + Android Lint)
+- **Release:** Run `52889174630` ✅ — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.6-beta.1
+- **Commits:** `4a698c4`, `a7663d8`, `27bc506`
+- **ما تم إنجازه:**
+  - **تصدير ملفات الأغاني المحلية ومجلد الحفظ الدائم:** إنشاء `LocalExportManager.kt` مع اختيار مجلد دائم عبر SAF (`OpenDocumentTree` + صلاحية دائمة) أو `Music/Mystify` الافتراضي (`MediaStore`)، مع منتقي المجلد في `Settings → Storage` وزر حفظ في قائمة الثلاث نقاط وشاشة `StageScreen`.
+  - **التحكم في قوة الزجاج (`High / Medium / Low`):** تحديث `GlassQuality` في `LiquidBackdrop.kt` و`LiquidGlass.kt` و`NavigationChrome.kt` و`LiquidGlassButtons.kt` و`LiquidGlassControls.kt` لتعطيل شيدر AGSL كلياً عند اختيار `Low` لتوفير أعلى سلاسة للأجهزة الضعيفة.
+  - **زر سريع لإغلاق فيديو الأغنية + إعداد دائم:** إضافة زر `Videocam / VideocamOff` في `StageScreen.kt` مرتبط بإعداد `canvas_enabled` المحفوظ تلقائياً.
+  - **إصلاح قوائم الثلاث نقاط الزجاجية والانزلاق للأسفل:** ضبط `LocalInsideContentBackdrop provides false` داخل `LiquidOverlayLayer`، واستخدام `REGULAR` preset مع تتبّع حيّ لموضع `LayoutCoordinates.positionInWindow()`، وإضافة `triggerAnimatedDismiss()` للانزلاق السلس للأسفل عند الضغط بالخارج أو السحب أو الرجوع.
+  - **إيقاف واستئناف التحميلات أوفلاين + تصحيح نسبة التقدّم (`0% → 100%`):** إضافة `PAUSED` و`PausedDownloadStore` في `OfflineDownloadWorker.kt`، ودالة `computeDownloadCompletedPercent`، وتحديث `DownloadProgressRing` و`CollectionActionSheet` و`DetailScreens` و`Phase7Screens` (Downloads).
+  - **زر الأغنية السابقة وتطوير أزرار Liquid Glass:** إضافة `SkipPrevious` في `MiniPlayerBar.kt` وترقية أزرار `StageScreen` و`DetailScreens` و`MiniPlayerBar` بانعكاسات لمّاعة وحالات `active` متوهجة.
+  - **وضع أوفلاين حقيقي وإعادة اتصال تلقائية فورية:** إنشاء `NetworkMonitor.kt` وتطبيقه على `MainActivity.kt` و`HomeScreen.kt` و`LibraryScreen.kt` لإظهار المحتوى الجاهز بدون إنترنت فقط وإعادة التحميل تلقائياً فور عودة الاتصال.
+  - **التنبيه الفوري للتحديث ونافذة ما الجديد بعد التحديث:** إضافة `UpdateExperiencePolicy` و`UpdateExperiencePrefs` في `AppUpdater.kt` ونافذة `WhatsNewDialog.kt` في `MainActivity.kt`.
+  - **الاختبارات:** إضافة `Phase9_10Release096Test.kt` (متضمناً اختبار ضغط `10,000` خطوة للتقدّم التصاعدي وحرّاس المصدر).
 
 ---
 
