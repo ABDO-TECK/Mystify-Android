@@ -1,18 +1,46 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **المرحلة المكتملة:** المرحلة 9.5 (`v0.9.5-beta.1` — تحسين أداء Liquid Glass لـ 120fps، حفظ واستئناف آخر أغنية وقائمة، خفض الصوت بنعومة عند الإشعارات، Widget زجاجي يبدأ التشغيل حتى عند إغلاق التطبيق، تسجيل دخول وتشغيل أوفلاين كامل، وفتح فوري مع Skeleton Loading زجاجي للـ Home) ✅
+- **آخر إصدار منشور:** المرحلة 9.5 (`v0.9.5-beta.1` / `versionCode = 14`, `Pre-release`) — تحسين أداء Liquid Glass لـ 120fps، حفظ واستئناف آخر أغنية وقائمة، خفض الصوت بنعومة عند الإشعارات، Widget زجاجي مع Cold-Start، تسجيل دخول وتشغيل أوفلاين كامل، وSkeleton Loading زجاجي للـ Home ✅
+- **تغييرات مُتحقَّق منها على `main` (غير منشورة بعد):** المرحلة 9.6 (توافق Mystify الأصلية `v0.9.10`–`v0.9.12` مكيّفاً للهاتف) — Issues `#29`–`#32` مغلقة، CI أخضر 100% (Run `52870549632`، Commit `1025a4e`)، **بدون إصدار GitHub Release جديد أو Tag أو رفع `versionCode`** بناءً على طلب المستخدم.
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (`Pre-release`)
-- **حالة CI:** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m15s + `Security & Policy Gates` 23s + `Android NDK + Compose Build, Lint & Stress Test` 5m19s — Run `52767337793`)
-- **حالة Release:** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52870549632`)
+- **حالة Release (آخر إصدار منشور `v0.9.5-beta.1`):** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
   - `Mystify-Android-0.9.5-beta.1-release.apk` (**موقَّعة رسمياً** — `79.10 MiB`)
   - `Mystify-Android-0.9.5-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.45 MiB`)
   - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-release.delta` (`12.08 MiB` — **توفير 84.7%!**)
   - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-debug.delta` (`2.82 MiB` — **توفير 96.7%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.6 — Staged on `main` (Unpublished — Upstream `v0.9.10`–`v0.9.12` Parity)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issues `#29`, `#30`, `#31`, `#32` مغلقة) — **بانتظار الإصدار القادم** (لم يُنشأ Release أو Tag؛ النسخة ما زالت `0.9.5-beta.1` / `versionCode = 14`)
+- **خط الأساس السابق من Mystify الأصلي:** تم تأكيد أن آخر تحديث أصلي منقول مسبقاً هو **`v0.9.9`** (Commit `41c9ea9`).
+- **CI:** Run `52870549632` ✅ (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — 82/82 اختبار JVM/ضغط + Android Lint Security)
+- **Commits:** `7af4c2b`, `6168de2`, `b1881e4`, `1025a4e`
+- **ما تم نقله وتكييفه للهاتف من `v0.9.10`–`v0.9.12`:**
+  - **نواة Rust والصوت والاتصال (`#29`):**
+    - `soap.rs`: فرض حد `MAX_XML_BYTES` (`1 MiB`) عبر `read_bounded_xml` لحماية محلّل UPnP/DLNA XML.
+    - `client.rs` & `spclient.rs` & `loader.rs`: تحليل `Retry-After` (`1..=120s`) وإعادة محاولة واحدة لـ HTTP `429` (عدا `/playplay/` وعند `wait <= 15s`)، ورفع تبريد الترخيص إلى `45s`، وتخطي التحميل المسبق في الخلفية أثناء التبريد.
+    - `local.rs` & `local_files.rs` & `catalog.rs`: حفظ وسوم الملفات المحلية حتى عند غياب `n_frames`، إصلاح مدة روابط الملفات المحلية القصيرة (PR `#130`)، أولوية `local_artist` في حلقات الملفات المحلية المستوردة، ودعم `Episode`/`Chapter` داخل قوائم التشغيل عبر `parse_playlist_episode`.
+    - `playback.rs` & `engine.rs` & `queue.rs` & `listening.rs` & `audio_bridge.rs`: إضافة `crossfade_now` للانتقال الفوري بالـ Crossfade عند التخطي اليدوي (`SetManualCrossfade`)، دعم المسارات المخفية (`SetHiddenTracks`) وحارس `RepeatMode::Context`، تخطي انتظار `120ms` عند فقدان المخرج تلقائياً، وتراجع تصاعدي `60/250/750ms` عند تكرار انقطاع الإخراج.
+    - `cast_connect_bridge.rs`: خفض كاش أجهزة Connect إلى `5s` وإضافة `merge_connect_devices` لدمج مكبرات Web API الخاملة مع الحفاظ على `is_active`.
+  - **التشغيل والأغلفة والتحديثات (`#30`):**
+    - `AudioStudioModels.kt` & `AudioStudioSheet.kt`: مفتاح **تداخل الصوت عند التخطي اليدوي** (عندما يكون Crossfade > 0) ومقاطع الأغنية (**A–B Loop**: بداية A / نهاية B / تكرار / مسح).
+    - `ArtworkDownloader.kt` & `StageScreen.kt`: نافذة معاينة الغلاف الزجاجية (**Artwork Lightbox**) مع حفظ الغلاف (HTTPS فقط، حظر localhost/IPs خاصة/userInfo، مهلة `10s` وحد `15 MiB`، تحقق magic bytes لـ JPEG/PNG/WEBP، `MediaStore` على API 29+ و`FileProvider` على API 26–28).
+    - `MainActivity.kt`: إعادة فحص وجود إصدار Beta أحدث عند الضغط على تحميل داخل نافذة التحديث باستخدام `UpdatePolicy.parseSemVer` للانتقال مباشرةً لأحدث نسخة.
+  - **المظهر والمرئيات (`#31`):**
+    - `CssThemeEngine.kt`: إضافة ثيمَي **`Adwaita`** و**`Adwaita Light`** (إجمالي `14` ثيماً في المعرض).
+    - `SpectrumVisualizer.kt`: دعم 4 أشكال (`BARS`, `WAVE`, `MIRROR`, `RING`) × 4 لوحات ألوان (`COVER`, `WHITE`, `RAINBOW`, `SUNSET`).
+    - `MiniPlayerBar.kt` & `StageScreen.kt` & `Phase8Screens.kt`: نطاق اللون الديناميكي (`التطبيق بالكامل` / `المشغّل فقط`)، شكل الغلاف (`دائري الحواف` / `دائرة`)، وغلاف يساري ممتد بالكامل في نمط Liquid Glass الدائري الحواف.
+  - **المكتبة والملفات المحلية والإحصاءات (`#32`):**
+    - `PlaylistTools.kt` & `DetailScreens.kt`: تدوير فرز ثلاثي الحالات (`تصاعدي → تنازلي → افتراضي`).
+    - `Phase7Models.kt` & `Phase7Screens.kt`: تبويب **مقترح لك (`FOR_YOU`)** للملفات المحلية (`buildLocalForYouMixes`)، ومخططات الإحصاءات (`آخر 7 أيام` مع خط المتوسط، `أوقات الاستماع` بدوائر تناسبية، `أيام الأسبوع` بأعمدة)، وزر **أفضل 5 / أفضل 10**.
+    - إضافة اختبارات `Phase9_6Upstream0912ParityTest.kt` (8 اختبارات بينها اختبار ضغط `10,000` دورة) وتحديث اختبارَي `catalog.rs` و`Phase8ModelsTest.kt`.
 
 ---
 
