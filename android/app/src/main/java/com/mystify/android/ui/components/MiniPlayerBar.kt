@@ -178,6 +178,7 @@ fun MiniPlayerBar(
                 } else {
                     val coverShape = when {
                         coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
+                        coverShapeStyle == CoverShapeStyle.SQUARE -> RoundedCornerShape(0.dp)
                         isGlass -> SquircleShape(10.dp)
                         else -> RoundedCornerShape(6.dp)
                     }

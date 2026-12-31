@@ -9,6 +9,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.CrashReporter
+import com.mystify.android.core.clampCoverCacheLimitMb
 
 /**
  * Application entry point configuring crash reporting, temp-file pruning, memory trimming,
@@ -29,19 +30,23 @@ class MystifyApplication : Application(), ImageLoaderFactory {
         }
     }
 
-    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .memoryCache {
-            MemoryCache.Builder(this)
-                .maxSizePercent(0.20)
-                .build()
-        }
-        .diskCache {
-            DiskCache.Builder()
-                .directory(cacheDir.resolve("cover_cache"))
-                .maxSizeBytes(100L * 1024L * 1024L)
-                .build()
-        }
-        .crossfade(true)
-        .respectCacheHeaders(false)
-        .build()
+    override fun newImageLoader(): ImageLoader {
+        val prefs = getSharedPreferences("mystify_prefs", MODE_PRIVATE)
+        val limitMb = clampCoverCacheLimitMb(prefs.getInt("cover_cache_limit_mb", 100))
+        return ImageLoader.Builder(this)
+            .memoryCache {
+                MemoryCache.Builder(this)
+                    .maxSizePercent(0.20)
+                    .build()
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("cover_cache"))
+                    .maxSizeBytes(limitMb * 1024L * 1024L)
+                    .build()
+            }
+            .crossfade(true)
+            .respectCacheHeaders(false)
+            .build()
+    }
 }

@@ -2,7 +2,10 @@ package com.mystify.android.ui.screens
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +43,10 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Language
@@ -101,13 +107,22 @@ import com.mystify.android.core.VisualizerPalette
 import com.mystify.android.core.VisualizerStyle
 import com.mystify.android.core.CrashReportEntry
 import com.mystify.android.core.CrashReporter
+import com.mystify.android.core.COVER_CACHE_LIMIT_OPTIONS_MB
+import com.mystify.android.core.ExtensionLogEntry
+import com.mystify.android.core.ExtensionLogLevel
 import com.mystify.android.core.JamSessionInfo
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.MystifyPlugin
+import com.mystify.android.core.StorageBreakdown
+import com.mystify.android.core.StorageCacheManager
 import com.mystify.android.core.UpnpDeviceInfo
+import com.mystify.android.core.fetchRemoteStyleFromUrl
+import com.mystify.android.core.formatBytesReadable
 import com.mystify.android.core.mergeActivePluginCss
+import com.mystify.android.core.parseRemoteCssMetadata
 import com.mystify.android.playback.StatsCardRenderer
 import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.GlassQuality
 import com.mystify.android.ui.components.LiquidGlassModal
 import com.mystify.android.ui.components.LiquidGlassSegmented
 import com.mystify.android.ui.components.LiquidGlassSlider
@@ -124,8 +139,14 @@ import com.mystify.android.ui.theme.MystifyPalette
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
+import com.mystify.android.ui.theme.ThemeSettingKind
+import com.mystify.android.ui.theme.applyThemeSchemeAndSettings
 import com.mystify.android.ui.theme.exportPaletteToCss
 import com.mystify.android.ui.theme.parseCssTheme
+import com.mystify.android.ui.theme.parseThemeSchemes
+import com.mystify.android.ui.theme.parseThemeSettings
+import com.mystify.android.ui.theme.wcagContrastGrade
+import com.mystify.android.ui.theme.wcagContrastRatio
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
@@ -875,14 +896,45 @@ fun ThemeStudioScreen(
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var cssDraft by remember(customCss) { mutableStateOf(customCss) }
+    var themeUrl by remember { mutableStateOf("") }
+    var installingTheme by remember { mutableStateOf(false) }
+    var selectedSchemeName by remember { mutableStateOf<String?>(null) }
+    var settingOverrides by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val parsedPreview = remember(cssDraft) { parseCssTheme(cssDraft) }
+    val schemes = remember(cssDraft) { parseThemeSchemes(cssDraft) }
+    val themeSettings = remember(cssDraft) { parseThemeSettings(cssDraft) }
+    val contrastRatio = remember(colors.text, colors.panel) { wcagContrastRatio(colors.text, colors.panel) }
+    val contrastGrade = remember(contrastRatio) { wcagContrastGrade(contrastRatio) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Phase8TopBar(
             title = stringResource(R.string.p8_theme_studio_title),
             subtitle = stringResource(R.string.p8_theme_studio_subtitle),
             onBack = onBack,
+            trailing = {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (contrastRatio >= 4.5f) colors.success.copy(alpha = 0.18f)
+                            else colors.danger.copy(alpha = 0.18f)
+                        )
+                        .border(
+                            1.dp,
+                            if (contrastRatio >= 4.5f) colors.success.copy(alpha = 0.5f) else colors.danger.copy(alpha = 0.5f),
+                            CircleShape,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%.1f:1 · %s", contrastRatio, contrastGrade),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (contrastRatio >= 4.5f) colors.success else colors.danger,
+                    )
+                }
+            },
         )
 
         Column(
@@ -1005,6 +1057,164 @@ fun ThemeStudioScreen(
                 }
             }
 
+            // Install theme from HTTPS URL + @scheme switcher + @setting controls
+            LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionHeading(Icons.Rounded.Code, stringResource(R.string.p97_install_from_url))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LiquidGlassTextField(
+                            value = themeUrl,
+                            onValueChange = { themeUrl = it },
+                            placeholder = "https://…/theme.css",
+                            modifier = Modifier.weight(1f),
+                        )
+                        val installedMsg = stringResource(R.string.p97_style_installed)
+                        val installErrMsg = stringResource(R.string.p97_style_install_failed)
+                        MystifyGlassButton(
+                            label = if (installingTheme) "…" else stringResource(R.string.p97_install_btn),
+                            enabled = !installingTheme && themeUrl.isNotBlank(),
+                            style = GlassButtonStyle.Prominent,
+                            minHeight = 42.dp,
+                            onClick = {
+                                val target = themeUrl.trim()
+                                installingTheme = true
+                                scope.launch {
+                                    val res = fetchRemoteStyleFromUrl(target)
+                                    installingTheme = false
+                                    res.onSuccess { fetched ->
+                                        cssDraft = fetched
+                                        selectedSchemeName = null
+                                        settingOverrides = emptyMap()
+                                        onApplyCss(fetched)
+                                        themeUrl = ""
+                                        onShowMessage(installedMsg)
+                                    }.onFailure { err ->
+                                        onShowMessage("$installErrMsg: ${err.message ?: ""}".trim())
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    if (schemes.size >= 2) {
+                        Text(
+                            text = stringResource(R.string.p97_color_schemes),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.muted,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            schemes.forEach { scheme ->
+                                StudioChip(
+                                    label = scheme.name,
+                                    selected = selectedSchemeName == scheme.name,
+                                    onClick = {
+                                        selectedSchemeName = scheme.name
+                                        onApplyCss(applyThemeSchemeAndSettings(cssDraft, scheme, settingOverrides))
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    if (themeSettings.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.p97_theme_controls),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.muted,
+                        )
+                        themeSettings.forEach { setting ->
+                            val activeScheme = schemes.firstOrNull { it.name == selectedSchemeName }
+                            when (val kind = setting.kind) {
+                                is ThemeSettingKind.Slider -> {
+                                    val cur = settingOverrides[setting.key]
+                                        ?.removeSuffix(kind.unit)
+                                        ?.toFloatOrNull()
+                                        ?: kind.defaultValue
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(setting.label, style = MaterialTheme.typography.bodySmall, color = colors.text)
+                                            Text("${cur.toInt()}${kind.unit}", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                        }
+                                        LiquidGlassSlider(
+                                            value = cur,
+                                            valueRange = kind.min..kind.max,
+                                            onValueChange = { v ->
+                                                val nextMap = settingOverrides + (setting.key to "${v.toInt()}${kind.unit}")
+                                                settingOverrides = nextMap
+                                                onApplyCss(applyThemeSchemeAndSettings(cssDraft, activeScheme, nextMap))
+                                            },
+                                            scale = 0.82f,
+                                        )
+                                    }
+                                }
+                                is ThemeSettingKind.Toggle -> {
+                                    val cur = settingOverrides[setting.key]?.let { it == "1" || it == "true" } ?: kind.defaultValue
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(setting.label, style = MaterialTheme.typography.bodySmall, color = colors.text)
+                                        LiquidGlassToggle(
+                                            checked = cur,
+                                            onCheckedChange = { on ->
+                                                val nextMap = settingOverrides + (setting.key to if (on) "1" else "0")
+                                                settingOverrides = nextMap
+                                                onApplyCss(applyThemeSchemeAndSettings(cssDraft, activeScheme, nextMap))
+                                            },
+                                        )
+                                    }
+                                }
+                                is ThemeSettingKind.ColorPick -> {
+                                    val swatches = listOf(kind.defaultHex, "#35E6FF", "#1ED760", "#FFC27A", "#FF6B9E", "#B388FF").distinct()
+                                    val cur = settingOverrides[setting.key] ?: kind.defaultHex
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(setting.label, style = MaterialTheme.typography.bodySmall, color = colors.text)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            swatches.forEach { hex ->
+                                                val swatchColor = com.mystify.android.ui.theme.parseCssColor(hex) ?: colors.accent
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(swatchColor)
+                                                        .border(
+                                                            width = if (cur.equals(hex, ignoreCase = true)) 2.dp else 1.dp,
+                                                            color = if (cur.equals(hex, ignoreCase = true)) colors.text else Color.Transparent,
+                                                            shape = CircleShape,
+                                                        )
+                                                        .clickable {
+                                                            val nextMap = settingOverrides + (setting.key to hex)
+                                                            settingOverrides = nextMap
+                                                            onApplyCss(applyThemeSchemeAndSettings(cssDraft, activeScheme, nextMap))
+                                                        },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Inline Custom CSS Editor
             LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1119,9 +1329,29 @@ fun PluginsScreen(
     onDeletePlugin: (String) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var installUrl by remember { mutableStateOf("") }
+    var installing by remember { mutableStateOf(false) }
+    var consoleExpanded by remember { mutableStateOf(false) }
+    var consoleLogs by remember {
+        mutableStateOf(
+            listOf(
+                ExtensionLogEntry(
+                    timestampMs = System.currentTimeMillis(),
+                    level = ExtensionLogLevel.INFO,
+                    source = "extensions",
+                    message = "Loaded ${plugins.count { it.enabled }} active extension(s).",
+                )
+            )
+        )
+    }
     val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val mergedCss = remember(plugins, currentHour) { mergeActivePluginCss(plugins, currentHour) }
+
+    fun appendLog(level: ExtensionLogLevel, source: String, message: String) {
+        consoleLogs = (consoleLogs + ExtensionLogEntry(System.currentTimeMillis(), level, source, message)).takeLast(40)
+    }
 
     if (showAddDialog) {
         var name by remember { mutableStateOf("") }
@@ -1220,6 +1450,59 @@ fun PluginsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            item(key = "install_url") {
+                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LiquidGlassTextField(
+                            value = installUrl,
+                            onValueChange = { installUrl = it },
+                            placeholder = "https://…/extension.css",
+                            modifier = Modifier.weight(1f),
+                        )
+                        MystifyGlassButton(
+                            label = if (installing) "…" else stringResource(R.string.p97_install_btn),
+                            enabled = !installing && installUrl.isNotBlank(),
+                            style = GlassButtonStyle.Prominent,
+                            minHeight = 42.dp,
+                            onClick = {
+                                val target = installUrl.trim()
+                                installing = true
+                                scope.launch {
+                                    val res = fetchRemoteStyleFromUrl(target)
+                                    installing = false
+                                    res.onSuccess { fetched ->
+                                        val fallback = target.substringAfterLast('/').substringBefore('?').removeSuffix(".css")
+                                        val (name, author, desc) = parseRemoteCssMetadata(fetched, fallback)
+                                        val slug = name.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "-") + "-${System.currentTimeMillis() % 10000}"
+                                        onAddPlugin(
+                                            MystifyPlugin(
+                                                id = slug,
+                                                name = name,
+                                                version = "1.0.0",
+                                                author = author,
+                                                description = desc.ifEmpty { "Installed from HTTPS link" },
+                                                enabled = true,
+                                                builtIn = false,
+                                                cssHook = fetched,
+                                            )
+                                        )
+                                        installUrl = ""
+                                        appendLog(ExtensionLogLevel.INFO, name, "Installed (${fetched.length} chars)")
+                                    }.onFailure { err ->
+                                        appendLog(ExtensionLogLevel.ERROR, "installer", err.message ?: "Install failed")
+                                        consoleExpanded = true
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
             items(plugins, key = { it.id }) { plugin ->
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1290,6 +1573,81 @@ fun PluginsScreen(
                     }
                 }
             }
+
+            item(key = "console_inspector") {
+                CollapsibleSettingsSection(
+                    icon = Icons.Rounded.Code,
+                    title = stringResource(R.string.p97_console_title, consoleLogs.size),
+                    initiallyExpanded = consoleExpanded,
+                    forceExpanded = consoleExpanded,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.p97_console_hooks, plugins.count { it.enabled }),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.p97_reload),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.accent,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        appendLog(
+                                            ExtensionLogLevel.INFO,
+                                            "inspector",
+                                            "Reloaded ${plugins.count { it.enabled }} active extension(s) · ${mergedCss.length} chars",
+                                        )
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.p96_clear_section),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.danger,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { consoleLogs = emptyList() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    if (consoleLogs.isEmpty()) {
+                        Text(stringResource(R.string.p97_console_empty), style = MaterialTheme.typography.bodySmall, color = colors.faint)
+                    } else {
+                        consoleLogs.takeLast(12).reversed().forEach { entry ->
+                            val badgeColor = when (entry.level) {
+                                ExtensionLogLevel.INFO -> colors.accent
+                                ExtensionLogLevel.WARN -> Color(0xFFFFC27A)
+                                ExtensionLogLevel.ERROR -> colors.danger
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text(
+                                    text = "[${entry.level.name}]",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = badgeColor,
+                                )
+                                Text(
+                                    text = "${entry.source}: ${entry.message}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = colors.text,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1301,14 +1659,58 @@ private enum class SettingsTab(val labelRes: Int) {
     ALL(R.string.filter_all),
     APPEARANCE(R.string.p8_tab_appearance),
     AUDIO(R.string.p8_tab_audio),
+    STORAGE(R.string.p97_tab_storage),
     CONNECTIONS(R.string.p94_tab_connections),
     LANGUAGE(R.string.p8_tab_language),
     ABOUT(R.string.p94_tab_about),
 }
 
 @Composable
+private fun CollapsibleSettingsSection(
+    icon: ImageVector,
+    title: String,
+    initiallyExpanded: Boolean = true,
+    forceExpanded: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    val isOpen = forceExpanded || expanded
+    LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !isOpen },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                SectionHeading(icon, title)
+                Icon(
+                    imageVector = if (isOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = colors.muted,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            AnimatedVisibility(
+                visible = isOpen,
+                enter = expandVertically(),
+                exit = shrinkVertically(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingsHubScreen(
     activeSkin: MystifySkin,
+    glassQuality: GlassQuality = GlassQuality.HIGH,
+    coverCacheLimitMb: Int = 100,
     audioQuality: AudioQualityOption,
     dynamicAccentEnabled: Boolean,
     dynamicAccentScope: DynamicAccentScope = DynamicAccentScope.WHOLE_APP,
@@ -1324,6 +1726,8 @@ fun SettingsHubScreen(
     bottomPadding: Dp,
     onBack: () -> Unit,
     onSkinChange: (MystifySkin) -> Unit,
+    onGlassQualityChange: (GlassQuality) -> Unit = {},
+    onCoverCacheLimitChange: (Int) -> Unit = {},
     onSelectQuality: (AudioQualityOption) -> Unit,
     onOpenThemeStudio: () -> Unit,
     onOpenCast: () -> Unit,
@@ -1520,80 +1924,171 @@ fun SettingsHubScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Appearance
-            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery accent color dynamic canvas glass appearance flat style")) {
-                LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SectionHeading(Icons.Rounded.Palette, stringResource(R.string.p8_tab_appearance))
-                        LiquidGlassSegmented(
-                            options = listOf(
-                                stringResource(R.string.skin_liquid_glass),
-                                stringResource(R.string.skin_mystify_flat),
-                            ),
-                            selectedIndex = if (activeSkin == MystifySkin.LIQUID_GLASS) 0 else 1,
-                            onSelect = { idx ->
-                                onSkinChange(if (idx == 0) MystifySkin.LIQUID_GLASS else MystifySkin.MYSTIFY_FLAT)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        LauncherRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = stringResource(R.string.p8_theme_studio_title),
-                            subtitle = stringResource(R.string.p8_theme_studio_subtitle),
-                            onClick = onOpenThemeStudio,
-                        )
-                        ToggleSettingRow(
-                            icon = Icons.Rounded.ColorLens,
-                            title = stringResource(R.string.dynamic_accent_title),
-                            subtitle = stringResource(R.string.dynamic_accent_desc),
-                            checked = dynamicAccentEnabled,
-                            onCheckedChange = onDynamicAccentChange,
-                        )
-                        if (dynamicAccentEnabled) {
-                            Text(
-                                text = stringResource(R.string.p96_accent_scope_title),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.muted,
-                            )
-                            LiquidGlassSegmented(
-                                options = listOf(
-                                    stringResource(R.string.p96_accent_whole_app),
-                                    stringResource(R.string.p96_accent_now_playing),
-                                ),
-                                selectedIndex = if (dynamicAccentScope == DynamicAccentScope.WHOLE_APP) 0 else 1,
-                                onSelect = { idx ->
-                                    onDynamicAccentScopeChange(
-                                        if (idx == 0) DynamicAccentScope.WHOLE_APP else DynamicAccentScope.NOW_PLAYING_ONLY
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery accent color dynamic canvas glass appearance flat style quality square cover")) {
+                CollapsibleSettingsSection(
+                    icon = Icons.Rounded.Palette,
+                    title = stringResource(R.string.p8_tab_appearance),
+                    initiallyExpanded = true,
+                    forceExpanded = q.isNotEmpty() || selectedTab == SettingsTab.APPEARANCE,
+                ) {
+                    LiquidGlassSegmented(
+                        options = listOf(
+                            stringResource(R.string.skin_liquid_glass),
+                            stringResource(R.string.skin_mystify_flat),
+                        ),
+                        selectedIndex = if (activeSkin == MystifySkin.LIQUID_GLASS) 0 else 1,
+                        onSelect = { idx ->
+                            onSkinChange(if (idx == 0) MystifySkin.LIQUID_GLASS else MystifySkin.MYSTIFY_FLAT)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(R.string.p97_visual_quality_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    LiquidGlassSegmented(
+                        options = listOf(
+                            stringResource(R.string.p97_quality_high),
+                            stringResource(R.string.p97_quality_reduced),
+                            stringResource(R.string.p97_quality_low),
+                        ),
+                        selectedIndex = GlassQuality.entries.indexOf(glassQuality).coerceAtLeast(0),
+                        onSelect = { idx -> onGlassQualityChange(GlassQuality.entries[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    LauncherRow(
+                        icon = Icons.Rounded.AutoAwesome,
+                        title = stringResource(R.string.p8_theme_studio_title),
+                        subtitle = stringResource(R.string.p8_theme_studio_subtitle),
+                        onClick = onOpenThemeStudio,
+                    )
+                    ToggleSettingRow(
+                        icon = Icons.Rounded.ColorLens,
+                        title = stringResource(R.string.dynamic_accent_title),
+                        subtitle = stringResource(R.string.dynamic_accent_desc),
+                        checked = dynamicAccentEnabled,
+                        onCheckedChange = onDynamicAccentChange,
+                    )
+                    if (dynamicAccentEnabled) {
                         Text(
-                            text = stringResource(R.string.p96_cover_shape_title),
+                            text = stringResource(R.string.p96_accent_scope_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.muted,
                         )
                         LiquidGlassSegmented(
                             options = listOf(
-                                stringResource(R.string.p96_cover_rounded),
-                                stringResource(R.string.p96_cover_circle),
+                                stringResource(R.string.p96_accent_whole_app),
+                                stringResource(R.string.p96_accent_now_playing),
                             ),
-                            selectedIndex = if (coverShapeStyle == CoverShapeStyle.ROUNDED) 0 else 1,
+                            selectedIndex = if (dynamicAccentScope == DynamicAccentScope.WHOLE_APP) 0 else 1,
                             onSelect = { idx ->
-                                onCoverShapeStyleChange(
-                                    if (idx == 0) CoverShapeStyle.ROUNDED else CoverShapeStyle.CIRCLE
+                                onDynamicAccentScopeChange(
+                                    if (idx == 0) DynamicAccentScope.WHOLE_APP else DynamicAccentScope.NOW_PLAYING_ONLY
                                 )
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        ToggleSettingRow(
-                            icon = Icons.Rounded.Movie,
-                            title = stringResource(R.string.canvas_toggle_title),
-                            subtitle = stringResource(R.string.canvas_toggle_desc),
-                            checked = canvasEnabled,
-                            onCheckedChange = onCanvasChange,
-                        )
                     }
+                    Text(
+                        text = stringResource(R.string.p96_cover_shape_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    LiquidGlassSegmented(
+                        options = listOf(
+                            stringResource(R.string.p96_cover_rounded),
+                            stringResource(R.string.p97_cover_square),
+                            stringResource(R.string.p96_cover_circle),
+                        ),
+                        selectedIndex = CoverShapeStyle.entries.indexOf(coverShapeStyle).coerceAtLeast(0),
+                        onSelect = { idx -> onCoverShapeStyleChange(CoverShapeStyle.entries[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    ToggleSettingRow(
+                        icon = Icons.Rounded.Movie,
+                        title = stringResource(R.string.canvas_toggle_title),
+                        subtitle = stringResource(R.string.canvas_toggle_desc),
+                        checked = canvasEnabled,
+                        onCheckedChange = onCanvasChange,
+                    )
+                }
+            }
+
+            // Storage & Cache
+            if (showSection(SettingsTab.STORAGE, "storage cache clear audio covers pages downloads history limit space")) {
+                val storageScope = rememberCoroutineScope()
+                var storage by remember { mutableStateOf(StorageBreakdown()) }
+                val clearedMsg = stringResource(R.string.p97_cache_cleared)
+                LaunchedEffect(Unit) {
+                    storage = StorageCacheManager.breakdown(context)
+                }
+                CollapsibleSettingsSection(
+                    icon = Icons.Rounded.FolderOpen,
+                    title = stringResource(R.string.p97_tab_storage),
+                    initiallyExpanded = false,
+                    forceExpanded = q.isNotEmpty() || selectedTab == SettingsTab.STORAGE,
+                ) {
+                    StorageCacheRow(
+                        label = stringResource(R.string.p97_cache_audio),
+                        sizeText = formatBytesReadable(storage.audioBytes),
+                        clearLabel = stringResource(R.string.p96_clear_section),
+                        onClear = {
+                            storageScope.launch {
+                                StorageCacheManager.clearAudio(context)
+                                storage = StorageCacheManager.breakdown(context)
+                                onShowMessage(clearedMsg)
+                            }
+                        },
+                    )
+                    StorageCacheRow(
+                        label = stringResource(R.string.p97_cache_covers),
+                        sizeText = formatBytesReadable(storage.coverBytes),
+                        clearLabel = stringResource(R.string.p96_clear_section),
+                        onClear = {
+                            storageScope.launch {
+                                StorageCacheManager.clearCovers(context)
+                                storage = StorageCacheManager.breakdown(context)
+                                onShowMessage(clearedMsg)
+                            }
+                        },
+                    )
+                    StorageCacheRow(
+                        label = stringResource(R.string.p97_cache_pages),
+                        sizeText = formatBytesReadable(storage.pageBytes),
+                        clearLabel = stringResource(R.string.p96_clear_section),
+                        onClear = {
+                            storageScope.launch {
+                                StorageCacheManager.clearPages(context)
+                                storage = StorageCacheManager.breakdown(context)
+                                onShowMessage(clearedMsg)
+                            }
+                        },
+                    )
+                    InfoPairRow(
+                        icon = Icons.Rounded.Memory,
+                        label = stringResource(R.string.p97_storage_downloads),
+                        value = formatBytesReadable(storage.downloadsBytes),
+                        valueColor = colors.muted,
+                    )
+                    InfoPairRow(
+                        icon = Icons.Rounded.Memory,
+                        label = stringResource(R.string.p97_storage_history),
+                        value = formatBytesReadable(storage.historyBytes),
+                        valueColor = colors.muted,
+                    )
+                    Text(
+                        text = stringResource(R.string.p97_cover_limit_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    val limitIdx = COVER_CACHE_LIMIT_OPTIONS_MB.indexOf(coverCacheLimitMb).takeIf { it >= 0 } ?: 1
+                    LiquidGlassSegmented(
+                        options = COVER_CACHE_LIMIT_OPTIONS_MB.map { "$it MB" },
+                        selectedIndex = limitIdx,
+                        onSelect = { idx -> onCoverCacheLimitChange(COVER_CACHE_LIMIT_OPTIONS_MB[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
 
@@ -1777,6 +2272,36 @@ private fun SectionHeading(icon: ImageVector, title: String) {
     ) {
         Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, color = colors.text)
+    }
+}
+
+@Composable
+private fun StorageCacheRow(
+    label: String,
+    sizeText: String,
+    clearLabel: String,
+    onClear: () -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+            Text(sizeText, style = MaterialTheme.typography.labelSmall, color = colors.muted)
+        }
+        Text(
+            text = clearLabel,
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.accent,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(colors.accent.copy(alpha = 0.14f))
+                .clickable(onClick = onClear)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }
 

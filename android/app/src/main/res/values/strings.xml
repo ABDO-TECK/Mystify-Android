@@ -376,4 +376,28 @@
     <string name="p96_top_5">Top 5</string>
     <string name="p96_top_10">Top 10</string>
     <string name="p96_update_switched">A newer update is ready. Starting download…</string>
+    <!-- Phase 9.7 (Upstream v0.10.0): Storage & Cache, Glass Quality, Square Cover, Studio & Console -->
+    <string name="p97_tab_storage">Storage</string>
+    <string name="p97_cache_audio">Audio cache</string>
+    <string name="p97_cache_covers">Cover cache</string>
+    <string name="p97_cache_pages">Page cache</string>
+    <string name="p97_storage_downloads">Offline downloads</string>
+    <string name="p97_storage_history">Listening history</string>
+    <string name="p97_cover_limit_title">Cover cache limit</string>
+    <string name="p97_cache_cleared">Cache cleared</string>
+    <string name="p97_visual_quality_title">Visual quality</string>
+    <string name="p97_quality_high">High</string>
+    <string name="p97_quality_reduced">Reduced</string>
+    <string name="p97_quality_low">Low</string>
+    <string name="p97_cover_square">Square</string>
+    <string name="p97_install_from_url">Install from link</string>
+    <string name="p97_install_btn">Install</string>
+    <string name="p97_style_installed">Theme installed</string>
+    <string name="p97_style_install_failed">Could not install theme</string>
+    <string name="p97_color_schemes">Color schemes</string>
+    <string name="p97_theme_controls">Theme controls</string>
+    <string name="p97_console_title">Console &amp; Inspector (%1$d)</string>
+    <string name="p97_console_hooks">%1$d active</string>
+    <string name="p97_console_empty">No logs yet.</string>
+    <string name="p97_reload">Reload</string>
 </resources>

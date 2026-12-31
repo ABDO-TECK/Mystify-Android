@@ -741,6 +741,7 @@ fun StageScreen(
                     val coverCorner = if (isGlass) 22.dp else 10.dp
                     val coverShape = when {
                         coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
+                        coverShapeStyle == CoverShapeStyle.SQUARE -> RoundedCornerShape(0.dp)
                         isGlass -> SquircleShape(coverCorner)
                         else -> RoundedCornerShape(coverCorner)
                     }

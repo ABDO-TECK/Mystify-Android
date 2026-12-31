@@ -3,9 +3,15 @@ package com.mystify.android.core
 import android.content.Context
 import android.os.Build
 import com.mystify.android.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -366,6 +372,123 @@ object CrashReporter {
     fun clearReports(context: Context) {
         runCatching {
             reportsDir(context).listFiles()?.forEach { it.delete() }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 9.7 (Upstream v0.10.0): Extension Console & Safe HTTPS URL Installer
+
+enum class ExtensionLogLevel { INFO, WARN, ERROR }
+
+data class ExtensionLogEntry(
+    val timestampMs: Long,
+    val level: ExtensionLogLevel,
+    val source: String,
+    val message: String,
+)
+
+private const val MAX_REMOTE_CSS_BYTES = 512 * 1024 // 512 KiB
+private const val REMOTE_CSS_TIMEOUT_MS = 10_000
+
+/**
+ * Validates that a remote theme/extension URL is strictly HTTPS without userInfo, localhost,
+ * `.local`, or private/loopback IPv4/IPv6 literals.
+ */
+fun validateRemoteExtensionUrl(rawUrl: String): Result<URI> = runCatching {
+    val trimmed = rawUrl.trim()
+    require(trimmed.isNotEmpty()) { "Empty URL" }
+    val uri = URI(trimmed)
+    require(uri.scheme.equals("https", ignoreCase = true)) { "Only HTTPS links are allowed" }
+    require(uri.rawUserInfo.isNullOrEmpty()) { "User info in URL is not allowed" }
+    val host = uri.host?.lowercase(Locale.US)?.trim().orEmpty()
+    require(host.isNotEmpty()) { "Missing host" }
+    require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local")) {
+        "Local hosts are not allowed"
+    }
+    val clean = host.removePrefix("[").removeSuffix("]")
+    val isLiteral = clean.all { it.isDigit() || it == '.' } || clean.contains(':')
+    if (isLiteral) {
+        val addr = InetAddress.getByName(clean)
+        require(
+            !addr.isLoopbackAddress &&
+                !addr.isAnyLocalAddress &&
+                !addr.isLinkLocalAddress &&
+                !addr.isSiteLocalAddress &&
+                !addr.isMulticastAddress
+        ) { "Private or local IP addresses are not allowed" }
+    }
+    uri
+}
+
+private val metaTagRegex = Regex("""@(name|author|about|description)\s+([^\r\n*]+)""", RegexOption.IGNORE_CASE)
+
+/** Extracts `(name, author, description)` from CSS header comments (`@name`, `@author`, `@about`). */
+fun parseRemoteCssMetadata(css: String, fallbackName: String): Triple<String, String, String> {
+    var name = fallbackName.ifBlank { "Custom Style" }
+    var author = "Community"
+    var desc = ""
+    for (m in metaTagRegex.findAll(css.take(2048))) {
+        val value = m.groupValues[2].trim()
+        if (value.isEmpty()) continue
+        when (m.groupValues[1].lowercase(Locale.US)) {
+            "name" -> name = value.take(60)
+            "author" -> author = value.take(40)
+            "about", "description" -> desc = value.take(140)
+        }
+    }
+    return Triple(name, author, desc)
+}
+
+/**
+ * Fetches a remote CSS theme/extension with strict HTTPS validation, post-redirect re-validation,
+ * 10s timeout, hard 512 KiB size cap, and HTML rejection.
+ */
+suspend fun fetchRemoteStyleFromUrl(
+    rawUrl: String,
+    maxBytes: Int = MAX_REMOTE_CSS_BYTES,
+): Result<String> = withContext(Dispatchers.IO) {
+    runCatching {
+        val uri = validateRemoteExtensionUrl(rawUrl).getOrThrow()
+        val conn = (uri.toURL().openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = REMOTE_CSS_TIMEOUT_MS
+            readTimeout = REMOTE_CSS_TIMEOUT_MS
+            requestMethod = "GET"
+            setRequestProperty("Accept", "text/css,text/plain;q=0.9,*/*;q=0.1")
+        }
+        try {
+            conn.connect()
+            val code = conn.responseCode
+            check(code in 200..299) { "HTTP $code" }
+            val finalUrl = conn.url?.toString().orEmpty()
+            if (finalUrl.isNotEmpty()) {
+                validateRemoteExtensionUrl(finalUrl).getOrThrow()
+            }
+            val length = conn.contentLengthLong
+            check(length <= maxBytes.toLong()) { "File exceeds 512 KB limit" }
+            val bytes = conn.inputStream.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    check(total <= maxBytes) { "File exceeds 512 KB limit" }
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            }
+            val text = bytes.toString(Charsets.UTF_8).trim()
+            check(text.isNotEmpty()) { "Empty style file" }
+            val head = text.take(64).lowercase(Locale.US)
+            check(!head.startsWith("<!doctype") && !head.startsWith("<html")) {
+                "URL returned a web page instead of a style file"
+            }
+            text
+        } finally {
+            conn.disconnect()
         }
     }
 }

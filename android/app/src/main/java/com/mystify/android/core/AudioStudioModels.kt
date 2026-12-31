@@ -303,6 +303,7 @@ enum class DynamicAccentScope(val id: String) {
 
 enum class CoverShapeStyle(val id: String) {
     ROUNDED("rounded"),
+    SQUARE("square"),
     CIRCLE("circle");
 
     companion object {

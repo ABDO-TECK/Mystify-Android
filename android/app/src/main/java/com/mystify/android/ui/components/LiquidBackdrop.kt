@@ -40,6 +40,23 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
+ * Quality tiers for Liquid Glass optics matching upstream Mystify v0.10.0 (`High` / `Reduced` / `Low`).
+ * Lower tiers skip outer shadow shading and reduce blur/refraction cost for smoother high-Hz scrolling.
+ */
+enum class GlassQuality(val id: String) {
+    HIGH("high"),
+    REDUCED("reduced"),
+    LOW("low");
+
+    companion object {
+        fun fromId(raw: String?): GlassQuality =
+            entries.firstOrNull { it.id == raw } ?: HIGH
+    }
+}
+
+val LocalGlassQuality = compositionLocalOf { GlassQuality.HIGH }
+
+/**
  * Pure guard preventing recursive or degenerate `GraphicsLayer` backdrop draws.
  */
 fun canDrawBackdropLayer(
@@ -157,6 +174,7 @@ data class GlassEffectCacheKey(
     val presetOrdinal: Int,
     val isCapsule: Boolean,
     val isLight: Boolean,
+    val qualityOrdinal: Int = 0,
 )
 
 fun buildGlassEffectCacheKey(
@@ -171,6 +189,7 @@ fun buildGlassEffectCacheKey(
     preset: GlassMaterialPreset,
     isCapsule: Boolean,
     isLight: Boolean,
+    qualityOrdinal: Int = 0,
 ): GlassEffectCacheKey = GlassEffectCacheKey(
     width = width,
     height = height,
@@ -183,6 +202,7 @@ fun buildGlassEffectCacheKey(
     presetOrdinal = preset.ordinal,
     isCapsule = isCapsule,
     isLight = isLight,
+    qualityOrdinal = qualityOrdinal,
 )
 
 internal class GlassEffectCacheHolder(
@@ -481,6 +501,7 @@ fun resolveRealGlassConfig(
     isCapsule: Boolean,
     isLight: Boolean,
     density: Float = 1f,
+    quality: GlassQuality = GlassQuality.HIGH,
 ): RealGlassConfig {
     val d = if (density.isFinite()) density.coerceIn(0.75f, 4.5f) else 1f
     val w = if (widthPx.isFinite()) max(widthPx, 1f) else 1f
@@ -488,25 +509,35 @@ fun resolveRealGlassConfig(
     val r = if (cornerRadiusPx.isFinite()) cornerRadiusPx.coerceIn(0f, min(w, h) * 0.5f) else 0f
     val lo = if (isLight) preset.lightRangeLow.coerceIn(0f, 1f) else preset.darkRangeLow.coerceIn(0f, 0.35f)
     val hi = if (isLight) preset.lightRangeHigh.coerceIn(lo, 1f) else preset.darkRangeHigh.coerceIn(0.35f, 1f)
+    val baseBlur = (preset.blur * d * 1.45f).coerceIn(0f, 44f)
+    val baseInner = preset.refraction * d
+    val baseOuter = preset.outerRefraction * d
+    val baseDisp = if (preset == GlassMaterialPreset.BLOB) 0.30f else 0.14f
+    val baseShadow = preset.shadow.coerceIn(0f, 0.4f)
+    val (blurScale, innerScale, outerScale, dispScale, shadowScale) = when (quality) {
+        GlassQuality.HIGH -> FloatArray(5) { 1f }
+        GlassQuality.REDUCED -> floatArrayOf(0.65f, 0.70f, 0.60f, 1f, 0f)
+        GlassQuality.LOW -> floatArrayOf(0.35f, 0.35f, 0f, 0f, 0f)
+    }
     return RealGlassConfig(
         widthPx = w,
         heightPx = h,
         cornerRadiusPx = r,
         cornerPower = if (isCapsule) 2.18f else 2.83f,
-        blurPx = (preset.blur * d * 1.45f).coerceIn(0f, 44f),
+        blurPx = (baseBlur * blurScale).coerceIn(0f, 44f),
         faceLo = lo,
         faceHi = hi,
-        innerAmountPx = preset.refraction * d,
+        innerAmountPx = baseInner * innerScale,
         innerHeightPx = (preset.depth * d).coerceAtLeast(1f),
-        outerAmountPx = preset.outerRefraction * d,
+        outerAmountPx = baseOuter * outerScale,
         outerHeightPx = (preset.outerDepth * d).coerceAtLeast(1f),
         pinchPx = preset.pinch * d,
         rimWidthPx = (preset.rimWidth * d).coerceAtLeast(1f),
         lightSpill = preset.lightSpill.coerceIn(0f, 0.5f),
-        cornerDispersion = if (preset == GlassMaterialPreset.BLOB) 0.30f else 0.14f,
-        shadowAlpha = preset.shadow.coerceIn(0f, 0.4f),
-        shadowRadiusPx = preset.shadowRadius * d,
-        shadowYPx = preset.shadowY * d,
+        cornerDispersion = baseDisp * dispScale,
+        shadowAlpha = baseShadow * shadowScale,
+        shadowRadiusPx = if (shadowScale > 0f) preset.shadowRadius * d else 0f,
+        shadowYPx = if (shadowScale > 0f) preset.shadowY * d else 0f,
         magnify = if (preset.magnify.isFinite()) preset.magnify.coerceIn(0.85f, 1.25f) else 1.0f,
         sideways = if (preset.sideways.isFinite()) preset.sideways.coerceIn(0f, 1.0f) else 0.0f,
     )
@@ -546,6 +577,7 @@ fun RealLiquidGlassBackdropLayer(
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
 
     val density = LocalDensity.current.density
+    val quality = LocalGlassQuality.current
     val shader = remember { RuntimeShader(REAL_LIQUID_GLASS_AGSL) }
     val effectCache = remember { GlassEffectCacheHolder() }
     val localOffset = remember { OffsetRef() }
@@ -576,6 +608,7 @@ fun RealLiquidGlassBackdropLayer(
                     isCapsule = isCapsule,
                     isLight = isLight,
                     density = density,
+                    quality = quality,
                 )
                 val gx = glowPos?.x ?: (cfg.widthPx * 0.5f)
                 val gy = glowPos?.y ?: (cfg.heightPx * 0.5f)
@@ -591,6 +624,7 @@ fun RealLiquidGlassBackdropLayer(
                     preset = preset,
                     isCapsule = isCapsule,
                     isLight = isLight,
+                    qualityOrdinal = quality.ordinal,
                 )
                 if (key != effectCache.key || effectCache.effect == null) {
                     shader.setFloatUniform("iResolution", cfg.widthPx, cfg.heightPx)

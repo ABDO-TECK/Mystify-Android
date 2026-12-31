@@ -64,6 +64,9 @@ import com.mystify.android.core.DynamicAccentScope
 import com.mystify.android.core.EqSettings
 import com.mystify.android.core.VisualizerPalette
 import com.mystify.android.core.VisualizerStyle
+import com.mystify.android.core.clampCoverCacheLimitMb
+import com.mystify.android.ui.components.GlassQuality
+import com.mystify.android.ui.components.LocalGlassQuality
 import com.mystify.android.core.HistoryStore
 import com.mystify.android.core.KeystoreManager
 import com.mystify.android.core.LibraryItemData
@@ -200,6 +203,8 @@ class MainActivity : ComponentActivity() {
         val initialGalleryId = prefs.getString("gallery_theme_id", null)
         val initialCustomCss = prefs.getString("custom_css", "").orEmpty()
         val initialGlassOpacity = prefs.getFloat("glass_opacity", 1f).coerceIn(0.4f, 1.4f)
+        val initialGlassQuality = GlassQuality.fromId(prefs.getString("glass_quality", null))
+        val initialCoverCacheLimitMb = clampCoverCacheLimitMb(prefs.getInt("cover_cache_limit_mb", 100))
         val initialLanguageTag = prefs.getString("app_language", "").orEmpty()
         val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
         val initialDynamicAccentScope = DynamicAccentScope.fromId(prefs.getString("dynamic_accent_scope", null))
@@ -224,6 +229,8 @@ class MainActivity : ComponentActivity() {
             var selectedGalleryId by remember { mutableStateOf(initialGalleryId) }
             var customCss by remember { mutableStateOf(initialCustomCss) }
             var glassOpacity by remember { mutableFloatStateOf(initialGlassOpacity) }
+            var glassQuality by remember { mutableStateOf(initialGlassQuality) }
+            var coverCacheLimitMb by remember { mutableIntStateOf(initialCoverCacheLimitMb) }
             var activeLanguageTag by remember { mutableStateOf(initialLanguageTag) }
             val pluginStore = remember { PluginStore(File(applicationContext.filesDir, "plugins.json")) }
             var plugins by remember { mutableStateOf(pluginStore.load()) }
@@ -876,6 +883,7 @@ class MainActivity : ComponentActivity() {
                 glassOpacityScale = glassOpacity,
             ) {
                 CompositionLocalProvider(
+                    LocalGlassQuality provides glassQuality,
                     LocalLiquidOverlayHost provides rootOverlayHost,
                     LocalLiquidToastHost provides rootToastHost,
                 ) {
@@ -1159,6 +1167,8 @@ class MainActivity : ComponentActivity() {
                                     )
                                     is AppRoute.Settings -> SettingsHubScreen(
                                         activeSkin = activeSkin,
+                                        glassQuality = glassQuality,
+                                        coverCacheLimitMb = coverCacheLimitMb,
                                         audioQuality = audioQuality,
                                         dynamicAccentEnabled = dynamicAccentEnabled,
                                         dynamicAccentScope = dynamicAccentScope,
@@ -1178,6 +1188,15 @@ class MainActivity : ComponentActivity() {
                                             selectedGalleryId = null
                                             prefs.edit().remove("gallery_theme_id").apply()
                                             persistAppearance(it, selectedPresetId, dynamicAccentEnabled)
+                                        },
+                                        onGlassQualityChange = { qOpt ->
+                                            glassQuality = qOpt
+                                            prefs.edit().putString("glass_quality", qOpt.id).apply()
+                                        },
+                                        onCoverCacheLimitChange = { mb ->
+                                            val clamped = clampCoverCacheLimitMb(mb)
+                                            coverCacheLimitMb = clamped
+                                            prefs.edit().putInt("cover_cache_limit_mb", clamped).apply()
                                         },
                                         onSelectQuality = { opt ->
                                             audioQuality = opt

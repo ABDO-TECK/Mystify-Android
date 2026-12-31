@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import java.util.Locale
+import kotlin.math.pow
 
 @Immutable
 data class MystifyGalleryTheme(
@@ -374,3 +375,144 @@ fun exportPaletteToCss(
   --panel-radius: ${panelRadiusDp.toInt()}px;
 }
 """.trimIndent()
+
+// ---------------------------------------------------------------------------
+// Phase 9.7 (Upstream v0.10.0): WCAG 2.1 Contrast, @scheme & @setting Directives
+
+private fun srgbToLinear(channel: Float): Float {
+    val c = channel.coerceIn(0f, 1f)
+    return if (c <= 0.04045f) c / 12.92f else ((c + 0.055f) / 1.055f).pow(2.4f)
+}
+
+/** Exact WCAG 2.1 relative luminance (`0.0..1.0`). */
+fun wcagRelativeLuminance(color: Color): Float =
+    0.2126f * srgbToLinear(color.red) +
+        0.7152f * srgbToLinear(color.green) +
+        0.0722f * srgbToLinear(color.blue)
+
+/** Exact WCAG 2.1 contrast ratio between two colors (`1.0..21.0`). */
+fun wcagContrastRatio(a: Color, b: Color): Float {
+    val la = wcagRelativeLuminance(a)
+    val lb = wcagRelativeLuminance(b)
+    val hi = maxOf(la, lb)
+    val lo = minOf(la, lb)
+    return (hi + 0.05f) / (lo + 0.05f)
+}
+
+/** Human-readable WCAG 2.1 grade badge label. */
+fun wcagContrastGrade(ratio: Float): String = when {
+    ratio >= 7.0f -> "AAA"
+    ratio >= 4.5f -> "AA"
+    ratio >= 3.0f -> "AA Large"
+    else -> "Low"
+}
+
+data class ThemeScheme(
+    val name: String,
+    val cssBody: String,
+)
+
+sealed class ThemeSettingKind {
+    data class Slider(
+        val min: Float,
+        val max: Float,
+        val defaultValue: Float,
+        val unit: String = "",
+    ) : ThemeSettingKind()
+
+    data class Toggle(val defaultValue: Boolean) : ThemeSettingKind()
+
+    data class ColorPick(val defaultHex: String) : ThemeSettingKind()
+}
+
+data class ThemeSetting(
+    val key: String,
+    val label: String,
+    val kind: ThemeSettingKind,
+)
+
+private val schemeHeaderRegex = Regex("""/\*\s*@scheme\s+([^*\r\n]+?)\s*\*/""", RegexOption.IGNORE_CASE)
+private val settingDirectiveRegex = Regex("""/\*\s*@setting\s+([^*\r\n]+?)\s*\*/""", RegexOption.IGNORE_CASE)
+private val sliderSpecRegex = Regex("""slider\(\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*,\s*([-0-9.]+)\s*(?:,\s*([^)]+?)\s*)?\)""", RegexOption.IGNORE_CASE)
+private val toggleSpecRegex = Regex("""toggle\(\s*(true|false|1|0)\s*\)""", RegexOption.IGNORE_CASE)
+private val colorSpecRegex = Regex("""color\(\s*(#[0-9a-fA-F]{3,8})\s*\)""", RegexOption.IGNORE_CASE)
+
+/**
+ * Parses named color schemes declared via `/* @scheme Name */` sections inside CSS themes.
+ */
+fun parseThemeSchemes(css: String): List<ThemeScheme> {
+    if (css.isBlank()) return emptyList()
+    val matches = schemeHeaderRegex.findAll(css).toList()
+    if (matches.isEmpty()) return emptyList()
+    return matches.mapIndexedNotNull { idx, m ->
+        val name = m.groupValues[1].trim()
+        if (name.isEmpty()) return@mapIndexedNotNull null
+        val start = m.range.last + 1
+        val end = if (idx + 1 < matches.size) matches[idx + 1].range.first else css.length
+        val body = css.substring(start, end).trim()
+        if (body.isEmpty()) null else ThemeScheme(name = name, cssBody = body)
+    }
+}
+
+/**
+ * Parses declarative theme controls declared via:
+ * `/* @setting --var-name | Label | slider(min,max,default,unit) */`
+ * `/* @setting --var-name | Label | toggle(true) */`
+ * `/* @setting --var-name | Label | color(#35E6FF) */`
+ */
+fun parseThemeSettings(css: String): List<ThemeSetting> {
+    if (css.isBlank()) return emptyList()
+    val out = mutableListOf<ThemeSetting>()
+    val seen = HashSet<String>()
+    for (m in settingDirectiveRegex.findAll(css)) {
+        val parts = m.groupValues[1].split('|').map { it.trim() }
+        if (parts.size < 3) continue
+        val rawKey = parts[0]
+        val key = if (rawKey.startsWith("--")) rawKey else "--$rawKey"
+        if (!key.matches(Regex("""--[a-zA-Z0-9_-]+"""))) continue
+        if (!seen.add(key.lowercase(Locale.US))) continue
+        val label = parts[1].ifEmpty { key }
+        val spec = parts[2]
+        val kind: ThemeSettingKind? = sliderSpecRegex.matchEntire(spec)?.let { sm ->
+            val min = sm.groupValues[1].toFloatOrNull() ?: return@let null
+            val max = sm.groupValues[2].toFloatOrNull() ?: return@let null
+            val def = sm.groupValues[3].toFloatOrNull() ?: min
+            if (max <= min) return@let null
+            ThemeSettingKind.Slider(min = min, max = max, defaultValue = def.coerceIn(min, max), unit = sm.groupValues[4].trim())
+        } ?: toggleSpecRegex.matchEntire(spec)?.let { tm ->
+            val v = tm.groupValues[1].lowercase(Locale.US)
+            ThemeSettingKind.Toggle(defaultValue = v == "true" || v == "1")
+        } ?: colorSpecRegex.matchEntire(spec)?.let { cm ->
+            ThemeSettingKind.ColorPick(defaultHex = cm.groupValues[1])
+        }
+        if (kind != null) {
+            out.add(ThemeSetting(key = key, label = label, kind = kind))
+        }
+    }
+    return out
+}
+
+/**
+ * Combines base theme CSS with the selected `@scheme` block and active `@setting` overrides.
+ */
+fun applyThemeSchemeAndSettings(
+    baseCss: String,
+    selectedScheme: ThemeScheme?,
+    settingOverrides: Map<String, String>,
+): String = buildString {
+    if (baseCss.isNotBlank()) appendLine(baseCss.trim())
+    if (selectedScheme != null && selectedScheme.cssBody.isNotBlank()) {
+        appendLine()
+        appendLine("/* @scheme ${selectedScheme.name} */")
+        appendLine(selectedScheme.cssBody.trim())
+    }
+    if (settingOverrides.isNotEmpty()) {
+        appendLine()
+        settingOverrides.forEach { (key, value) ->
+            val normKey = if (key.startsWith("--")) key else "--$key"
+            if (normKey.matches(Regex("""--[a-zA-Z0-9_-]+""")) && value.isNotBlank() && !value.contains(';') && !value.contains('}')) {
+                appendLine("$normKey: ${value.trim()};")
+            }
+        }
+    }
+}.trim()
