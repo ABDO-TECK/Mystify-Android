@@ -1209,9 +1209,9 @@ fun AiDjScreen(
         }
 
         lastDj?.let { res ->
-            val ctx = LocalContext.current
-            val online = LocalIsOnline.current
             item {
+                val ctx = LocalContext.current
+                val online = LocalIsOnline.current
                 Text(
                     text = if (res.ok) res.message else LocalizedErrorMapper.localizeError(ctx, res.error, online),
                     style = MaterialTheme.typography.bodyMedium,
