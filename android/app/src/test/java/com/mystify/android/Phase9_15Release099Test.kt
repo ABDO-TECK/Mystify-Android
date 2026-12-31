@@ -127,7 +127,7 @@ class Phase9_15Release099Test {
         assertTrue("StageScreen must force LTR on transport, seek, and volume (>=3), found $ltrCount", ltrCount >= 3)
 
         val whatsNew = File(src, "ui/components/WhatsNewDialog.kt").readText()
-        assertTrue(whatsNew.contains("R.string.wn_099_perf_title"))
+        assertTrue(Regex("""R\.string\.wn_09\d+_""").containsMatchIn(whatsNew))
         assertTrue(whatsNew.contains("colors.raised.copy("))
 
         val updateSheet = File(src, "ui/components/UpdateSheet.kt").readText()

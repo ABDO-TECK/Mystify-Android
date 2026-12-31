@@ -210,8 +210,8 @@ fun resolveFlingTargetSlot(
     val safeVel = if (velocityXPxPerSec.isFinite()) velocityXPxPerSec else 0f
     val logicalVel = if (isRtl) -safeVel else safeVel
     val projected = when {
-        logicalVel > 550f -> kotlin.math.ceil(safeSlot + 0.15f)
-        logicalVel < -550f -> kotlin.math.floor(safeSlot - 0.15f)
+        logicalVel > 550f -> kotlin.math.ceil(safeSlot + 0.65f)
+        logicalVel < -550f -> kotlin.math.floor(safeSlot - 0.65f)
         else -> kotlin.math.round(safeSlot)
     }
     return projected.toInt().coerceIn(0, safeCount - 1)
