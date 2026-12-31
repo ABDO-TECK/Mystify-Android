@@ -5,7 +5,7 @@
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.10 (`v0.9.6-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.6-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52887982015`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m6s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 8m15s — Run `52902252326`)
 - **حالة Release (آخر إصدار منشور `v0.9.6-beta.1`):** ✅ منشور (Run `52889174630` — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
   - `Mystify-Android-0.9.6-beta.1-release.apk` (**موقَّعة رسمياً** — `79.67 MiB`)
   - `Mystify-Android-0.9.6-beta.1-debug.apk` (**موقَّعة رسمياً** — `86.14 MiB`)
@@ -13,6 +13,24 @@
   - `Mystify-Android-0.9.5-beta.1-to-0.9.6-beta.1-debug.delta` (`3.96 MiB` — **توفير 95.4%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.11 — Staged on `main` (Unpublished — Glass Overlays & Sheet, Stage 3-Dot Menu, Home Pull-to-Refresh, RTL Bottom Bar, Arabic Font & 12-Locale Parity)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issue `#39` مغلقة) — **بانتظار الإصدار القادم** (لم يُرفع رقم الإصدار ولم يُنشأ Tag أو Release بناءً على طلب المستخدم؛ النسخة ما زالت `0.9.6-beta.1` / `versionCode = 15`)
+- **CI:** Run `52902252326` ✅ (`Rust Core & Stress Tests` 2m6s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 8m15s)
+- **Commits:** `125e0df`, `f012049`
+- **ما تم إنجازه:**
+  - **إصلاح بصريات Liquid Glass للنوافذ المنبثقة (`WhatsNewDialog` / `UpdateSheet` / Modals) وقائمة الثلاث نقاط (`CollectionActionSheet`):**
+    - `LiquidBackdrop.kt`: إضافة `computePreBlurRadiusPx` وربط `RenderEffect.createBlurEffect` الحقيقي مع `createRuntimeShaderEffect` عبر `createChainEffect` لفئتي `THICK`/`REGULAR` (بدلاً من التضبيب الحلقي 9-tap الذي كان يسبّب تشويهاً)، وقراءة `localOffset.value` دائماً مع معامل `extraOffsetY` لتتبّع موقع النوافذ المنزلقة بدقة دون بقاء مربعات مجمّدة خلفها.
+    - `LiquidGlass.kt` و`LiquidGlassOverlays.kt`: تمرير `extraOffsetY = { animDragY }`، وترقية `LiquidGlassModal` و`LiquidGlassSheet` إلى خامة `GlassMaterialPreset.THICK` مع تخفيف الـ scrim وتحسين الـ fallback للأجهزة القديمة.
+    - `MainActivity.kt`: مطابقة معمارية التقاط المشهد الناجحة في `StageScreen` بإضافة `rootSceneBackdrop`، ورسم `bgBackdropState.layer` داخل `backdropState` لمنع الفراغ الأسود الشفاف خلف القوائم، وإضافة `showWhatsNewModal` إلى `anyModalOpen`.
+  - **تنظيم شريط شاشة الأغنية العلوي (`StageScreen.kt`):** دمج الأزرار الـ 7 المزدحمة في زر ثلاث نقاط واحد أنيق (`Icons.Rounded.MoreVert`) يفتح `LiquidGlassSheet` منسّقة ومقسمة تضم (الكلمات، الطابور، الأجهزة والبث، استوديو الصوت، الطبقة والمقام، إظهار/إخفاء فيديو الأغنية، تصدير الصوت، جودة البث، وعرض الغلاف بالحجم الكامل) مع `BackHandler` للعودة من الكلمات/الطابور إلى الغلاف.
+  - **تنظيف شاشة الرئيسية (`HomeScreen.kt`) وإضافة السحب للتحديث العائم:** إزالة زر التحديث العلوي وصف اختصارات الإعدادات العلوي بالكامل، وتغليف `LazyColumn` بـ `PullToRefreshBox` مع مؤشر سهم زجاجي دائري عائم (`LiquidGlassSurface` + `computePullRefreshVisual`) يدور أثناء السحب وأثناء التحديث.
+  - **إصلاح شريط التنقل السفلي في اللغة العربية (`NavigationChrome.kt`):** إضافة `resolveTabSlotFromX(..., isRtl)` وتحديث `computeDropletGeometry(..., isRtl)` واستخدام `Modifier.absoluteOffset` بحيث يتطابق اللمس والسحب والقطرة العائمة مع الأيقونات تماماً في RTL وLTR.
+  - **إضافة خط عربي أنيق بأسلوب iPhone (`IBM Plex Sans Arabic`, SIL OFL 1.1):** تنزيل والتحقق من الأوزان الأربعة (`Regular`, `Medium`, `SemiBold`, `Bold`) داخل `res/font/` وتوثيقها في `NOTICE.md`، وتحديث `MystifyTypography.kt` و`MystifyTheme.kt` لاختيار الخط العربي تلقائياً بارتفاع أسطر مناسب عند تفعيل اللغة العربية.
+  - **تحديث نظام اللغة وإكمال الترجمة بنسبة 100% لجميع اللغات الـ 12:** إنشاء `LocaleHelper.kt` وتطبيقه في `MainActivity` و`MystifyApplication` و`MystifyPlaybackService`، ومسح `page_cache` عند تغيير اللغة في Kotlin وRust (`nativeInit` محروس بـ `catch_unwind` + `should_clear_page_cache_on_language_change`)، وتوطين النصوص الإنجليزية المتبقية في الواجهة والموديلات والـ `StatsCardRenderer`، واستكمال **488/488 مفتاحاً** في جميع ملفات `values-*/strings.xml` الـ 11 (`ar`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru`, `tr`, `zh`) بصفر أخطاء وصفر BOM.
+  - **الاختبارات:** إضافة `Phase9_11UxGlassRtlI18nTest.kt` (اختبارات ضغط `10,000` دورة لـ RTL وdroplet، فحص `computePreBlurRadiusPx` و`computePullRefreshVisual`، بوابة تطابق اللغات الـ 12 كاملة وصلاحية ملفات الخطوط وحارس عدم رفع الإصدار) واختبار Rust لتطهير كاش الصفحات عند تغيّر اللغة.
 
 ---
 
