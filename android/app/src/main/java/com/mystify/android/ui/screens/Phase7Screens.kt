@@ -91,6 +91,8 @@ import com.mystify.android.core.AiDjResult
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.FriendActivityItem
 import com.mystify.android.core.ListeningStatsSummary
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.LocalAlbumGroup
 import com.mystify.android.core.LocalArtistGroup
 import com.mystify.android.core.MystifyNative
@@ -292,7 +294,12 @@ fun OfflineDownloadsScreen(
                                     dlProgress.isActive ->
                                         stringResource(R.string.p91_downloading_preparing)
                                     else ->
-                                        "${pl.pinnedTracks}/${pl.totalTracks} tracks" + if (pl.isComplete) " · Ready" else " · Incomplete"
+                                        stringResource(
+                                            if (pl.isComplete) R.string.p917_offline_ready_count
+                                            else R.string.p917_offline_incomplete_count,
+                                            pl.pinnedTracks,
+                                            pl.totalTracks,
+                                        )
                                 }
                                 Text(
                                     statusText,
@@ -981,8 +988,16 @@ fun QuickDiscoverScreen(
                 DiscoverDeckGlassSkeleton()
             }
         } else if (current == null) {
+            val ctx = LocalContext.current
+            val online = LocalIsOnline.current
             Box(Modifier.weight(1f).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(error ?: stringResource(R.string.p7_discover_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, textAlign = TextAlign.Center)
+                Text(
+                    if (error != null) LocalizedErrorMapper.localizeError(ctx, error, online)
+                    else stringResource(R.string.p7_discover_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.muted,
+                    textAlign = TextAlign.Center,
+                )
             }
         } else {
             Spacer(modifier = Modifier.weight(0.5f))
@@ -1194,9 +1209,11 @@ fun AiDjScreen(
         }
 
         lastDj?.let { res ->
+            val ctx = LocalContext.current
+            val online = LocalIsOnline.current
             item {
                 Text(
-                    text = if (res.ok) res.message else res.error.orEmpty(),
+                    text = if (res.ok) res.message else LocalizedErrorMapper.localizeError(ctx, res.error, online),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (res.ok) colors.accent else colors.danger,
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -1266,8 +1283,11 @@ fun FriendsActivityScreen(
             item { FriendsGlassSkeleton(rows = 5) }
         } else if (items.isEmpty()) {
             item {
+                val ctx = LocalContext.current
+                val online = LocalIsOnline.current
                 Text(
-                    text = error ?: stringResource(R.string.p7_friends_empty),
+                    text = if (error != null) LocalizedErrorMapper.localizeError(ctx, error, online)
+                    else stringResource(R.string.p7_friends_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (error != null) colors.danger else colors.muted,
                     modifier = Modifier.padding(20.dp),
@@ -1373,7 +1393,15 @@ fun WhatsNewScreen(
         if (loading && cards.isEmpty()) {
             MediaListGlassSkeleton(rows = 6, showHeaderCard = false)
         } else if (cards.isEmpty()) {
-            Text(error ?: stringResource(R.string.p7_whats_new_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
+            val ctx = LocalContext.current
+            val online = LocalIsOnline.current
+            Text(
+                if (error != null) LocalizedErrorMapper.localizeError(ctx, error, online)
+                else stringResource(R.string.p7_whats_new_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.muted,
+                modifier = Modifier.padding(20.dp),
+            )
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),

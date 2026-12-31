@@ -2,6 +2,7 @@ package com.mystify.android
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import coil.Coil
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -11,21 +12,34 @@ import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.CrashReporter
 import com.mystify.android.core.LocaleHelper
 import com.mystify.android.core.clampCoverCacheLimitMb
+import okhttp3.OkHttpClient
+import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
- * Application entry point configuring crash reporting, temp-file pruning, memory trimming,
- * and a shared Coil image loader backed by a 100 MiB disk cache (`cacheDir/cover_cache`)
- * and 20% heap memory cache tuned for lower battery/RAM footprint.
+ * Application entry point configuring crash reporting, background temp-file pruning,
+ * locale persistence across Car Mode / telephony configuration changes, memory trimming,
+ * and a self-healing Coil image loader tuned for weak cellular networks.
  */
 class MystifyApplication : Application(), ImageLoaderFactory {
     override fun attachBaseContext(base: android.content.Context) {
         super.attachBaseContext(LocaleHelper.wrapContext(base))
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        LocaleHelper.applyLocaleToApplication(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         CrashReporter.install(this)
-        AppUpdater.pruneTempFiles(this)
+        Thread({
+            runCatching { AppUpdater.pruneTempFiles(this) }
+        }, "mystify-prune-tmp").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     override fun onTrimMemory(level: Int) {
@@ -35,21 +49,43 @@ class MystifyApplication : Application(), ImageLoaderFactory {
         }
     }
 
+    private fun buildSafeCoverDiskCache(coverDir: File, maxBytes: Long): DiskCache? {
+        runCatching {
+            return DiskCache.Builder()
+                .directory(coverDir)
+                .maxSizeBytes(maxBytes)
+                .build()
+        }
+        // Journal corruption after an abrupt OOM/call kill: reset cache directory cleanly.
+        runCatching { coverDir.deleteRecursively() }
+        return runCatching {
+            DiskCache.Builder()
+                .directory(coverDir)
+                .maxSizeBytes(maxBytes)
+                .build()
+        }.getOrNull()
+    }
+
     override fun newImageLoader(): ImageLoader {
         val prefs = getSharedPreferences("mystify_prefs", MODE_PRIVATE)
         val limitMb = clampCoverCacheLimitMb(prefs.getInt("cover_cache_limit_mb", 100))
+        val coverDir = cacheDir.resolve("cover_cache")
+        val httpClient = OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .writeTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(12, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+
         return ImageLoader.Builder(this)
+            .okHttpClient(httpClient)
             .memoryCache {
                 MemoryCache.Builder(this)
                     .maxSizePercent(0.20)
                     .build()
             }
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(cacheDir.resolve("cover_cache"))
-                    .maxSizeBytes(limitMb * 1024L * 1024L)
-                    .build()
-            }
+            .diskCache { buildSafeCoverDiskCache(coverDir, limitMb * 1024L * 1024L) }
             .crossfade(true)
             .respectCacheHeaders(false)
             .build()

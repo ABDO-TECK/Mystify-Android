@@ -313,12 +313,17 @@ struct Song {
     wake: Condvar,
     duration_ms: u64,
 }
+#[cfg(target_os = "android")]
+const RING_SECS: usize = 4;
+#[cfg(not(target_os = "android"))]
+const RING_SECS: usize = 2;
+
 impl Song {
-    /// Two seconds of room.
+    /// Four seconds on Android (headroom for Bluetooth/Android Auto and weak networks), two on desktop.
     fn new(rate: u32, channels: usize, duration_ms: u64, loudness: Option<Loudness>) -> Self {
         Self {
             queue: Mutex::new(StreamQueue {
-                samples: SampleRing::with_capacity((rate as usize * 2).max(1) * channels),
+                samples: SampleRing::with_capacity((rate as usize * RING_SECS).max(1) * channels),
                 eof: false,
                 error: None,
                 generation: 0,
@@ -570,9 +575,9 @@ fn run_stream_producer(
     let src_ch = reader.channels;
     let dst_ch = out_channels as usize;
     let dst_rate = out_rate as u64;
-    // Two seconds absorb CPU/disk stalls; refill in short slices so the queue
-    // lock is never held across a large copy.
-    let limit = (out_rate as usize * 2).max(1) * dst_ch;
+    // Four seconds on Android (two on desktop) absorb CPU/disk/network stalls;
+    // refill in short slices so the queue lock is never held across a large copy.
+    let limit = (out_rate as usize * RING_SECS).max(1) * dst_ch;
     let max_chunk = (out_rate as usize / 10).max(1) * dst_ch;
     // Fractions of a source frame are counted this finely, so the speed can change a little at a time.
     let one = dst_rate << 16;

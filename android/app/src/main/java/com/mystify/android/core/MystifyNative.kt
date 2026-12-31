@@ -359,6 +359,17 @@ object MystifyNative {
         }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Command failed") }
     }
 
+    /**
+     * Non-blocking direct JNI command dispatch safe to invoke from `Service.onDestroy()`.
+     * The Rust side only enqueues on an unbounded `mpsc::Sender` and never blocks on I/O.
+     */
+    fun playerCommandImmediate(action: String, value: Long = 0L): Boolean {
+        if (!isLoaded) return false
+        return runCatching {
+            SimpleResult.parse(nativePlayerCommand(action, value)).ok
+        }.getOrDefault(false)
+    }
+
     suspend fun setAudioQuality(index: Int): SimpleResult = withContext(Dispatchers.IO) {
         if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
         runCatching {

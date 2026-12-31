@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">فعّل الجلسة الخاصة من الحساب أو الإعدادات، واحفظ عدة أغنيات محددة أو أضفها لقائمة بضغطة واحدة.</string>
     <string name="wn_0910_upstream_title">ألوان أغلفة أدق وقائمة فنان كاملة</string>
     <string name="wn_0910_upstream_desc">الأغلفة بالأبيض والأسود تبقى محايدة أنيقة، والألوان الهادئة تحافظ على درجتها، وتشغيل الفنان يضيف بقية ألبوماته تلقائياً.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">أنت غير متصل بالإنترنت حالياً. يمكنك تشغيل تنزيلاتك وملفاتك المحلية.</string>
+    <string name="error_network_slow">الاتصال ضعيف أو غير مستقر. حاول مجدداً بعد لحظات.</string>
+    <string name="error_playback_retry">تعذّر تشغيل هذا المقطع حالياً. حاول مجدداً.</string>
+    <string name="error_output_reconnecting">تم قطع الاتصال بجهاز الصوت. اضغط تشغيل للمتابعة.</string>
+    <string name="error_auth_required">يلزم تسجيل الدخول للمتابعة.</string>
+    <string name="error_rate_limited">تم إرسال طلبات كثيرة مؤقتاً. انتظر قليلاً ثم أعد المحاولة.</string>
+    <string name="error_generic_retry">حدث خطأ غير متوقع. حاول مرة أخرى.</string>
+    <string name="error_update_failed">تعذّر تنزيل التحديث. تحقق من اتصالك وحاول مجدداً.</string>
+    <string name="error_install_failed">تعذّر فتح مثبّت التحديث.</string>
+    <string name="p917_library_offline_empty">لا توجد قوائم محمّلة لتشغيلها بدون إنترنت حالياً.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d أغنية · جاهز بدون إنترنت</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d أغنية · غير مكتمل</string>
+    <string name="auto_resume_last">استئناف آخر تشغيل</string>
 </resources>

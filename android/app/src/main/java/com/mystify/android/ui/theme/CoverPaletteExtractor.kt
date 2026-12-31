@@ -12,6 +12,7 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -294,7 +295,9 @@ suspend fun extractCoverPaletteFromUrl(
                 .size(48, 48)
                 .allowHardware(false)
                 .build()
-            val result = context.imageLoader.execute(request)
+            val result = withTimeoutOrNull(4_000L) {
+                context.imageLoader.execute(request)
+            } ?: return@runCatching null
             if (result !is SuccessResult) return@runCatching null
             val bmp = drawableToSmallBitmap(result.drawable, 48) ?: return@runCatching null
             val w = bmp.width

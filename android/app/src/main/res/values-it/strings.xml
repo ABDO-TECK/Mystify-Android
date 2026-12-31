@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">Attiva la sessione privata da Account o Impostazioni e salva più brani insieme.</string>
     <string name="wn_0910_upstream_title">Colori fedeli e discografia completa</string>
     <string name="wn_0910_upstream_desc">Le copertine in bianco e nero restano neutre e gli artisti caricano altri album in coda.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">Sei offline. Puoi riprodurre i tuoi download e file locali.</string>
+    <string name="error_network_slow">La connessione è lenta o instabile. Riprova tra poco.</string>
+    <string name="error_playback_retry">Impossibile riprodurre questo brano ora. Riprova.</string>
+    <string name="error_output_reconnecting">Uscita audio disconnessa. Premi Riproduci per continuare.</string>
+    <string name="error_auth_required">Accedi per continuare.</string>
+    <string name="error_rate_limited">Troppe richieste. Attendi un momento e riprova.</string>
+    <string name="error_generic_retry">Qualcosa è andato storto. Riprova.</string>
+    <string name="error_update_failed">Impossibile scaricare l’aggiornamento. Controlla la connessione.</string>
+    <string name="error_install_failed">Impossibile aprire il programma di installazione.</string>
+    <string name="p917_library_offline_empty">Nessuna playlist scaricata per la riproduzione offline.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d brani · Pronto offline</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d brani · Incompleto</string>
+    <string name="auto_resume_last">Riprendi ultima riproduzione</string>
 </resources>

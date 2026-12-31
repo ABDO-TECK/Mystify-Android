@@ -563,4 +563,18 @@
     <string name="wn_0910_private_desc">可在账户或设置中一键切换私密模式，并支持批量收藏或加入歌单。</string>
     <string name="wn_0910_upstream_title">还原真实封面色与完整专辑队列</string>
     <string name="wn_0910_upstream_desc">黑白封面保持纯净中性灰，播放歌手时会自动补充更多专辑到队列。</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">当前处于离线状态。您可以播放已下载内容和本地文件。</string>
+    <string name="error_network_slow">网络连接较慢或不稳定，请稍后重试。</string>
+    <string name="error_playback_retry">暂时无法播放此曲目，请重试。</string>
+    <string name="error_output_reconnecting">音频输出已断开，点击播放继续。</string>
+    <string name="error_auth_required">请先登录以继续。</string>
+    <string name="error_rate_limited">请求过于频繁，请稍候再试。</string>
+    <string name="error_generic_retry">出现了一些问题，请重试。</string>
+    <string name="error_update_failed">无法下载更新，请检查网络连接。</string>
+    <string name="error_install_failed">无法打开更新安装程序。</string>
+    <string name="p917_library_offline_empty">暂无可用于离线播放的已下载歌单。</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d 首 · 离线就绪</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d 首 · 未完成</string>
+    <string name="auto_resume_last">继续上次播放</string>
 </resources>

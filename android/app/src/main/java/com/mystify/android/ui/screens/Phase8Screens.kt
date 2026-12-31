@@ -116,6 +116,8 @@ import com.mystify.android.core.ExtensionLogEntry
 import com.mystify.android.core.ExtensionLogLevel
 import com.mystify.android.core.JamSessionInfo
 import com.mystify.android.core.LocalExportManager
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.MystifyPlugin
 import com.mystify.android.core.StorageBreakdown
@@ -215,6 +217,7 @@ fun CastConnectScreen(
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
+    val isOnline = LocalIsOnline.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
@@ -413,7 +416,7 @@ fun CastConnectScreen(
                                                                     val st = MystifyNative.jamState()
                                                                     if (st.ok) jamSession = st.session
                                                                 } else {
-                                                                    onShowMessage(r.error ?: "Kick failed")
+                                                                    onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                                                 }
                                                                 jamBusy = false
                                                             }
@@ -441,7 +444,7 @@ fun CastConnectScreen(
                                                 if (r.ok) {
                                                     jamSession = activeJam.copy(queueOnlyMode = qo)
                                                 } else {
-                                                    onShowMessage(r.error ?: "Update failed")
+                                                    onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                                 }
                                                 jamBusy = false
                                             }
@@ -467,7 +470,7 @@ fun CastConnectScreen(
                                                     )
                                                 )
                                             } else {
-                                                onShowMessage(r.error ?: "Leave failed")
+                                                onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                             }
                                             jamBusy = false
                                         }
@@ -495,7 +498,7 @@ fun CastConnectScreen(
                                             if (r.ok && r.session != null) {
                                                 jamSession = r.session
                                             } else {
-                                                onShowMessage(r.error ?: "Could not start Jam")
+                                                onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                             }
                                             jamBusy = false
                                         }
@@ -552,7 +555,7 @@ fun CastConnectScreen(
                                                     onShowMessage(context.getString(R.string.p91_jam_fallback_control))
                                                 }
                                             } else {
-                                                onShowMessage(r.error ?: "Could not join Jam")
+                                                onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                             }
                                             jamBusy = false
                                         }
@@ -612,7 +615,7 @@ fun CastConnectScreen(
                                                 scope.launch {
                                                     val r = MystifyNative.upnpCommand(action)
                                                     if (r.ok) upnpPaused = !upnpPaused
-                                                    else onShowMessage(r.error ?: "Command failed")
+                                                    else onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                                 }
                                             },
                                         contentAlignment = Alignment.Center,
@@ -675,7 +678,7 @@ fun CastConnectScreen(
             if (scanningConnect && connectDevices.isEmpty()) {
                 item(key = "connect_loading") { LoadingRow(stringResource(R.string.p8_scanning)) }
             } else if (!connectError.isNullOrEmpty() && connectDevices.isEmpty()) {
-                item(key = "connect_error") { EmptyHintCard(connectError!!) }
+                item(key = "connect_error") { EmptyHintCard(LocalizedErrorMapper.localizeError(context, connectError, isOnline)) }
             } else if (connectDevices.isEmpty()) {
                 item(key = "connect_empty") { EmptyHintCard(stringResource(R.string.p8_connect_empty)) }
             } else {
@@ -723,7 +726,7 @@ fun CastConnectScreen(
                                                         onShowMessage(okMsg)
                                                         scanAll()
                                                     } else {
-                                                        onShowMessage(r.error ?: "Transfer failed")
+                                                        onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                                     }
                                                 }
                                             }
@@ -772,7 +775,12 @@ fun CastConnectScreen(
             if (scanningLan && castSpeakers.isEmpty() && upnpDevices.isEmpty()) {
                 item(key = "lan_loading") { LoadingRow(stringResource(R.string.p8_scanning)) }
             } else if (castSpeakers.isEmpty()) {
-                item(key = "cast_empty") { EmptyHintCard(lanError ?: stringResource(R.string.p8_lan_empty)) }
+                item(key = "cast_empty") {
+    EmptyHintCard(
+        if (lanError != null) LocalizedErrorMapper.localizeError(context, lanError, isOnline)
+        else stringResource(R.string.p8_lan_empty),
+    )
+}
             } else {
                 items(castSpeakers, key = { "cast_${it.id}" }) { speaker ->
                     LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
@@ -806,7 +814,7 @@ fun CastConnectScreen(
                                         scope.launch {
                                             val r = MystifyNative.startCastSpeaker(speaker.id)
                                             if (r.ok) onShowMessage(launchedMsg)
-                                            else onShowMessage(r.error ?: "Cast failed")
+                                            else onShowMessage(LocalizedErrorMapper.localizeError(context, r.error, isOnline))
                                         }
                                     }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -869,7 +877,7 @@ fun CastConnectScreen(
                                                 upnpVolume = (st.volumePercent / 100f).coerceIn(0f, 1f)
                                                 onShowMessage(castingMsg)
                                             } else {
-                                                onShowMessage(st.error ?: "Could not connect to speaker")
+                                                onShowMessage(LocalizedErrorMapper.localizeError(context, st.error, isOnline))
                                             }
                                         }
                                     }

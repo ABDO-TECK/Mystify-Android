@@ -563,4 +563,18 @@
     <string name="wn_0910_private_desc">Hesap veya Ayarlar\'dan gizli oturumu açın ve seçilen birden fazla şarkıyı tek seferde kaydedin.</string>
     <string name="wn_0910_upstream_title">Gerçek Kapak Tonları ve Tam Albümler</string>
     <string name="wn_0910_upstream_desc">Siyah-beyaz kapaklar nötr kalır, sanatçı çalındığında diğer albümleri arka planda sıraya eklenir.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">Şu anda çevrimdışısınız. İndirilenleri ve yerel dosyaları çalabilirsiniz.</string>
+    <string name="error_network_slow">Bağlantı yavaş veya kararsız. Biraz sonra tekrar deneyin.</string>
+    <string name="error_playback_retry">Bu parça şu anda çalınamadı. Lütfen tekrar deneyin.</string>
+    <string name="error_output_reconnecting">Ses çıkışı bağlantısı kesildi. Devam etmek için oynatın.</string>
+    <string name="error_auth_required">Devam etmek için oturum açın.</string>
+    <string name="error_rate_limited">Şu anda çok fazla istek gönderildi. Biraz bekleyip tekrar deneyin.</string>
+    <string name="error_generic_retry">Bir hata oluştu. Lütfen tekrar deneyin.</string>
+    <string name="error_update_failed">Güncelleme indirilemedi. Bağlantınızı kontrol edin.</string>
+    <string name="error_install_failed">Güncelleme yükleyicisi açılamadı.</string>
+    <string name="p917_library_offline_empty">Çevrimdışı çalınabilecek indirilmiş çalma listesi yok.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d parça · Çevrimdışı hazır</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d parça · Eksik</string>
+    <string name="auto_resume_last">Son çalınanı sürdür</string>
 </resources>

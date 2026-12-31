@@ -1468,6 +1468,7 @@ impl Engine {
                     return false;
                 }
                 self.leave_context();
+                self.device_losses.clear();
                 self.queue.set_context(label, uri, tracks, start);
                 self.autoplay = None;
                 self.autoplay_suppress = None;
@@ -1487,6 +1488,7 @@ impl Engine {
                     return false;
                 }
                 self.leave_context();
+                self.device_losses.clear();
                 self.queue.set_single(t.clone());
                 self.autoplay = None;
                 self.autoplay_suppress = None;
@@ -1568,6 +1570,7 @@ impl Engine {
                 self.publish();
             }
             PlayerCommand::SetPaused(false) if !self.state.playing && !self.state.audio_loading => {
+                self.device_losses.clear();
                 self.pending = self.state.now_playing.clone();
                 self.pending_auto = false;
                 return self.pending.is_some();
@@ -2005,6 +2008,13 @@ impl Engine {
             let mut changed = self.state.position_ms != pos;
             let mut duration_changed = false;
             self.state.position_ms = pos;
+            if pos > 0
+                && !self.reopening_output
+                && !self.device_losses.is_empty()
+                && self.device_losses.first().is_some_and(|at| at.elapsed() > Duration::from_secs(8))
+            {
+                self.device_losses.clear();
+            }
             // If the next file was unavailable at the handover, the outgoing song continues.
             if pos > self.state.duration_ms && self.state.duration_ms < duration_ms {
                 self.state.duration_ms = duration_ms;
@@ -2058,7 +2068,7 @@ impl Engine {
             self.park_output(position_ms);
             return;
         }
-        const WINDOW: Duration = Duration::from_secs(15);
+        const WINDOW: Duration = Duration::from_secs(20);
         self.player = None;
         self.pending_seek = Some(position_ms);
         self.device_losses.retain(|at| at.elapsed() < WINDOW);
@@ -2067,17 +2077,19 @@ impl Engine {
             // Paused: the next resume opens the output again.
             return;
         }
-        if self.device_losses.len() > 4 {
+        if self.device_losses.len() > 8 {
             self.fail("Audio output error: the output device keeps disconnecting".into());
             return;
         }
         // First disconnect (e.g. Bluetooth turned off) switches over almost immediately;
-        // only back off if the output keeps vanishing repeatedly.
+        // back off smoothly across Android Auto / call handoffs before failing.
         if !cfg!(test) {
             let wait_ms = match self.device_losses.len() {
-                1 => 60,
-                2 => 250,
-                _ => 750,
+                1 => 80,
+                2 => 200,
+                3 => 400,
+                4 => 650,
+                _ => 950,
             };
             std::thread::sleep(Duration::from_millis(wait_ms));
         }
@@ -2104,6 +2116,7 @@ impl Engine {
                 self.before_command(&command);
                 match command {
                     PlayerCommand::TogglePause => {
+                        self.device_losses.clear();
                         if let Some(track) = self.state.now_playing.clone() {
                             self.pending = Some(track);
                         } else if let Some(track) = self.queue.current_track() {

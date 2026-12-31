@@ -76,6 +76,7 @@ import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.HomePageData
 import com.mystify.android.core.JamLinkParser
 import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.SearchPageData
@@ -216,6 +217,12 @@ fun SearchScreen(
     }
 
     LaunchedEffect(query, submitNonce) {
+        if (!isOnline) {
+            results = null
+            error = null
+            loading = false
+            return@LaunchedEffect
+        }
         val q = query.trim()
         if (q.isEmpty() || detectedJamLink != null) {
             results = null
@@ -438,6 +445,28 @@ fun SearchScreen(
                     }
                 }
             }
+        } else if (!isOnline && query.isNotBlank()) {
+            item(key = "search_offline_card") {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    padding = 18.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.p910_offline_mode_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                        )
+                        Text(
+                            text = stringResource(R.string.p910_offline_mode_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.muted,
+                        )
+                    }
+                }
+            }
         } else if (loading && results == null) {
             item(key = "search_glass_skeleton") {
                 SearchGlassSkeleton()
@@ -445,7 +474,7 @@ fun SearchScreen(
         } else if (!error.isNullOrEmpty() && results == null) {
             item(key = "search_error") {
                 Text(
-                    text = error!!,
+                    text = LocalizedErrorMapper.localizeError(context, error, isOnline),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.danger,
                     modifier = Modifier.padding(horizontal = 20.dp),

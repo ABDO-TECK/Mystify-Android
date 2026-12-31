@@ -9,7 +9,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.os.ConfigurationCompat
+import com.mystify.android.core.LocaleHelper
 
 val LocalMystifyColors = staticCompositionLocalOf {
     MystifyPalette.resolve(MystifySkin.LIQUID_GLASS, null)
@@ -122,15 +126,27 @@ fun MystifyTheme(
         )
     }
 
+    val context = LocalContext.current
     val configuration = LocalConfiguration.current
-    val activeLocaleTag = ConfigurationCompat.getLocales(configuration).get(0)?.toLanguageTag()
+    val savedTag = remember(context, configuration) { LocaleHelper.savedLanguageTag(context) }
+    val activeLocaleTag = if (savedTag.isNotEmpty()) {
+        savedTag
+    } else {
+        ConfigurationCompat.getLocales(configuration).get(0)?.toLanguageTag()
+    }
     val isArabic = shouldUseArabicTypography(activeLocaleTag)
+    val layoutDirection = if (LocaleHelper.isRtlLanguageTag(activeLocaleTag)) {
+        LayoutDirection.Rtl
+    } else {
+        LayoutDirection.Ltr
+    }
     val typography = remember(isArabic) { mystifyTypography(isArabic) }
 
     CompositionLocalProvider(
         LocalMystifyColors provides animated,
         LocalMystifyLook provides look,
         LocalMystifySkin provides effectiveSkin,
+        LocalLayoutDirection provides layoutDirection,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

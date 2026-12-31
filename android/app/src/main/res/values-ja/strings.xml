@@ -563,4 +563,18 @@
     <string name="wn_0910_private_desc">アカウントや設定から切り替え可能になり、選択した複数曲の一括保存・プレイリスト追加に対応しました。</string>
     <string name="wn_0910_upstream_title">忠実なジャケット色と全アルバム再生</string>
     <string name="wn_0910_upstream_desc">白黒ジャケットは自然な無彩色のまま、アーティスト再生時には他アルバムも背景で追加します。</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">現在オフラインです。ダウンロード済みの曲やローカルファイルを再生できます。</string>
+    <string name="error_network_slow">接続が遅いか不安定です。しばらくしてからもう一度お試しください。</string>
+    <string name="error_playback_retry">この曲を再生できませんでした。もう一度お試しください。</string>
+    <string name="error_output_reconnecting">オーディオ出力が切断されました。再生を押して再開してください。</string>
+    <string name="error_auth_required">続行するにはサインインしてください。</string>
+    <string name="error_rate_limited">リクエストが多すぎます。少し待ってから再試行してください。</string>
+    <string name="error_generic_retry">エラーが発生しました。もう一度お試しください。</string>
+    <string name="error_update_failed">アップデートをダウンロードできませんでした。接続を確認してください。</string>
+    <string name="error_install_failed">アップデートのインストーラーを開けませんでした。</string>
+    <string name="p917_library_offline_empty">オフライン再生できるダウンロード済みプレイリストはまだありません。</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d 曲 · オフライン再生可</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d 曲 · 未完了</string>
+    <string name="auto_resume_last">前回の再生を再開</string>
 </resources>

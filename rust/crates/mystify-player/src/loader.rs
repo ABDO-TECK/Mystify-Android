@@ -118,7 +118,22 @@ fn forget(loads: &Loads, load: &Arc<Load>) {
     }
 }
 
-/// Retry only a temporary server failure before handing audio to the player.
+fn is_retryable_start_error(err: &SpotifyError) -> bool {
+    match err {
+        SpotifyError::Status { status: 500 | 502 | 503 | 504, .. } => true,
+        SpotifyError::Http(e) => e.is_connect() || e.is_timeout() || e.is_request(),
+        SpotifyError::Io(e) => matches!(
+            e.kind(),
+            std::io::ErrorKind::TimedOut
+                | std::io::ErrorKind::ConnectionReset
+                | std::io::ErrorKind::ConnectionAborted
+                | std::io::ErrorKind::BrokenPipe
+        ),
+        _ => false,
+    }
+}
+
+/// Retry temporary server or weak-network failures before handing audio to the player.
 /// Keep user actions cancellable and never start another stream mid-playback.
 async fn start_with_retry<F, T>(load: &Load, mut start: F) -> Result<(), SpotifyError>
 where
@@ -126,11 +141,14 @@ where
     T: Future<Output = Result<(), SpotifyError>>,
 {
     // Do not keep a speculative prefetch running during a service outage.
-    // Once the listener picks it, allow time for a transient 5xx to clear.
-    let mut delays = [650, 2200, 6000].into_iter();
+    // Once the listener picks it, allow time for a transient 5xx or cellular drop to clear.
+    let mut delays = [450, 1400, 3200].into_iter();
     loop {
         let result = start().await;
-        if !matches!(result, Err(SpotifyError::Status { status: 500 | 502 | 503 | 504, .. }))
+        if result
+            .as_ref()
+            .err()
+            .is_none_or(|err| !is_retryable_start_error(err))
             || !matches!(&*load.progress(), Progress::Waiting)
         {
             return result;
@@ -316,6 +334,31 @@ mod tests {
             assert!(response.is_err());
             assert_eq!(tries, 1);
         }
+    }
+
+    #[tokio::test]
+    async fn transient_io_timeout_retries_when_requested() {
+        let load = Load::new("net-fixture");
+        load.requested.store(true, Ordering::Relaxed);
+        let mut calls = 0;
+        start_with_retry(&load, || {
+            calls += 1;
+            std::future::ready(if calls < 3 {
+                Err(SpotifyError::Io(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "cellular timeout",
+                )))
+            } else {
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+        assert_eq!(calls, 3);
+        assert!(!is_retryable_start_error(&SpotifyError::Status {
+            status: 403,
+            body: String::new(),
+        }));
     }
 
     #[tokio::test]

@@ -71,6 +71,7 @@ import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.AuthProfileCache
 import com.mystify.android.core.LocalExportManager
 import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.NetworkMonitor
 import com.mystify.android.core.UpdateExperiencePolicy
 import com.mystify.android.core.UpdateExperiencePrefs
@@ -602,11 +603,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun localizeErr(raw: String?): String =
+                LocalizedErrorMapper.localizeError(this@MainActivity, raw, isOnline)
+
             fun loadLibrary(allowCache: Boolean) {
                 scope.launch {
-                    if (allowCache) {
+                    if (allowCache || !isOnline) {
                         val cached = MystifyNative.loadLibrary(useCache = true)
                         if (cached.ok) libraryData = cached
+                    }
+                    if (!isOnline) {
+                        libraryLoading = false
+                        return@launch
                     }
                     libraryLoading = true
                     val fresh = MystifyNative.loadLibrary(useCache = false)
@@ -632,7 +640,7 @@ class MainActivity : ComponentActivity() {
                     val res = MystifyNative.setSaved(listOf(uri), wantSaved)
                     if (!res.ok) {
                         savedStates[uri] = previous
-                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                        showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     } else {
                         loadLibrary(allowCache = false)
                         if (wantSaved) {
@@ -652,7 +660,7 @@ class MainActivity : ComponentActivity() {
                                         showToast(getString(R.string.undo_restored))
                                     } else {
                                         savedStates[uri] = false
-                                        showToast(getString(R.string.toast_action_failed, undoRes.error ?: ""))
+                                        showToast(getString(R.string.toast_action_failed, localizeErr(undoRes.error)))
                                     }
                                 }
                             }
@@ -669,7 +677,7 @@ class MainActivity : ComponentActivity() {
                     val res = MystifyNative.removeFromPlaylist(playlist.uri, listOf(uid))
                     if (!res.ok) {
                         removedPlaylistUids[playlist.uri] = removedPlaylistUids[playlist.uri].orEmpty() - uid
-                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                        showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     } else {
                         showUndo(getString(R.string.undo_removed_track, track.title)) {
                             scope.launch {
@@ -679,7 +687,7 @@ class MainActivity : ComponentActivity() {
                                     playlistRefreshCounter++
                                     showToast(getString(R.string.undo_restored))
                                 } else {
-                                    showToast(getString(R.string.toast_action_failed, undoRes.error ?: ""))
+                                    showToast(getString(R.string.toast_action_failed, localizeErr(undoRes.error)))
                                 }
                             }
                         }
@@ -715,7 +723,7 @@ class MainActivity : ComponentActivity() {
                             MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                             val res = MystifyNative.playTrackUri(targetUri)
                             if (!res.ok) {
-                                showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                             }
                             val refreshed = MystifyNative.playerSnapshot()
                             if (refreshed != snapshot) snapshot = refreshed
@@ -819,7 +827,7 @@ class MainActivity : ComponentActivity() {
                     }
                     val res = MystifyNative.playContext(uri, label, index)
                     if (!res.ok) {
-                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                        showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     }
                     val refreshed = MystifyNative.playerSnapshot()
                     if (refreshed != snapshot) snapshot = refreshed
@@ -842,7 +850,7 @@ class MainActivity : ComponentActivity() {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     val res = MystifyNative.playTrackUri(track.uri)
                     if (!res.ok) {
-                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                        showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     }
                     val refreshed = MystifyNative.playerSnapshot()
                     if (refreshed != snapshot) snapshot = refreshed
@@ -1296,7 +1304,7 @@ class MainActivity : ComponentActivity() {
                                                     )
                                                     showToast(getString(R.string.p7_download_started, saved.title))
                                                 } else if (!saved.ok) {
-                                                    showToast(getString(R.string.toast_action_failed, saved.error ?: ""))
+                                                    showToast(getString(R.string.toast_action_failed, localizeErr(saved.error)))
                                                 }
                                             }
                                         },
@@ -1323,7 +1331,7 @@ class MainActivity : ComponentActivity() {
                                                 if (res.ok) {
                                                     playContext(res.uri, res.title, 0, false)
                                                 } else {
-                                                    showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                                    showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                                                 }
                                             }
                                         },
@@ -1786,7 +1794,11 @@ class MainActivity : ComponentActivity() {
                                     result.onSuccess { apk ->
                                         readyUpdateApk = apk
                                     }.onFailure { err ->
-                                        updateError = err.message ?: "Update failed"
+                                        updateError = LocalizedErrorMapper.localizeError(
+                                            this@MainActivity,
+                                            err.message,
+                                            isOnline,
+                                        ).ifBlank { getString(R.string.error_update_failed) }
                                     }
                                 }
                             },
@@ -1803,7 +1815,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                     AppUpdater.launchApkInstaller(this@MainActivity, apk)
-                                        .onFailure { err -> updateError = err.message ?: "Install failed" }
+                                        .onFailure { updateError = getString(R.string.error_install_failed) }
                                 }
                             },
                             onDismiss = {
@@ -1843,14 +1855,14 @@ class MainActivity : ComponentActivity() {
                                 scope.launch {
                                     val res = MystifyNative.queueTrack(t.uri, playNext = true)
                                     if (res.ok) showToast(getString(R.string.toast_added_next))
-                                    else showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                    else showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                                 }
                             },
                             onAddToQueue = {
                                 scope.launch {
                                     val res = MystifyNative.queueTrack(t.uri, playNext = false)
                                     if (res.ok) showToast(getString(R.string.toast_added_queue))
-                                    else showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                    else showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                                 }
                             },
                             onToggleSave = {
@@ -1872,7 +1884,7 @@ class MainActivity : ComponentActivity() {
                                         if (res.ok) {
                                             showToast(getString(R.string.p910_saved_to_folder, res.folderLabel))
                                         } else {
-                                            showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                            showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                                         }
                                     }
                                 }
@@ -1911,7 +1923,7 @@ class MainActivity : ComponentActivity() {
                                         playlistRefreshCounter++
                                         showToast(getString(R.string.toast_added_playlist, pl.name))
                                     } else {
-                                        showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                        showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                                     }
                                 }
                             },
@@ -1946,7 +1958,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         loadLibrary(allowCache = false)
                                     } else {
-                                        showToast(getString(R.string.toast_action_failed, created.error ?: ""))
+                                        showToast(getString(R.string.toast_action_failed, localizeErr(created.error)))
                                     }
                                 }
                             },
@@ -2076,7 +2088,7 @@ class MainActivity : ComponentActivity() {
                                         if (res.ok) {
                                             showToast(getString(R.string.p910_saved_to_folder, res.folderLabel))
                                         } else {
-                                            showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                            showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                                         }
                                     }
                                 }

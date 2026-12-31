@@ -21,6 +21,10 @@ const NOWHERE: &str = "http://127.0.0.1:0";
 const MAX_URL: usize = 65_000;
 /// A mistyped address often never answers, and systems give up only after minutes.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// Default timeouts for weak mobile networks so sockets never hang indefinitely.
+const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const DEFAULT_READ_TIMEOUT: Duration = Duration::from_secs(15);
+const TCP_KEEPALIVE: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -105,6 +109,9 @@ impl ProxySettings {
         init_tls();
         let builder = reqwest::Client::builder()
             .tcp_nodelay(true)
+            .tcp_keepalive(Some(TCP_KEEPALIVE))
+            .connect_timeout(DEFAULT_CONNECT_TIMEOUT)
+            .read_timeout(DEFAULT_READ_TIMEOUT)
             .pool_max_idle_per_host(12)
             .pool_idle_timeout(Duration::from_secs(90));
         match self.mode {

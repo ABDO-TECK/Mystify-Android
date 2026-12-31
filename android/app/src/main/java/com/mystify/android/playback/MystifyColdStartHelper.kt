@@ -2,16 +2,16 @@ package com.mystify.android.playback
 
 import android.content.Context
 import com.mystify.android.core.KeystoreManager
+import com.mystify.android.core.LocaleHelper
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlaybackStateStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.Locale
 import java.util.TimeZone
 
 /**
  * Ensures the native playback core and saved session are initialized when the user presses
- * Play/Next/Prev on the Home Screen Widget while the app is completely closed (cold start).
+ * Play/Next/Prev from Android Auto, the Notification, or the Home Screen Widget (cold start).
  */
 object MystifyColdStartHelper {
     private val initMutex = Mutex()
@@ -42,7 +42,7 @@ object MystifyColdStartHelper {
             val masterKey = runCatching { KeystoreManager.getOrCreateMasterKey(appContext) }.getOrNull()
                 ?: return@withLock false
             val tz = TimeZone.getDefault().id ?: "UTC"
-            val lang = Locale.getDefault().toLanguageTag()
+            val lang = LocaleHelper.currentLanguageTag(appContext)
             val initRes = MystifyNative.init(
                 dataDir = appContext.filesDir.absolutePath,
                 storageKey = masterKey,
@@ -62,6 +62,39 @@ object MystifyColdStartHelper {
         return@withLock true
     }
 
+    /**
+     * Ensures the Rust session is live and a track/context is loaded so Android Auto
+     * car-restart or post-call resume always has audio ready to play.
+     */
+    suspend fun ensureTrackReadyForPlayback(context: Context, autoPlay: Boolean): Boolean {
+        val appContext = context.applicationContext
+        if (!ensureNativeSessionReady(appContext)) return false
+
+        val snap = MystifyNative.playerSnapshot()
+        if (snap.hasTrack) return true
+
+        val saved = PlaybackStateStore.load(appContext)
+        if (saved != null) {
+            val res = MystifyNative.resumeSavedPlayback(saved, autoPlay = autoPlay)
+            if (res.ok) return true
+        }
+
+        // Fallback to first playable offline downloaded playlist (works even without internet).
+        val downloads = MystifyNative.listOfflineDownloads()
+        val firstPlayable = downloads.playlists.firstOrNull { it.pinnedTracks > 0 || it.isComplete }
+        if (firstPlayable != null) {
+            val page = MystifyNative.getOfflinePlaylistTracks(firstPlayable.uri)
+            if (page.ok && page.tracks.isNotEmpty()) {
+                val playRes = MystifyNative.playContext(page.uri, page.title, 0)
+                if (playRes.ok) {
+                    if (!autoPlay) MystifyNative.playerCommand("pause")
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     suspend fun handleColdStartAction(context: Context, action: String) {
         val appContext = context.applicationContext
         val svc = MystifyPlaybackService.activeInstance
@@ -71,6 +104,7 @@ object MystifyColdStartHelper {
             when (action) {
                 MystifyPlaybackService.ACTION_PREV -> {
                     svc.onImmediateControl(optimisticPlaying = true)
+                    ensureTrackReadyForPlayback(appContext, autoPlay = true)
                     MystifyNative.playerCommand("previous")
                     svc.scheduleFollowUpSync()
                 }
@@ -84,9 +118,7 @@ object MystifyColdStartHelper {
                     }
                     val snap = MystifyNative.playerSnapshot()
                     if (!snap.hasTrack) {
-                        val saved = PlaybackStateStore.load(appContext)
-                        if (saved != null) {
-                            MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
+                        if (ensureTrackReadyForPlayback(appContext, autoPlay = true)) {
                             svc.scheduleFollowUpSync()
                             return
                         }
@@ -96,6 +128,7 @@ object MystifyColdStartHelper {
                 }
                 MystifyPlaybackService.ACTION_NEXT -> {
                     svc.onImmediateControl(optimisticPlaying = true)
+                    ensureTrackReadyForPlayback(appContext, autoPlay = true)
                     MystifyNative.playerCommand("next")
                     svc.scheduleFollowUpSync()
                 }
@@ -126,8 +159,7 @@ object MystifyColdStartHelper {
 
         val snap = MystifyNative.playerSnapshot()
         if (!snap.hasTrack) {
-            val saved = PlaybackStateStore.load(appContext) ?: return
-            MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
+            if (!ensureTrackReadyForPlayback(appContext, autoPlay = true)) return
             when (action) {
                 MystifyPlaybackService.ACTION_NEXT -> MystifyNative.playerCommand("next")
                 MystifyPlaybackService.ACTION_PREV -> MystifyNative.playerCommand("previous")

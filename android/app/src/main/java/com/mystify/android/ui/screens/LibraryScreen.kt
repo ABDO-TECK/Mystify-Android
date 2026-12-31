@@ -58,6 +58,7 @@ import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.LibraryItemData
 import com.mystify.android.core.LibraryPageData
 import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.ui.theme.LocalMystifyColors
 
 import androidx.compose.foundation.layout.aspectRatio
@@ -209,10 +210,16 @@ fun LibraryScreen(
         if (loading && library == null) {
             LibraryGlassSkeleton(gridMode = gridMode)
         } else if (filteredItems.isEmpty() && !showQuickLiked) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val emptyMessage = when {
+                !isOnline -> stringResource(R.string.p917_library_offline_empty)
+                library?.error != null -> LocalizedErrorMapper.localizeError(context, library.error, isOnline)
+                else -> stringResource(R.string.library_empty)
+            }
             Text(
-                text = library?.error ?: stringResource(R.string.library_empty),
+                text = emptyMessage,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (library?.error != null) colors.danger else colors.muted,
+                color = if (isOnline && library?.error != null) colors.danger else colors.muted,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
             )
         } else if (gridMode) {

@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">Activez la session privée depuis Compte ou Réglages et enregistrez plusieurs titres d\'un coup.</string>
     <string name="wn_0910_upstream_title">Couleurs fidèles et discographie complète</string>
     <string name="wn_0910_upstream_desc">Les pochettes noir et blanc restent neutres et la lecture d\'un artiste charge plus d\'albums.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">Vous êtes hors ligne. Vous pouvez écouter vos téléchargements et fichiers locaux.</string>
+    <string name="error_network_slow">La connexion est lente ou instable. Veuillez réessayer dans un instant.</string>
+    <string name="error_playback_retry">Impossible de lire ce titre pour le moment. Réessayez.</string>
+    <string name="error_output_reconnecting">Sortie audio déconnectée. Appuyez sur Lecture pour continuer.</string>
+    <string name="error_auth_required">Connectez-vous pour continuer.</string>
+    <string name="error_rate_limited">Trop de requêtes. Patientez un instant puis réessayez.</string>
+    <string name="error_generic_retry">Une erreur est survenue. Veuillez réessayer.</string>
+    <string name="error_update_failed">Impossible de télécharger la mise à jour. Vérifiez votre connexion.</string>
+    <string name="error_install_failed">Impossible d’ouvrir le programme d’installation.</string>
+    <string name="p917_library_offline_empty">Aucune playlist téléchargée pour la lecture hors ligne.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d titres · Prêt hors ligne</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d titres · Incomplet</string>
+    <string name="auto_resume_last">Reprendre la dernière lecture</string>
 </resources>

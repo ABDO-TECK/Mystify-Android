@@ -680,18 +680,24 @@ fn a_lost_output_resumes_at_the_same_place() {
     engine.reopen_output(42_000);
     assert_eq!(engine.pending.take().unwrap().title, "a");
     assert_eq!(engine.pending_seek, Some(42_000));
-    for _ in 0..4 {
+    for _ in 0..8 {
         engine.state.playing = true;
         engine.reopen_output(42_000);
     }
     assert!(engine.state.error.is_some() && !engine.state.playing);
 
-    // A paused track stays paused.
+    // Explicit resume resets disconnect backoff history.
     engine.device_losses.clear();
+    engine.state.error = None;
     engine.pending = None;
     engine.state.playing = false;
     engine.reopen_output(1_000);
     assert!(engine.pending.is_none());
+    assert!(engine.device_losses.len() == 1);
+
+    // PlayTrack clears accumulated device losses so a prior disconnect burst never sticks.
+    let _ = engine.apply_meta_command(PlayerCommand::PlayTrack(track("b")));
+    assert!(engine.device_losses.is_empty());
 }
 
 #[test]

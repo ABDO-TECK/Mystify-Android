@@ -255,16 +255,21 @@ fun mergeActivePluginCss(plugins: List<MystifyPlugin>, hourOfDay: Int): String {
 
 class PluginStore(private val file: File) {
     fun load(): List<MystifyPlugin> {
-        val savedMap = runCatching {
-            if (!file.exists()) return@runCatching emptyMap<String, MystifyPlugin>()
-            val arr = JSONArray(file.readText())
-            buildMap {
-                for (i in 0 until arr.length()) {
-                    val p = arr.optJSONObject(i)?.let(MystifyPlugin::fromJson) ?: continue
-                    if (p.id.isNotEmpty()) put(p.id, p)
+        val savedMap = try {
+            if (!file.exists() || file.length() > 2 * 1024 * 1024L) {
+                emptyMap<String, MystifyPlugin>()
+            } else {
+                val arr = JSONArray(file.readText())
+                buildMap {
+                    for (i in 0 until arr.length()) {
+                        val p = arr.optJSONObject(i)?.let(MystifyPlugin::fromJson) ?: continue
+                        if (p.id.isNotEmpty()) put(p.id, p)
+                    }
                 }
             }
-        }.getOrDefault(emptyMap())
+        } catch (_: Throwable) {
+            emptyMap()
+        }
 
         val builtIns = BUILT_IN_PLUGINS.map { b ->
             // Always refresh built-in cssHook/name/description/version from code so

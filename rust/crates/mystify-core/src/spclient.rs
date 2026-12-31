@@ -693,12 +693,15 @@ impl SpClient {
         urls: &[&str],
         out: tokio::sync::mpsc::UnboundedSender<Chunk>,
     ) -> Result<(), SpotifyError> {
-        const RETRIES: usize = 3;
+        const RETRIES: usize = 5;
+        const BACKOFF_MS: [u64; RETRIES] = [250, 600, 1200, 2000, 3000];
+        const CHUNK_TIMEOUT: Duration = Duration::from_secs(12);
         let mut offset = 0u64;
         let mut last = None;
         for (i, url) in urls.iter().cycle().take(urls.len() + RETRIES).enumerate() {
             if i >= urls.len() {
-                tokio::time::sleep(Duration::from_millis(300)).await;
+                let delay_ms = BACKOFF_MS[(i - urls.len()).min(RETRIES - 1)];
+                tokio::time::sleep(Duration::from_millis(delay_ms)).await;
             }
             let mut resp = match self.api.open_public(url, offset).await {
                 Ok(resp) => resp,
@@ -708,20 +711,27 @@ impl SpClient {
                 }
             };
             loop {
-                match resp.chunk().await {
-                    Ok(Some(data)) => {
+                match tokio::time::timeout(CHUNK_TIMEOUT, resp.chunk()).await {
+                    Ok(Ok(Some(data))) => {
                         offset += data.len() as u64;
                         if out.send(Chunk::Data(data.to_vec())).is_err() {
                             // The reason is reported by the decryption side.
                             return Ok(());
                         }
                     }
-                    Ok(None) => {
+                    Ok(Ok(None)) => {
                         let _ = out.send(Chunk::End);
                         return Ok(());
                     }
-                    Err(e) => {
+                    Ok(Err(e)) => {
                         last = Some(e.into());
+                        break;
+                    }
+                    Err(_) => {
+                        last = Some(SpotifyError::Io(std::io::Error::new(
+                            std::io::ErrorKind::TimedOut,
+                            "audio stream chunk timed out",
+                        )));
                         break;
                     }
                 }

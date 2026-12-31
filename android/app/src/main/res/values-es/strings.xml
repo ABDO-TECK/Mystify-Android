@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">Activa la sesión privada desde Cuenta o Ajustes y guarda varias canciones seleccionadas a la vez.</string>
     <string name="wn_0910_upstream_title">Colores fieles y discografía completa</string>
     <string name="wn_0910_upstream_desc">Las portadas en blanco y negro se mantienen neutras y los artistas cargan más álbumes en segundo plano.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">No tienes conexión en este momento. Puedes reproducir tus descargas y archivos locales.</string>
+    <string name="error_network_slow">La conexión es lenta o inestable. Inténtalo de nuevo en un momento.</string>
+    <string name="error_playback_retry">No se pudo reproducir esta pista ahora. Inténtalo de nuevo.</string>
+    <string name="error_output_reconnecting">Salida de audio desconectada. Pulsa reproducir para continuar.</string>
+    <string name="error_auth_required">Inicia sesión para continuar.</string>
+    <string name="error_rate_limited">Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.</string>
+    <string name="error_generic_retry">Algo salió mal. Inténtalo de nuevo.</string>
+    <string name="error_update_failed">No se pudo descargar la actualización. Revisa tu conexión.</string>
+    <string name="error_install_failed">No se pudo abrir el instalador de actualización.</string>
+    <string name="p917_library_offline_empty">Aún no hay listas descargadas para escuchar sin conexión.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d pistas · Listo sin conexión</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d pistas · Incompleto</string>
+    <string name="auto_resume_last">Reanudar última reproducción</string>
 </resources>

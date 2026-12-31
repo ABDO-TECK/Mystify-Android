@@ -880,6 +880,13 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeInit(
     to_jstring(&env, &out)
 }
 
+fn should_reuse_live_auth(live_username: &str, stored_username: Option<&str>) -> bool {
+    match stored_username.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(stored) => live_username.trim().eq_ignore_ascii_case(stored),
+        None => !live_username.trim().is_empty(),
+    }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeRestoreSession(
     env: JNIEnv,
@@ -895,6 +902,27 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeRestore
             })
             .to_string();
         };
+
+        // Reuse the live ActiveAuth if the same account is already running so returning
+        // from Android Auto or a phone call never tears down Player / AAudio / Connect.
+        let reused_payload = ACTIVE_AUTH.read().ok().and_then(|slot| {
+            let auth = slot.as_ref()?;
+            if !should_reuse_live_auth(&auth.profile.username, stored.username.as_deref()) {
+                return None;
+            }
+            Some(serde_json::json!({
+                "ok": true,
+                "has_saved_session": true,
+                "offline_capable": true,
+                "reused": true,
+                "profile": ProfileJson::from(&auth.profile),
+                "product": auth._product.clone(),
+                "country": auth._country.clone(),
+            }))
+        });
+        if let Some(payload) = reused_payload {
+            return payload.to_string();
+        }
 
         // Offline-first: activate the saved session immediately (< 5ms, zero network RTT)
         // so downloaded playlists and local files work cleanly with no internet connection.
@@ -1268,89 +1296,92 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerC
     action: JString,
     value: jlong,
 ) -> jstring {
-    let cmd_name = match get_string(&mut env, &action) {
-        Ok(s) => s,
-        Err(e) => return to_jstring(&env, &json_err(e)),
-    };
-    let player = ACTIVE_AUTH
-        .read()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|a| a.player.clone()));
-    let Some(player) = player else {
-        return to_jstring(&env, &json_err("Not signed in"));
-    };
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let cmd_name = match get_string(&mut env, &action) {
+            Ok(s) => s,
+            Err(e) => return json_err(e),
+        };
+        let player = ACTIVE_AUTH
+            .read()
+            .ok()
+            .and_then(|slot| slot.as_ref().map(|a| a.player.clone()));
+        let Some(player) = player else {
+            return json_err("Not signed in");
+        };
 
-    let ok = match cmd_name.as_str() {
-        "toggle" => {
-            player.toggle_pause();
-            true
-        }
-        "play" => {
-            player.send(PlayerCommand::SetPaused(false));
-            true
-        }
-        "pause" => {
-            player.send(PlayerCommand::SetPaused(true));
-            true
-        }
-        "next" => {
-            player.next();
-            true
-        }
-        "previous" => {
-            player.previous();
-            true
-        }
-        "seek" => {
-            player.seek_ms(value.max(0) as u64);
-            true
-        }
-        "volume" => {
-            player.set_volume((value.clamp(0, 1000) as f32) / 1000.0);
-            true
-        }
-        "toggle_shuffle" => {
-            player.toggle_shuffle();
-            true
-        }
-        "cycle_repeat" => {
-            player.cycle_repeat();
-            true
-        }
-        "play_upcoming" => {
-            player.play_upcoming(value.max(0) as usize);
-            true
-        }
-        "clear_queue" => {
-            player.send(PlayerCommand::ClearQueue);
-            true
-        }
-        "sleep_gain" => {
-            player.send(PlayerCommand::SetSleepGain(
-                (value.clamp(0, 1000) as f32) / 1000.0,
-            ));
-            true
-        }
-        "sleep_at_end" => {
-            player.send(PlayerCommand::SleepAtEnd(value != 0));
-            true
-        }
-        "stop_mix_preview" => {
-            player.send(PlayerCommand::StopMixPreview);
-            true
-        }
-        "stop" => {
-            player.stop();
-            true
-        }
-        _ => false,
-    };
+        let ok = match cmd_name.as_str() {
+            "toggle" => {
+                player.toggle_pause();
+                true
+            }
+            "play" => {
+                player.send(PlayerCommand::SetPaused(false));
+                true
+            }
+            "pause" => {
+                player.send(PlayerCommand::SetPaused(true));
+                true
+            }
+            "next" => {
+                player.next();
+                true
+            }
+            "previous" => {
+                player.previous();
+                true
+            }
+            "seek" => {
+                player.seek_ms(value.max(0) as u64);
+                true
+            }
+            "volume" => {
+                player.set_volume((value.clamp(0, 1000) as f32) / 1000.0);
+                true
+            }
+            "toggle_shuffle" => {
+                player.toggle_shuffle();
+                true
+            }
+            "cycle_repeat" => {
+                player.cycle_repeat();
+                true
+            }
+            "play_upcoming" => {
+                player.play_upcoming(value.max(0) as usize);
+                true
+            }
+            "clear_queue" => {
+                player.send(PlayerCommand::ClearQueue);
+                true
+            }
+            "sleep_gain" => {
+                player.send(PlayerCommand::SetSleepGain(
+                    (value.clamp(0, 1000) as f32) / 1000.0,
+                ));
+                true
+            }
+            "sleep_at_end" => {
+                player.send(PlayerCommand::SleepAtEnd(value != 0));
+                true
+            }
+            "stop_mix_preview" => {
+                player.send(PlayerCommand::StopMixPreview);
+                true
+            }
+            "stop" => {
+                player.stop();
+                true
+            }
+            _ => false,
+        };
 
-    let out = if ok {
-        serde_json::json!({ "ok": true }).to_string()
-    } else {
-        json_err(format!("Unknown player command: {cmd_name}"))
-    };
+        if ok {
+            serde_json::json!({ "ok": true }).to_string()
+        } else {
+            json_err(format!("Unknown player command: {cmd_name}"))
+        }
+    }))
+    .unwrap_or_else(|_| json_err("Internal player command error"));
     to_jstring(&env, &out)
 }
 
@@ -3516,5 +3547,16 @@ mod tests {
         assert!(!should_clear_page_cache_on_language_change(Some("en"), ""));
         assert!(should_clear_page_cache_on_language_change(Some("en"), "ar"));
         assert!(should_clear_page_cache_on_language_change(Some("ar"), "en-US"));
+    }
+
+    #[test]
+    fn live_auth_reuse_matches_account_safely() {
+        assert!(should_reuse_live_auth("Alice", Some("alice")));
+        assert!(should_reuse_live_auth("Alice", Some("  ALICE  ")));
+        assert!(should_reuse_live_auth("Alice", None));
+        assert!(should_reuse_live_auth("Alice", Some("")));
+        assert!(!should_reuse_live_auth("Alice", Some("bob")));
+        assert!(!should_reuse_live_auth("", None));
+        assert!(!should_reuse_live_auth("   ", Some("")));
     }
 }

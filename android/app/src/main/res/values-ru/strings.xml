@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">Включайте приватный режим в Аккаунте или Настройках и сохраняйте несколько треков сразу.</string>
     <string name="wn_0910_upstream_title">Точные оттенки обложек и дискография</string>
     <string name="wn_0910_upstream_desc">Чёрно-белые обложки остаются нейтральными, а при запуске артиста подгружаются его альбомы.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">Вы сейчас офлайн. Можно слушать загрузки и локальные файлы.</string>
+    <string name="error_network_slow">Соединение медленное или нестабильное. Попробуйте чуть позже.</string>
+    <string name="error_playback_retry">Не удалось воспроизвести трек. Попробуйте ещё раз.</string>
+    <string name="error_output_reconnecting">Аудиовыход отключён. Нажмите «Воспроизведение», чтобы продолжить.</string>
+    <string name="error_auth_required">Войдите в аккаунт, чтобы продолжить.</string>
+    <string name="error_rate_limited">Слишком много запросов. Подождите немного и повторите.</string>
+    <string name="error_generic_retry">Что-то пошло не так. Попробуйте снова.</string>
+    <string name="error_update_failed">Не удалось скачать обновление. Проверьте соединение.</string>
+    <string name="error_install_failed">Не удалось открыть установщик обновления.</string>
+    <string name="p917_library_offline_empty">Пока нет загруженных плейлистов для офлайн-прослушивания.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d треков · Готово офлайн</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d треков · Не завершено</string>
+    <string name="auto_resume_last">Продолжить последний трек</string>
 </resources>

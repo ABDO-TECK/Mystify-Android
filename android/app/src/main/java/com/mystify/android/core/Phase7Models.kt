@@ -395,15 +395,20 @@ fun computeListeningStats(events: List<PlayHistoryEvent>): ListeningStatsSummary
 class HistoryStore(private val file: File) {
     private val maxEvents = 1500
 
-    fun load(): List<PlayHistoryEvent> = runCatching {
-        if (!file.exists()) return@runCatching emptyList()
-        val arr = JSONArray(file.readText())
-        buildList {
-            for (i in 0 until arr.length()) {
-                arr.optJSONObject(i)?.let { add(PlayHistoryEvent.fromJson(it)) }
+    fun load(): List<PlayHistoryEvent> = try {
+        if (!file.exists() || file.length() > 4 * 1024 * 1024L) {
+            emptyList()
+        } else {
+            val arr = JSONArray(file.readText())
+            buildList {
+                for (i in 0 until arr.length()) {
+                    arr.optJSONObject(i)?.let { add(PlayHistoryEvent.fromJson(it)) }
+                }
             }
         }
-    }.getOrDefault(emptyList())
+    } catch (_: Throwable) {
+        emptyList()
+    }
 
     fun record(event: PlayHistoryEvent): List<PlayHistoryEvent> {
         val current = load().toMutableList()

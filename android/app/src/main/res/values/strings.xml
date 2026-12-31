@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">Toggle Private Session from Account or Settings, and save or add multiple selected songs at once.</string>
     <string name="wn_0910_upstream_title">True Cover Hues &amp; Full Artist Queue</string>
     <string name="wn_0910_upstream_desc">Black-and-white covers stay cleanly neutral, muted hues shine faithfully, and artist playback continues with more albums.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">You are offline right now. You can play your downloads and local files.</string>
+    <string name="error_network_slow">Connection is slow or unstable. Please try again in a moment.</string>
+    <string name="error_playback_retry">Could not play this track right now. Please try again.</string>
+    <string name="error_output_reconnecting">Audio output disconnected. Press play to continue.</string>
+    <string name="error_auth_required">Please sign in to continue.</string>
+    <string name="error_rate_limited">Too many requests right now. Please wait a moment and try again.</string>
+    <string name="error_generic_retry">Something went wrong. Please try again.</string>
+    <string name="error_update_failed">Could not download update. Check your connection and try again.</string>
+    <string name="error_install_failed">Could not open the update installer.</string>
+    <string name="p917_library_offline_empty">No downloaded playlists available for offline playback yet.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d tracks · Ready offline</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d tracks · Incomplete</string>
+    <string name="auto_resume_last">Resume last played</string>
 </resources>

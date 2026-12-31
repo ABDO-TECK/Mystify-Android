@@ -79,6 +79,8 @@ import com.mystify.android.core.AlbumPageData
 import com.mystify.android.ui.components.DetailPageGlassSkeleton
 import com.mystify.android.core.ArtistPageData
 import com.mystify.android.core.CatalogCard
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.PlaylistPageData
@@ -230,17 +232,21 @@ fun AlbumDetailScreen(
     onToggleShuffle: () -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val isOnline = LocalIsOnline.current
     var album by remember(uri) { mutableStateOf<AlbumPageData?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
 
-    LaunchedEffect(uri) {
+    LaunchedEffect(uri, isOnline) {
         val cached = MystifyNative.loadAlbum(uri, useCache = true)
         if (cached.ok) {
             album = cached
         }
-        val fresh = MystifyNative.loadAlbum(uri, useCache = false)
-        if (fresh.ok || album == null) {
-            album = fresh
+        if (isOnline) {
+            val fresh = MystifyNative.loadAlbum(uri, useCache = false)
+            if (fresh.ok || album == null) {
+                album = fresh
+            }
         }
         loading = false
     }
@@ -258,7 +264,12 @@ fun AlbumDetailScreen(
             if (loading && data == null) {
                 item { LoadingSpinner() }
             } else if (data == null || !data.ok) {
-                item { ErrorMessage(data?.error ?: stringResource(R.string.error_load_album)) }
+                item {
+                    ErrorMessage(
+                        if (!isOnline) stringResource(R.string.error_offline_unavailable)
+                        else LocalizedErrorMapper.localizeError(context, data?.error, isOnline),
+                    )
+                }
             } else {
                 item {
                     Column(
@@ -403,10 +414,20 @@ fun PlaylistDetailScreen(
         }
     }
 
-    LaunchedEffect(uri, refreshSignal) {
-        if (refreshSignal == 0) {
+    val isOnline = LocalIsOnline.current
+    LaunchedEffect(uri, refreshSignal, isOnline) {
+        if (refreshSignal == 0 || !isOnline) {
             val cached = MystifyNative.loadPlaylist(uri, useCache = true)
             if (cached.ok) playlist = cached
+        }
+        if (!isOnline) {
+            if (playlist == null || !playlist!!.ok) {
+                val offline = MystifyNative.getOfflinePlaylistTracks(uri)
+                if (offline.ok) playlist = offline
+            }
+            loading = false
+            refreshOfflineState(uri)
+            return@LaunchedEffect
         }
         val fresh = MystifyNative.loadPlaylist(uri, useCache = false)
         if (fresh.ok || playlist == null) playlist = fresh
@@ -636,7 +657,12 @@ fun PlaylistDetailScreen(
             if (loading && data == null) {
                 item { LoadingSpinner() }
             } else if (data == null || !data.ok) {
-                item { ErrorMessage(data?.error ?: stringResource(R.string.error_load_playlist)) }
+                item {
+                    ErrorMessage(
+                        if (!isOnline) stringResource(R.string.error_offline_unavailable)
+                        else LocalizedErrorMapper.localizeError(context, data?.error, isOnline),
+                    )
+                }
             } else {
                 item {
                     Column(
@@ -1048,14 +1074,18 @@ fun ArtistDetailScreen(
     onOpenCard: (CatalogCard) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val isOnline = LocalIsOnline.current
     var artist by remember(uri) { mutableStateOf<ArtistPageData?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
 
-    LaunchedEffect(uri) {
+    LaunchedEffect(uri, isOnline) {
         val cached = MystifyNative.loadArtist(uri, useCache = true)
         if (cached.ok) artist = cached
-        val fresh = MystifyNative.loadArtist(uri, useCache = false)
-        if (fresh.ok || artist == null) artist = fresh
+        if (isOnline) {
+            val fresh = MystifyNative.loadArtist(uri, useCache = false)
+            if (fresh.ok || artist == null) artist = fresh
+        }
         loading = false
     }
 
@@ -1073,7 +1103,12 @@ fun ArtistDetailScreen(
             if (loading && data == null) {
                 item { LoadingSpinner() }
             } else if (data == null || !data.ok) {
-                item { ErrorMessage(data?.error ?: "Failed loading artist") }
+                item {
+                    ErrorMessage(
+                        if (!isOnline) stringResource(R.string.error_offline_unavailable)
+                        else LocalizedErrorMapper.localizeError(context, data?.error, isOnline),
+                    )
+                }
             } else {
                 item {
                     Column(
@@ -1199,16 +1234,20 @@ fun ShowDetailScreen(
     onTrackMore: (TrackItem) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val isOnline = LocalIsOnline.current
     val scope = rememberCoroutineScope()
     var show by remember(uri) { mutableStateOf<ShowPageData?>(null) }
     var loading by remember(uri) { mutableStateOf(true) }
     var loadingMore by remember(uri) { mutableStateOf(false) }
 
-    LaunchedEffect(uri) {
+    LaunchedEffect(uri, isOnline) {
         val cached = MystifyNative.loadShow(uri, offset = 0, limit = 30, useCache = true)
         if (cached.ok) show = cached
-        val fresh = MystifyNative.loadShow(uri, offset = 0, limit = 30, useCache = false)
-        if (fresh.ok || show == null) show = fresh
+        if (isOnline) {
+            val fresh = MystifyNative.loadShow(uri, offset = 0, limit = 30, useCache = false)
+            if (fresh.ok || show == null) show = fresh
+        }
         loading = false
     }
 
@@ -1226,7 +1265,12 @@ fun ShowDetailScreen(
             if (loading && data == null) {
                 item { LoadingSpinner() }
             } else if (data == null || !data.ok) {
-                item { ErrorMessage(data?.error ?: "Failed loading show") }
+                item {
+                    ErrorMessage(
+                        if (!isOnline) stringResource(R.string.error_offline_unavailable)
+                        else LocalizedErrorMapper.localizeError(context, data?.error, isOnline),
+                    )
+                }
             } else {
                 item {
                     Column(

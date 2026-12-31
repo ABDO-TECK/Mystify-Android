@@ -22,6 +22,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.ui.theme.ExtractedCoverPalette
 import com.mystify.android.ui.theme.isNeutralArtworkChroma
 import com.mystify.android.ui.theme.withArabicScriptFallback
@@ -1393,7 +1395,7 @@ fun StageScreen(
                     if (!snapshot.error.isNullOrEmpty()) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = snapshot.error,
+                            text = LocalizedErrorMapper.localizeError(context, snapshot.error, LocalIsOnline.current),
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.danger,
                             textAlign = TextAlign.Center,

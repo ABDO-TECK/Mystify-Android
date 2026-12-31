@@ -16,6 +16,15 @@ object LocaleHelper {
     private const val KEY_LANGUAGE = "app_language"
 
     /**
+     * Returns `true` when [tag] belongs to a right-to-left script (`ar`, `he`, `iw`, `fa`, `ur`).
+     */
+    fun isRtlLanguageTag(tag: String?): Boolean {
+        if (tag.isNullOrBlank()) return false
+        val primary = tag.trim().lowercase().replace('_', '-').substringBefore('-')
+        return primary in setOf("ar", "he", "iw", "fa", "ur")
+    }
+
+    /**
      * Returns [savedTag] when non-blank, otherwise falls back to [systemTag].
      */
     fun resolveEffectiveLocaleTag(savedTag: String?, systemTag: String?): String {

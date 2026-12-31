@@ -561,4 +561,18 @@
     <string name="wn_0910_private_desc">Private Sitzung im Konto oder in Einstellungen umschalten und mehrere Songs auf einmal speichern.</string>
     <string name="wn_0910_upstream_title">Echte Coverfarben &amp; volle Diskografie</string>
     <string name="wn_0910_upstream_desc">Schwarz-Weiß-Cover bleiben neutral, kühle Töne exakt und Künstler-Wiedergabe lädt weitere Alben nach.</string>
+    <!-- Phase 9.17: Stability, Android Auto, Weak-Internet & Offline Localization -->
+    <string name="error_offline_unavailable">Du bist derzeit offline. Du kannst Downloads und lokale Dateien abspielen.</string>
+    <string name="error_network_slow">Die Verbindung ist langsam oder instabil. Bitte versuche es gleich noch einmal.</string>
+    <string name="error_playback_retry">Dieser Titel kann gerade nicht abgespielt werden. Bitte versuche es erneut.</string>
+    <string name="error_output_reconnecting">Audioausgabe getrennt. Tippe auf Wiedergabe, um fortzufahren.</string>
+    <string name="error_auth_required">Bitte melde dich an, um fortzufahren.</string>
+    <string name="error_rate_limited">Gerade zu viele Anfragen. Bitte warte kurz und versuche es erneut.</string>
+    <string name="error_generic_retry">Etwas ist schiefgelaufen. Bitte versuche es erneut.</string>
+    <string name="error_update_failed">Update konnte nicht heruntergeladen werden. Prüfe deine Verbindung.</string>
+    <string name="error_install_failed">Das Update-Installationsprogramm konnte nicht geöffnet werden.</string>
+    <string name="p917_library_offline_empty">Noch keine heruntergeladenen Playlists für Offline-Wiedergabe.</string>
+    <string name="p917_offline_ready_count">%1$d/%2$d Titel · Offline bereit</string>
+    <string name="p917_offline_incomplete_count">%1$d/%2$d Titel · Unvollständig</string>
+    <string name="auto_resume_last">Zuletzt gespielt fortsetzen</string>
 </resources>
