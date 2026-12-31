@@ -6,11 +6,12 @@
   - **المرحلة 9.6** (توافق `v0.9.10`–`v0.9.12`) — Issues `#29`–`#32` مغلقة، CI أخضر 100% (Run `52870549632`، Commit `1025a4e`) ✅
   - **المرحلة 9.7** (توافق `v0.10.0`) — Issues `#33`–`#35` مغلقة، CI أخضر 100% (Run `52872758145`، Commit `65b0258`) ✅
   - **المرحلة 9.8** (إصلاح بصريات Liquid Glass وشريط التنقل السفلي والقطرة الممسوكة) — Issue `#36` مغلقة، CI أخضر 100% (Run `52875377016`، Commit `224e18d`) ✅
+  - **المرحلة 9.9** (Skeleton Loading مخصّص لكل الصفحات، مزامنة Desktop → Mobile عند بدء التشغيل، حفظ موضع الأغنية عند حذف الإشعار، تحسين تخطيط Home، وتحسين نتائج Search وإغلاق لوحة المفاتيح) — Issue `#37` مغلقة، CI أخضر 100% (Run `52880921332`، Commits `48cb2ca`, `4f85329`, `9a9a372`) ✅
   - **بدون إصدار GitHub Release جديد أو Tag أو رفع `versionCode`** بناءً على طلب المستخدم.
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52875377016`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52880921332`)
 - **حالة Release (آخر إصدار منشور `v0.9.5-beta.1`):** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
   - `Mystify-Android-0.9.5-beta.1-release.apk` (**موقَّعة رسمياً** — `79.10 MiB`)
   - `Mystify-Android-0.9.5-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.45 MiB`)
@@ -18,6 +19,20 @@
   - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-debug.delta` (`2.82 MiB` — **توفير 96.7%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.9 — Staged on `main` (Unpublished — Tailored Liquid Glass Skeletons, Desktop→Mobile Sync, Notification Dismiss Fix, Home & Search Polish)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issue `#37` مغلقة) — **بانتظار الإصدار القادم** (لم يُنشأ Release أو Tag؛ النسخة ما زالت `0.9.5-beta.1` / `versionCode = 14`)
+- **CI:** Run `52880921332` ✅ (`Rust Core & Stress Tests` 2m54s + `Security & Policy Gates` 20s + `Android NDK + Compose Build, Lint & Stress Test` 7m32s)
+- **Commits:** `48cb2ca`, `4f85329`, `9a9a372`
+- **ما تم إنجازه:**
+  - **Skeleton Loading زجاجي مخصّص لكل الصفحات:** إنشاء `LiquidGlassSkeletons.kt` مع `rememberGlassSkeletonPalette` مشترك (120fps ويحترم وضع تقليل الحركة بدون `RenderEffect` ثقيل)، وإعادة توظيفه في `HomeGlassSkeleton.kt`، واستبدال جميع مؤشرات `CircularProgressIndicator` الخاصة بالصفحات في `LibraryScreen.kt`، `SearchScreen.kt`، `DetailScreens.kt`، `Phase7Screens.kt` (Downloads, Local Files, Quick Discover, Friends, What's New)، `LyricsPanel.kt`، `ActionSheets.kt`، و`Phase8Screens.kt`.
+  - **مزامنة Desktop → Mobile عند بدء التشغيل:** فك ترميز `Cluster.player_state` و`RemoteState` و`ProvidedTrack` و`spotify_image_uri_to_https` (HTTPS فقط) في `connect_wire.rs`، واستخراج وحساب موضع التشغيل الحي لـ `RemotePlaybackSnapshot` مع جلب فوري لـ `cluster` وإثراء بيانات الغلاف/العنوان بحدّ ذاكرة `64` أغنية في `connect_service.rs`، وتوجيه أوامر `seek`/`shuffle`/`repeat_*` في `cast_connect_bridge.rs`، وعرض طبقة التحكم البعيد في `lib.rs` و`MainActivity.kt` و`MiniPlayerBar.kt` و`StageScreen.kt`.
+  - **إصلاح حذف الإشعار دون إعادة الأغنية للبداية:** إضافة `NotificationDismissPolicy` و`ACTION_DISMISS` و`dismissNotificationPreservingPosition()` في `MystifyPlaybackService.kt` و`MystifyColdStartHelper.kt` لإيقاف التشغيل مؤقتاً (`"pause"`) مع حفظ `positionMs` الدقيق وعدم استدعاء `"stop"` نهائياً.
+  - **تحسين تخطيط شاشة Home:** إضافة `HomeSectionLayout` و`classifyHomeSectionLayout` في `HomeScreen.kt` لإلغاء الصفوف الفردية المعلّقة (عرض `1-card` كبانر زجاجي عريض، و`2-card` كشبكة عمودين متوازنة، و`3+` كرف أفقي، وتخطي الأقسام الفارغة).
+  - **تحسين نتائج Search وإغلاق لوحة المفاتيح تلقائياً:** إضافة `keyboardActions` في `LiquidGlassControls.kt`، وتفعيل `ImeAction.Search` مع البحث الفوري وإخفاء الكيبورد تلقائياً عند الإرسال أو التمرير أو اختيار فلتر أو عنصر في `SearchScreen.kt`، وتنظيم النتائج (Top Result مع شارة الفئة، بطاقة Songs زجاجية مجمّعة مع زر **عرض الكل**، وشبكة عمودين للفلاتر المتخصصة).
+  - **الاختبارات:** إضافة اختبارات Rust (`connect_wire.rs`, `connect_service.rs`, `lib.rs`) و`Phase9_9UxSyncNotifSkeletonTest.kt` (متضمنة اختبار ضغط `10,000` دورة وحرّاس المصدر).
 
 ---
 
