@@ -575,4 +575,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d brani · Pronto offline</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d brani · Incompleto</string>
     <string name="auto_resume_last">Riprendi ultima riproduzione</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">Aumento velocità globale</string>
+    <string name="wn_0911_perf_desc">Comandi di riproduzione, menu e impostazioni più rapidi e scorrimento fluido.</string>
+    <string name="wn_0911_morph_title">Transizione a goccia d’acqua</string>
+    <string name="wn_0911_morph_desc">Il player si ritrae e si apre dolcemente dal mini player sopra la barra inferiore.</string>
+    <string name="wn_0911_droplet_title">Goccia inferiore di precisione</string>
+    <string name="wn_0911_droplet_desc">Fermata agevole sulla scheda centrale con scorrimento senza scatti.</string>
+    <string name="wn_0911_auto_title">Stabilità Android Auto e chiamate</string>
+    <string name="wn_0911_auto_desc">Riconnessione affidabile in auto e nessun blocco dopo le chiamate.</string>
+    <string name="wn_0911_offline_title">Rete debole e modalità offline</string>
+    <string name="wn_0911_offline_desc">Streaming più resiliente e testi localizzati chiari anche offline.</string>
 </resources>

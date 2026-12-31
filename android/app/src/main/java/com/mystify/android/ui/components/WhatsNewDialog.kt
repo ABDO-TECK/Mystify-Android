@@ -18,10 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,29 +45,29 @@ data class WhatsNewItem(
 @Composable
 fun defaultWhatsNewHighlights(versionName: String): List<WhatsNewItem> = listOf(
     WhatsNewItem(
-        icon = Icons.Rounded.Layers,
-        title = stringResource(R.string.wn_0910_sheets_title),
-        description = stringResource(R.string.wn_0910_sheets_desc),
+        icon = Icons.Rounded.Speed,
+        title = stringResource(R.string.wn_0911_perf_title),
+        description = stringResource(R.string.wn_0911_perf_desc),
     ),
     WhatsNewItem(
         icon = Icons.Rounded.AutoAwesome,
-        title = stringResource(R.string.wn_0910_droplet_title),
-        description = stringResource(R.string.wn_0910_droplet_desc),
+        title = stringResource(R.string.wn_0911_morph_title),
+        description = stringResource(R.string.wn_0911_morph_desc),
     ),
     WhatsNewItem(
         icon = Icons.Rounded.TouchApp,
-        title = stringResource(R.string.wn_0910_stage_title),
-        description = stringResource(R.string.wn_0910_stage_desc),
+        title = stringResource(R.string.wn_0911_droplet_title),
+        description = stringResource(R.string.wn_0911_droplet_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.VisibilityOff,
-        title = stringResource(R.string.wn_0910_private_title),
-        description = stringResource(R.string.wn_0910_private_desc),
+        icon = Icons.Rounded.DirectionsCar,
+        title = stringResource(R.string.wn_0911_auto_title),
+        description = stringResource(R.string.wn_0911_auto_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Palette,
-        title = stringResource(R.string.wn_0910_upstream_title),
-        description = stringResource(R.string.wn_0910_upstream_desc),
+        icon = Icons.Rounded.WifiOff,
+        title = stringResource(R.string.wn_0911_offline_title),
+        description = stringResource(R.string.wn_0911_offline_desc),
     ),
 )
 

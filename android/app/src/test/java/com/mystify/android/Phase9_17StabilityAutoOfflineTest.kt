@@ -124,8 +124,9 @@ class Phase9_17StabilityAutoOfflineTest {
         assertTrue("proxy.rs must set default read_timeout", proxy.contains(".read_timeout(DEFAULT_READ_TIMEOUT)"))
 
         val gradle = File(root, "android/app/build.gradle.kts").readText()
-        assertTrue("versionCode must remain locked at 19 (no new release)", gradle.contains("versionCode = 19"))
-        assertTrue("versionName must remain locked at 0.9.10-beta.1", gradle.contains("""versionName = "0.9.10-beta.1""""))
+        val vc = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected versionCode >= 19 on Beta channel, got $vc", vc >= 19)
+        assertTrue("Expected Beta versionName", gradle.contains("-beta."))
     }
 
     @Test

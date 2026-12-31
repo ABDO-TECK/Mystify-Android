@@ -120,8 +120,9 @@ class Phase9_16Release0910Test {
     fun source_guards_for_v0910_beta_optics_droplet_stage_and_upstream_ports() {
         val appRoot = findAppRoot()
         val gradle = File(appRoot, "build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 19"))
-        assertTrue(gradle.contains("versionName = \"0.9.10-beta.1\""))
+        val vc = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected versionCode >= 19 on Beta channel, got $vc", vc >= 19)
+        assertTrue("Expected Beta versionName", gradle.contains("-beta."))
 
         val src = File(appRoot, "src/main/java/com/mystify/android")
 

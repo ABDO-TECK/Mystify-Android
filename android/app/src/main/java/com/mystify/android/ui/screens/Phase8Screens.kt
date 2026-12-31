@@ -1776,7 +1776,9 @@ fun SettingsHubScreen(
     var expandedCrash by remember { mutableStateOf<CrashReportEntry?>(null) }
 
     LaunchedEffect(Unit) {
-        crashReports = CrashReporter.listReports(context)
+        crashReports = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            CrashReporter.listReports(context)
+        }
     }
 
     val q = query.trim().lowercase(Locale.US)

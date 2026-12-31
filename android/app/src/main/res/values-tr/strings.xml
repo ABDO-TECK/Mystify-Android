@@ -577,4 +577,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d parça · Çevrimdışı hazır</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d parça · Eksik</string>
     <string name="auto_resume_last">Son çalınanı sürdür</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">Uygulama genelinde hız artışı</string>
+    <string name="wn_0911_perf_desc">Daha hızlı oynatma komutları, menüler, ayarlar ve akıcı kaydırma.</string>
+    <string name="wn_0911_morph_title">Su damlası oynatıcı geçişi</string>
+    <string name="wn_0911_morph_desc">Oynatıcı ekranı alt çubuk üzerindeki mini oynatıcıya akıcı biçimde küçülüp açılır.</string>
+    <string name="wn_0911_droplet_title">Hassas alt çubuk damlası</string>
+    <string name="wn_0911_droplet_desc">Orta sekmede kolay duruş ve takılmasız akıcı kayma.</string>
+    <string name="wn_0911_auto_title">Android Auto ve arama kararlılığı</string>
+    <string name="wn_0911_auto_desc">Araçta güvenilir yeniden bağlanma ve aramalar sonrası donma olmadan devam.</string>
+    <string name="wn_0911_offline_title">Zayıf ağ ve çevrimdışı diller</string>
+    <string name="wn_0911_offline_desc">Yavaş bağlantıda daha kararlı akış ve çevrimdışında temiz yerel metinler.</string>
 </resources>

@@ -575,4 +575,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d pistas · Listo sin conexión</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d pistas · Incompleto</string>
     <string name="auto_resume_last">Reanudar última reproducción</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">Mejora general de velocidad</string>
+    <string name="wn_0911_perf_desc">Comandos de reproducción, menús y ajustes más rápidos y desplazamiento fluido.</string>
+    <string name="wn_0911_morph_title">Transición tipo gota de agua</string>
+    <string name="wn_0911_morph_desc">El reproductor se contrae y se expande desde el minirreproductor sobre la barra inferior.</string>
+    <string name="wn_0911_droplet_title">Gota inferior más precisa</string>
+    <string name="wn_0911_droplet_desc">Detención sencilla en la pestaña central con deslizamiento sin tirones.</string>
+    <string name="wn_0911_auto_title">Estabilidad en Android Auto y llamadas</string>
+    <string name="wn_0911_auto_desc">Reconexión fiable en el coche y recuperación fluida tras las llamadas.</string>
+    <string name="wn_0911_offline_title">Red lenta y modo sin conexión</string>
+    <string name="wn_0911_offline_desc">Streaming más resistente y textos claros en todos los idiomas sin conexión.</string>
 </resources>

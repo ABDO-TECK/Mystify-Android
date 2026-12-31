@@ -22,6 +22,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.sin
 import com.mystify.android.core.LocalIsOnline
 import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.ui.theme.ExtractedCoverPalette
@@ -196,6 +199,87 @@ fun computeStageSwipeDismissVisual(
         cornerRadiusDp = (36f * (progress * 2.2f).coerceIn(0f, 1f)),
         glassRimAlpha = (0.52f * progress).coerceIn(0f, 0.52f),
         glassVeilAlpha = (0.16f * progress).coerceIn(0f, 0.16f),
+    )
+}
+
+/**
+ * Exact GPU transform & alpha values for the liquid water-droplet morph connecting
+ * the full-screen [StageScreen] and the compact [MiniPlayerBar] above the bottom bar.
+ * At `progress = 0f`, Stage collapses strictly onto `MiniPlayerBar` (never under nav bar).
+ */
+data class StageDropletMorph(
+    val translationXPx: Float,
+    val translationYPx: Float,
+    val scaleX: Float,
+    val scaleY: Float,
+    val cornerRadiusDp: Float,
+    val contentAlpha: Float,
+    val miniPlayerAlpha: Float,
+    val scrimAlpha: Float,
+    val glassRimAlpha: Float,
+    val glassVeilAlpha: Float,
+)
+
+fun computeStageDropletMorph(
+    progress: Float,
+    rootWidthPx: Float,
+    rootHeightPx: Float,
+    miniLeftPx: Float,
+    miniTopPx: Float,
+    miniWidthPx: Float,
+    miniHeightPx: Float,
+): StageDropletMorph {
+    val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val rw = if (rootWidthPx.isFinite()) rootWidthPx.coerceAtLeast(1f) else 1f
+    val rh = if (rootHeightPx.isFinite()) rootHeightPx.coerceAtLeast(1f) else 1f
+    val mw = if (miniWidthPx.isFinite() && miniWidthPx > 1f) miniWidthPx else (rw * 0.92f).coerceAtLeast(1f)
+    val mh = if (miniHeightPx.isFinite() && miniHeightPx > 1f) miniHeightPx else (rh * 0.085f).coerceAtLeast(1f)
+    val ml = if (miniLeftPx.isFinite()) miniLeftPx else (rw - mw) * 0.5f
+    val mt = if (miniTopPx.isFinite()) miniTopPx else (rh - mh - rh * 0.10f).coerceAtLeast(0f)
+
+    val eased = p * p * (3f - 2f * p)
+    val pinch = sin(PI * p.toDouble()).toFloat().coerceIn(0f, 1f)
+
+    val rootCx = rw * 0.5f
+    val rootCy = rh * 0.5f
+    val miniCx = ml + mw * 0.5f
+    val miniCy = mt + mh * 0.5f
+
+    val minSx = (mw / rw).coerceIn(0.45f, 1f)
+    val minSy = (mh / rh).coerceIn(0.05f, 0.35f)
+
+    val widthCurve = p.toDouble().pow(0.76).toFloat()
+    val heightCurve = p.toDouble().pow(1.06).toFloat()
+    val sx = (minSx + (1f - minSx) * widthCurve - 0.028f * pinch).coerceIn(minSx, 1f)
+    val sy = (minSy + (1f - minSy) * heightCurve).coerceIn(minSy, 1f)
+
+    val cx = miniCx + (rootCx - miniCx) * eased
+    val cy = miniCy + (rootCy - miniCy) * eased
+    val tx = if (p >= 0.999f) 0f else cx - rootCx
+    val ty = if (p >= 0.999f) 0f else cy - rootCy
+
+    val corner = if (p >= 0.99f) 0f else ((1f - p) * 24f + pinch * 14f).coerceIn(0f, 36f)
+    val contentAlpha = when {
+        p <= 0.04f -> 0f
+        p >= 0.26f -> 1f
+        else -> ((p - 0.04f) / 0.22f).coerceIn(0f, 1f)
+    }
+    val miniAlpha = (1f - (p / 0.24f)).coerceIn(0f, 1f)
+    val scrim = (eased * 0.48f).coerceIn(0f, 0.48f)
+    val rim = (pinch * 0.82f + (1f - p) * 0.35f * (if (p > 0.01f) 1f else 0f)).coerceIn(0f, 0.85f)
+    val veil = (pinch * 0.28f).coerceIn(0f, 0.28f)
+
+    return StageDropletMorph(
+        translationXPx = tx,
+        translationYPx = ty,
+        scaleX = if (p >= 0.999f) 1f else sx,
+        scaleY = if (p >= 0.999f) 1f else sy,
+        cornerRadiusDp = corner,
+        contentAlpha = contentAlpha,
+        miniPlayerAlpha = miniAlpha,
+        scrimAlpha = scrim,
+        glassRimAlpha = rim,
+        glassVeilAlpha = veil,
     )
 }
 

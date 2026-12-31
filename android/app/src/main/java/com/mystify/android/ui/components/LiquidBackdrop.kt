@@ -167,7 +167,7 @@ fun Modifier.liquidBackdropSource(
                 drawContent()
                 return@drawWithContent
             }
-            if (freezeWhenRecorded && state.hasRecorded && state.recordedFrames >= 2) {
+            if (freezeWhenRecorded && state.hasRecorded && state.recordedFrames >= 1) {
                 drawContent()
                 return@drawWithContent
             }
@@ -713,7 +713,7 @@ fun RealLiquidGlassBackdropLayer(
     val shader = remember { RuntimeShader(REAL_LIQUID_GLASS_AGSL) }
     val effectCache = remember { GlassEffectCacheHolder() }
     val coordsRef = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
-    val localOffset = remember { mutableStateOf(Offset.Zero) }
+    val localOffsetRef = remember { OffsetRef() }
     val localSize = remember { mutableStateOf(IntSize.Zero) }
     val tintArgb = tintColor.toArgb()
 
@@ -722,10 +722,8 @@ fun RealLiquidGlassBackdropLayer(
             .onGloballyPositioned { coords ->
                 coordsRef.value = coords
                 val pos = coords.positionInWindow()
-                val prev = localOffset.value
-                if (kotlin.math.abs(pos.x - prev.x) > 0.5f || kotlin.math.abs(pos.y - prev.y) > 0.5f) {
-                    localOffset.value = pos
-                }
+                localOffsetRef.x = pos.x
+                localOffsetRef.y = pos.y
                 if (coords.size != localSize.value) {
                     localSize.value = coords.size
                 }
@@ -834,11 +832,11 @@ fun RealLiquidGlassBackdropLayer(
             .drawWithContent {
                 if (backdrop.isReady) {
                     val freezePos = overlayFrosted || staticBackdropOffset
-                    val trackedOffset = localOffset.value
                     val livePos = if (freezePos) {
-                        trackedOffset
+                        Offset(localOffsetRef.x, localOffsetRef.y)
                     } else {
-                        coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: trackedOffset
+                        coordsRef.value?.takeIf { it.isAttached }?.positionInWindow()
+                            ?: Offset(localOffsetRef.x, localOffsetRef.y)
                     }
                     val dragY = if (freezePos) 0f else extraOffsetY()
                     val dx = backdrop.rootOffset.x - livePos.x

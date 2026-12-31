@@ -577,4 +577,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d 曲 · オフライン再生可</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d 曲 · 未完了</string>
     <string name="auto_resume_last">前回の再生を再開</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">アプリ全体を高速化</string>
+    <string name="wn_0911_perf_desc">再生操作・メニュー・設定がより機敏になり、スクロールも滑らかに。</string>
+    <string name="wn_0911_morph_title">水滴モーフの再生画面</string>
+    <string name="wn_0911_morph_desc">再生画面が下部バー上のミニプレーヤーへ水滴のように収縮・展開します。</string>
+    <string name="wn_0911_droplet_title">高精度な下部バーの水滴</string>
+    <string name="wn_0911_droplet_desc">中央タブにピタッと止まり、引っかかりのない滑らかな移動に改善。</string>
+    <string name="wn_0911_auto_title">Android Auto・通話の安定性</string>
+    <string name="wn_0911_auto_desc">車載再接続の信頼性を高め、通話終了後のフリーズを防止。</string>
+    <string name="wn_0911_offline_title">弱回線とオフライン表示を改善</string>
+    <string name="wn_0911_offline_desc">不安定な回線でも粘り強く再生し、オフライン時の多言語表示を整えました。</string>
 </resources>

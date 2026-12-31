@@ -575,4 +575,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d titres · Prêt hors ligne</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d titres · Incomplet</string>
     <string name="auto_resume_last">Reprendre la dernière lecture</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">Gain de vitesse global</string>
+    <string name="wn_0911_perf_desc">Commandes de lecture, menus et réglages plus rapides et défilement plus fluide.</string>
+    <string name="wn_0911_morph_title">Transition goutte d’eau liquide</string>
+    <string name="wn_0911_morph_desc">Le lecteur se rétracte et s’ouvre depuis le mini-lecteur au-dessus de la barre inférieure.</string>
+    <string name="wn_0911_droplet_title">Goutte de navigation précise</string>
+    <string name="wn_0911_droplet_desc">Arrêt précis sur l’onglet central avec un glissement sans saccade.</string>
+    <string name="wn_0911_auto_title">Stabilité Android Auto et appels</string>
+    <string name="wn_0911_auto_desc">Reconnexion fiable en voiture et reprise propre après les appels.</string>
+    <string name="wn_0911_offline_title">Réseau faible et mode hors ligne</string>
+    <string name="wn_0911_offline_desc">Streaming plus résilient et textes localisés propres hors ligne.</string>
 </resources>

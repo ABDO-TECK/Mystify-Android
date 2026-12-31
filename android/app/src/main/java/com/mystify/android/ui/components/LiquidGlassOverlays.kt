@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -200,14 +201,14 @@ fun LiquidGlassModal(
         var isDismissing by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
-            openAnim.animateTo(1f, animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing))
+            openAnim.animateTo(1f, animationSpec = tween(durationMillis = 145, easing = FastOutSlowInEasing))
         }
 
         fun triggerAnimatedDismiss() {
             if (!dismissible || isDismissing) return
             isDismissing = true
             scope.launch {
-                openAnim.animateTo(0f, animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                openAnim.animateTo(0f, animationSpec = tween(durationMillis = 115, easing = FastOutSlowInEasing))
                 onDismissRequest()
             }
         }
@@ -252,7 +253,7 @@ fun LiquidGlassModal(
                     .fillMaxWidth()
                     .graphicsLayer {
                         val p = openAnim.value.coerceIn(0f, 1f)
-                        val s = 0.95f + 0.05f * p
+                        val s = 0.97f + 0.03f * p
                         scaleX = s
                         scaleY = s
                         alpha = p
@@ -321,20 +322,22 @@ fun LiquidGlassSheet(
         var isDismissing by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
-            openAnim.animateTo(1f, animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing))
+            openAnim.animateTo(1f, animationSpec = tween(durationMillis = 155, easing = FastOutSlowInEasing))
         }
 
         fun triggerAnimatedDismiss() {
             if (!dismissible || isDismissing) return
             isDismissing = true
             scope.launch {
-                openAnim.animateTo(0f, animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing))
+                openAnim.animateTo(0f, animationSpec = tween(durationMillis = 125, easing = FastOutSlowInEasing))
                 onDismissRequest()
             }
         }
 
-        val dismissSlidePx = with(density) { 420.dp.toPx() }
-        val dismissThresholdPx = with(density) { 120.dp.toPx() }
+        val minSlidePx = with(density) { 180.dp.toPx() }
+        val maxSlidePx = with(density) { 360.dp.toPx() }
+        var measuredSlidePx by remember { mutableFloatStateOf(with(density) { 300.dp.toPx() }) }
+        val dismissThresholdPx = with(density) { 110.dp.toPx() }
         val pullLimitPx = with(density) { 26.dp.toPx() }
 
         val sheetVeil = remember(isGlass, colors.popup, colors.isLight) {
@@ -358,7 +361,8 @@ fun LiquidGlassSheet(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val p = (openAnim.value - (dragAnim.value / dismissSlidePx).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+                    val slideDist = measuredSlidePx.coerceIn(minSlidePx, maxSlidePx)
+                    val p = (openAnim.value - (dragAnim.value / slideDist).coerceIn(0f, 1f)).coerceIn(0f, 1f)
                     drawRect(colors.scrim.copy(alpha = p * (if (isGlass) 0.30f else 0.48f)))
                 }
                 .clickable(
@@ -377,9 +381,15 @@ fun LiquidGlassSheet(
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxHeight)
+                    .onSizeChanged { sz ->
+                        if (sz.height > 1) {
+                            measuredSlidePx = sz.height.toFloat().coerceIn(minSlidePx, maxSlidePx)
+                        }
+                    }
                     .graphicsLayer {
-                        val slideY = (1f - openAnim.value) * dismissSlidePx + dragAnim.value
-                        val visP = (1f - (slideY / dismissSlidePx).coerceIn(0f, 1f))
+                        val slideDist = measuredSlidePx.coerceIn(minSlidePx, maxSlidePx)
+                        val slideY = (1f - openAnim.value) * slideDist + dragAnim.value
+                        val visP = (1f - (slideY / slideDist).coerceIn(0f, 1f))
                         translationY = slideY
                         alpha = (visP * 1.6f).coerceIn(0f, 1f)
                     }

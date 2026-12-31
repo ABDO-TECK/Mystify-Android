@@ -577,4 +577,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d곡 · 오프라인 준비 완료</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d곡 · 미완료</string>
     <string name="auto_resume_last">마지막 재생 이어 듣기</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">앱 전반 속도 향상</string>
+    <string name="wn_0911_perf_desc">재생 제어, 시트, 설정 반응이 빨라지고 스크롤이 한층 부드러워졌습니다.</string>
+    <string name="wn_0911_morph_title">물방울 모프 플레이어</string>
+    <string name="wn_0911_morph_desc">재생 화면이 하단 바 위 미니 플레이어로 물방울처럼 자연스럽게 축소·확장됩니다.</string>
+    <string name="wn_0911_droplet_title">정밀한 하단 바 물방울</string>
+    <string name="wn_0911_droplet_desc">가운데 탭에 쉽게 멈추고 끊김 없이 부드럽게 이동합니다.</string>
+    <string name="wn_0911_auto_title">Android Auto 및 통화 안정성</string>
+    <string name="wn_0911_auto_desc">차량 재연결이 안정화되고 통화 후 앱 멈춤 현상을 해결했습니다.</string>
+    <string name="wn_0911_offline_title">약한 네트워크 및 오프라인 개선</string>
+    <string name="wn_0911_offline_desc">느린 연결에서도 안정적으로 스트리밍하고 오프라인 문구를 깔끔하게 현지화했습니다.</string>
 </resources>

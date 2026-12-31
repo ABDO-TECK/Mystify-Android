@@ -2,6 +2,7 @@ package com.mystify.android.ui.components
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,8 +40,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -217,6 +221,57 @@ fun resolveFlingTargetSlot(
     return projected.toInt().coerceIn(0, safeCount - 1)
 }
 
+/**
+ * Precision middle-tab-friendly target slot resolver for bottom-bar droplet drags & flicks.
+ * - Slow/normal drags land precisely on the nearest slot under the finger (easy stop on middle).
+ * - Moderate flicks advance at most ±1 slot from [startSlot] unless dragged deep past mid.
+ * - Only deliberate fast throws (>= 2300 px/s) leap across multiple tabs.
+ */
+fun resolveDropletReleaseSlot(
+    startSlot: Int,
+    currentSlotFraction: Float,
+    velocityXPxPerSec: Float,
+    slotCount: Int,
+    isRtl: Boolean = false,
+): Int {
+    val safeCount = slotCount.coerceAtLeast(1)
+    if (safeCount == 1) return 0
+    val maxSlot = safeCount - 1
+    val safeStart = startSlot.coerceIn(0, maxSlot)
+    val safeSlot = if (currentSlotFraction.isFinite()) {
+        currentSlotFraction.coerceIn(0f, maxSlot.toFloat())
+    } else {
+        safeStart.toFloat()
+    }
+    val safeVel = if (velocityXPxPerSec.isFinite()) velocityXPxPerSec else 0f
+    val logicalVel = if (isRtl) -safeVel else safeVel
+    val absVel = abs(logicalVel)
+    val nearest = safeSlot.roundToInt().coerceIn(0, maxSlot)
+    val sign = if (logicalVel >= 0f) 1 else -1
+
+    return when {
+        absVel < 1200f -> {
+            if (nearest != safeStart) {
+                nearest
+            } else if (absVel >= 650f) {
+                (safeStart + sign).coerceIn(0, maxSlot)
+            } else {
+                nearest
+            }
+        }
+        absVel < 2300f -> {
+            val deepRight = sign > 0 && nearest == maxSlot && safeSlot >= maxSlot - 0.45f
+            val deepLeft = sign < 0 && nearest == 0 && safeSlot <= 0.45f
+            if (deepRight || deepLeft) {
+                nearest
+            } else {
+                (safeStart + sign).coerceIn(0, maxSlot)
+            }
+        }
+        else -> (safeSlot + sign * 0.90f).roundToInt().coerceIn(0, maxSlot)
+    }
+}
+
 @Composable
 fun MystifyBottomBar(
     activeTab: MainTab,
@@ -243,18 +298,24 @@ fun MystifyBottomBar(
     val quality = LocalGlassQuality.current
     val useRealBackdrop = isGlass && backdrop != null && shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
-    // Draggable liquid BLOB state mirroring `vendor/rust-glass/src/widgets/tab_bar.rs`.
+    // Draggable liquid BLOB state using a single Animatable + non-snapshot OffsetRef
+    // so dragging/flinging never triggers per-frame recompositions or bounce-back stutter.
     var held by remember { mutableStateOf(false) }
-    var dragFraction by remember { mutableFloatStateOf(-1f) }
     var dragVelocityRatio by remember { mutableFloatStateOf(0f) }
-    var glowPos by remember { mutableStateOf(Offset.Zero) }
+    val glowPosRef = remember { OffsetRef() }
     var searchPressed by remember { mutableStateOf(false) }
-    var lastPrimarySlot by remember { mutableStateOf(0) }
+    var lastPrimarySlot by remember { mutableIntStateOf(0) }
+    var pendingTargetSlot by remember { mutableIntStateOf(-1) }
     val currentPrimarySlot = resolvePrimaryBarSlot(activeTab)
     val isSearchActive = activeTab == MainTab.SEARCH
     if (currentPrimarySlot >= 0) {
         lastPrimarySlot = currentPrimarySlot
+        if (pendingTargetSlot == currentPrimarySlot) {
+            pendingTargetSlot = -1
+        }
     }
+    val initialSlot = if (currentPrimarySlot >= 0) currentPrimarySlot else lastPrimarySlot
+    val slotAnim = remember { Animatable(initialSlot.toFloat()) }
 
     val swell by animateFloatAsState(
         targetValue = if (held && isGlass) 1f else 0f,
@@ -272,7 +333,7 @@ fun MystifyBottomBar(
         label = "navBarStretch",
     )
     val activePillVisibility by animateFloatAsState(
-        targetValue = if (currentPrimarySlot >= 0 || held) 1f else 0f,
+        targetValue = if (currentPrimarySlot >= 0 || held || pendingTargetSlot >= 0) 1f else 0f,
         animationSpec = MystifySprings.smooth(),
         label = "navActivePillVis",
     )
@@ -336,30 +397,42 @@ fun MystifyBottomBar(
         BoxWithConstraints(modifier = pillOuterModifier) {
             val tabs = PRIMARY_BOTTOM_TABS
             val count = tabs.size
+            val maxSlotF = (count - 1).coerceAtLeast(0).toFloat()
             val padPx = with(density) { 6.dp.toPx() }
             val innerWidth = (maxWidth - 12.dp).coerceAtLeast(1.dp)
             val slotWidth = innerWidth / count
             val slotWidthPx = with(density) { slotWidth.toPx() }
             val barHeightPx = with(density) { maxHeight.toPx() }
-            val targetIndex = if (currentPrimarySlot >= 0) currentPrimarySlot else lastPrimarySlot
-            val rawTargetFraction = if (dragFraction >= 0f) dragFraction else targetIndex.toFloat()
-            val animSlot by animateFloatAsState(
-                targetValue = rawTargetFraction,
-                animationSpec = MystifySprings.smooth(),
-                label = "navBlobSlot",
-            )
-            val clampedSlot = animSlot.coerceIn(0f, (count - 1).toFloat())
-            val pillOffsetX = slotWidth * clampedSlot
+            val targetIndex = when {
+                pendingTargetSlot >= 0 -> pendingTargetSlot
+                currentPrimarySlot >= 0 -> currentPrimarySlot
+                else -> lastPrimarySlot
+            }
+
+            LaunchedEffect(targetIndex, held) {
+                if (!held) {
+                    slotAnim.animateTo(
+                        targetValue = targetIndex.toFloat().coerceIn(0f, maxSlotF),
+                        animationSpec = MystifySprings.droplet(),
+                    )
+                }
+            }
+
+            val highlightedSlot by remember(count) {
+                derivedStateOf { slotAnim.value.roundToInt().coerceIn(0, count - 1) }
+            }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(count, isRtl) {
+                    .pointerInput(count, isRtl, slotWidthPx) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val tracker = VelocityTracker()
                             tracker.addPosition(down.uptimeMillis, down.position)
+                            val startSlot = slotAnim.value.roundToInt().coerceIn(0, count - 1)
                             held = true
+                            pendingTargetSlot = -1
                             dragVelocityRatio = 0f
                             fun xToSlot(x: Float): Float =
                                 resolveTabSlotFromX(
@@ -369,7 +442,8 @@ fun MystifyBottomBar(
                                     slotCount = count,
                                     isRtl = isRtl,
                                 )
-                            glowPos = down.position
+                            glowPosRef.x = down.position.x
+                            glowPosRef.y = down.position.y
                             var lastX = down.position.x
                             var moved = false
                             val startX = down.position.x
@@ -377,24 +451,38 @@ fun MystifyBottomBar(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 tracker.addPosition(change.uptimeMillis, change.position)
-                                glowPos = change.position
+                                glowPosRef.x = change.position.x
+                                glowPosRef.y = change.position.y
                                 if (!change.pressed) {
                                     val velX = runCatching { tracker.calculateVelocity().x }.getOrDefault(0f)
-                                    val finalSlot = resolveFlingTargetSlot(
-                                        currentSlotFraction = xToSlot(change.position.x),
+                                    val releaseSlot = xToSlot(change.position.x)
+                                    val finalSlot = resolveDropletReleaseSlot(
+                                        startSlot = startSlot,
+                                        currentSlotFraction = releaseSlot,
                                         velocityXPxPerSec = velX,
                                         slotCount = count,
                                         isRtl = isRtl,
                                     )
                                     val targetTab = tabs[finalSlot]
                                     lastPrimarySlot = finalSlot
+                                    pendingTargetSlot = finalSlot
+                                    val logicalVel = if (isRtl) -velX else velX
+                                    val initSlotVel = (logicalVel / slotWidthPx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
+                                    scope.launch {
+                                        slotAnim.animateTo(
+                                            targetValue = finalSlot.toFloat(),
+                                            animationSpec = MystifySprings.droplet(),
+                                            initialVelocity = initSlotVel,
+                                        )
+                                    }
                                     if (targetTab != activeTab) {
-                                        // Let the droplet finish its initial glide before target page composes.
+                                        // Let the droplet begin its smooth glide before the target page composes.
                                         scope.launch {
                                             delay(36L)
                                             onSelectTab(targetTab)
                                         }
                                     } else {
+                                        pendingTargetSlot = -1
                                         onSelectTab(targetTab)
                                     }
                                     break
@@ -404,12 +492,12 @@ fun MystifyBottomBar(
                                 dragVelocityRatio = (stepDx / 28f).coerceIn(0f, 1f)
                                 if (abs(change.position.x - startX) > 10f || moved) {
                                     moved = true
-                                    dragFraction = xToSlot(change.position.x).coerceIn(0f, (count - 1).toFloat())
+                                    val nextFrac = xToSlot(change.position.x).coerceIn(0f, maxSlotF)
+                                    scope.launch { slotAnim.snapTo(nextFrac) }
                                     change.consume()
                                 }
                             }
                             dragVelocityRatio = 0f
-                            dragFraction = -1f
                             held = false
                         }
                     },
@@ -437,16 +525,17 @@ fun MystifyBottomBar(
                             modifier = Modifier
                                 .matchParentSize()
                                 .drawBehind {
+                                    val center = Offset(glowPosRef.x, glowPosRef.y)
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
                                                 Color.White.copy(alpha = glowAlpha * 0.24f),
                                                 Color.Transparent,
                                             ),
-                                            center = glowPos,
+                                            center = center,
                                             radius = size.height * 1.15f,
                                         ),
-                                        center = glowPos,
+                                        center = center,
                                         radius = size.height * 1.15f,
                                     )
                                 },
@@ -460,7 +549,10 @@ fun MystifyBottomBar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .offset(x = pillOffsetX)
+                                .offset {
+                                    val clamped = slotAnim.value.coerceIn(0f, maxSlotF)
+                                    IntOffset((slotWidthPx * clamped).roundToInt(), 0)
+                                }
                                 .width(slotWidth)
                                 .fillMaxHeight()
                                 .padding(horizontal = 2.dp)
@@ -484,9 +576,8 @@ fun MystifyBottomBar(
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            val visualIndex = clampedSlot.roundToInt().coerceIn(0, count - 1)
                             tabs.forEachIndexed { idx, tab ->
-                                val selected = (currentPrimarySlot >= 0 || held) && idx == visualIndex
+                                val selected = (currentPrimarySlot >= 0 || held || pendingTargetSlot >= 0) && idx == highlightedSlot
                                 val tint = if (selected) colors.accent else colors.muted
                                 Column(
                                     modifier = Modifier
@@ -515,35 +606,45 @@ fun MystifyBottomBar(
                 }
 
                 if (isGlass && swell > 0.01f) {
-                    val geom = computeDropletGeometry(
-                        slotWidthPx = slotWidthPx,
-                        barHeightPx = barHeightPx,
-                        slotFraction = clampedSlot,
-                        slotCount = count,
-                        swell = swell,
-                        dragVelocityRatio = smoothVelocity,
-                        padPx = padPx,
-                        isRtl = isRtl,
-                    )
                     // Keep fixed layout size so RealLiquidGlassBackdropLayer never rebuilds its
-                    // RenderEffect shader during drag/fling; animate stretch purely via graphicsLayer.
+                    // RenderEffect shader during drag/fling; animate position & stretch purely in Layout/Draw.
                     val baseDropletW = slotWidth.coerceAtLeast(1.dp)
                     val baseDropletH = (this@BoxWithConstraints.maxHeight - 4.dp).coerceAtLeast(1.dp)
                     val baseDropletWPx = with(density) { baseDropletW.toPx() }.coerceAtLeast(1f)
                     val baseDropletHPx = with(density) { baseDropletH.toPx() }.coerceAtLeast(1f)
-                    val sx = (geom.widthPx / baseDropletWPx).coerceIn(0.92f, 1.34f)
-                    val sy = (geom.heightPx / baseDropletHPx).coerceIn(0.88f, 1.12f)
-                    val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
                     val topOffsetPx = (barHeightPx - baseDropletHPx) * 0.5f
                     Box(
                         modifier = Modifier
                             .align(AbsoluteAlignment.TopLeft)
-                            .absoluteOffset { IntOffset(centerLeftPx.roundToInt(), topOffsetPx.roundToInt()) }
+                            .absoluteOffset {
+                                val geom = computeDropletGeometry(
+                                    slotWidthPx = slotWidthPx,
+                                    barHeightPx = barHeightPx,
+                                    slotFraction = slotAnim.value.coerceIn(0f, maxSlotF),
+                                    slotCount = count,
+                                    swell = swell,
+                                    dragVelocityRatio = smoothVelocity,
+                                    padPx = padPx,
+                                    isRtl = isRtl,
+                                )
+                                val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
+                                IntOffset(centerLeftPx.roundToInt(), topOffsetPx.roundToInt())
+                            }
                             .width(baseDropletW)
                             .height(baseDropletH)
                             .graphicsLayer {
-                                scaleX = sx
-                                scaleY = sy
+                                val geom = computeDropletGeometry(
+                                    slotWidthPx = slotWidthPx,
+                                    barHeightPx = barHeightPx,
+                                    slotFraction = slotAnim.value.coerceIn(0f, maxSlotF),
+                                    slotCount = count,
+                                    swell = swell,
+                                    dragVelocityRatio = smoothVelocity,
+                                    padPx = padPx,
+                                    isRtl = isRtl,
+                                )
+                                scaleX = (geom.widthPx / baseDropletWPx).coerceIn(0.92f, 1.34f)
+                                scaleY = (geom.heightPx / baseDropletHPx).coerceIn(0.88f, 1.12f)
                                 alpha = swell.coerceIn(0f, 1f)
                             }
                             .clip(dropletShape)
@@ -577,11 +678,22 @@ fun MystifyBottomBar(
                             )
                         }
                         if (glowAlpha > 0.01f) {
-                            val localGlow = Offset(glowPos.x - centerLeftPx, glowPos.y - topOffsetPx)
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
                                     .drawBehind {
+                                        val geom = computeDropletGeometry(
+                                            slotWidthPx = slotWidthPx,
+                                            barHeightPx = barHeightPx,
+                                            slotFraction = slotAnim.value.coerceIn(0f, maxSlotF),
+                                            slotCount = count,
+                                            swell = swell,
+                                            dragVelocityRatio = smoothVelocity,
+                                            padPx = padPx,
+                                            isRtl = isRtl,
+                                        )
+                                        val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
+                                        val localGlow = Offset(glowPosRef.x - centerLeftPx, glowPosRef.y - topOffsetPx)
                                         drawCircle(
                                             brush = Brush.radialGradient(
                                                 colors = listOf(

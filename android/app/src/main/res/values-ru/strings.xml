@@ -575,4 +575,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d треков · Готово офлайн</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d треков · Не завершено</string>
     <string name="auto_resume_last">Продолжить последний трек</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">Ускорение всего приложения</string>
+    <string name="wn_0911_perf_desc">Более быстрые команды, меню и настройки, а также плавная прокрутка.</string>
+    <string name="wn_0911_morph_title">Переход плеера как капля воды</string>
+    <string name="wn_0911_morph_desc">Экран трека плавно сжимается и раскрывается из мини-плеера над нижней панелью.</string>
+    <string name="wn_0911_droplet_title">Точная капля нижней панели</string>
+    <string name="wn_0911_droplet_desc">Лёгкая остановка на средней вкладке и плавное движение без рывков.</string>
+    <string name="wn_0911_auto_title">Стабильность Android Auto и звонков</string>
+    <string name="wn_0911_auto_desc">Надёжное переподключение в авто и отсутствие зависаний после звонков.</string>
+    <string name="wn_0911_offline_title">Слабая сеть и офлайн-языки</string>
+    <string name="wn_0911_offline_desc">Более устойчивый стриминг и корректные локализованные сообщения офлайн.</string>
 </resources>

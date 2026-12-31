@@ -169,9 +169,11 @@ import com.mystify.android.ui.screens.StageScreen
 import com.mystify.android.ui.screens.ThemeStudioScreen
 import com.mystify.android.ui.screens.WhatsNewScreen
 import com.mystify.android.ui.screens.computeNextStageProgress
+import com.mystify.android.ui.screens.computeStageDropletMorph
 import com.mystify.android.ui.screens.computeStageSwipeDismissVisual
 import com.mystify.android.ui.screens.computeStageTransitionAlpha
 import com.mystify.android.ui.screens.resolveStageSettleTarget
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.mystify.android.ui.theme.ExtractedCoverPalette
 import com.mystify.android.ui.theme.MystifyPreset
@@ -182,10 +184,12 @@ import com.mystify.android.ui.theme.extractCoverPaletteFromUrl
 import com.mystify.android.ui.theme.fallbackCoverPaletteFromRgb
 import com.mystify.android.ui.theme.findGalleryTheme
 import com.mystify.android.ui.theme.parseCssTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -193,6 +197,18 @@ import java.util.TimeZone
 private data class MenuContext(
     val track: TrackItem,
     val playlist: PlaylistPageData? = null,
+)
+
+private class BoundsRectRef(
+    var left: Float = 0f,
+    var top: Float = 0f,
+    var width: Float = 0f,
+    var height: Float = 0f,
+)
+
+private class OffsetWindowRef(
+    var x: Float = 0f,
+    var y: Float = 0f,
 )
 
 class MainActivity : ComponentActivity() {
@@ -299,8 +315,11 @@ class MainActivity : ComponentActivity() {
             val activeDeviceFlow = remember { observeActiveOutputDevice(applicationContext) }
             val activeDevice by activeDeviceFlow.collectAsState(initial = initialDevice)
             val historyStore = remember { HistoryStore(File(applicationContext.filesDir, "listening_history.json")) }
-            var historyEvents by remember { mutableStateOf(historyStore.load()) }
+            var historyEvents by remember { mutableStateOf<List<PlayHistoryEvent>>(emptyList()) }
             var lastRecordedUri by remember { mutableStateOf("") }
+            LaunchedEffect(Unit) {
+                historyEvents = withContext(Dispatchers.IO) { historyStore.load() }
+            }
 
             var authState by remember { mutableStateOf<AuthUiState>(AuthUiState.Checking) }
             var signedInProfile by remember { mutableStateOf(AuthProfileCache.load(applicationContext)) }
@@ -324,7 +343,10 @@ class MainActivity : ComponentActivity() {
             var stageDragging by remember { mutableStateOf(false) }
             var dragProgressLive by remember { mutableFloatStateOf(0f) }
             val stageProgress = remember { Animatable(0f) }
+            var rootWidthPx by remember { mutableFloatStateOf(1f) }
             var rootHeightPx by remember { mutableFloatStateOf(1f) }
+            val rootWindowOffsetRef = remember { OffsetWindowRef() }
+            val miniBoundsRef = remember { BoundsRectRef() }
             val stageCornerShapes = remember {
                 listOf(0, 6, 12, 16, 20, 24, 28, 32, 36).map { RoundedCornerShape(it.dp) }
             }
@@ -405,17 +427,16 @@ class MainActivity : ComponentActivity() {
                 delay(15_000L)
                 if (privateSessionEnabled) return@LaunchedEffect
                 lastRecordedUri = track.uri
-                historyEvents = historyStore.record(
-                    PlayHistoryEvent(
-                        trackUri = track.uri,
-                        title = track.title,
-                        artist = track.artists,
-                        album = track.album,
-                        artUrl = track.artUrl,
-                        durationMs = track.durationMs,
-                        playedAtMs = System.currentTimeMillis(),
-                    )
+                val event = PlayHistoryEvent(
+                    trackUri = track.uri,
+                    title = track.title,
+                    artist = track.artists,
+                    album = track.album,
+                    artUrl = track.artUrl,
+                    durationMs = track.durationMs,
+                    playedAtMs = System.currentTimeMillis(),
                 )
+                historyEvents = withContext(Dispatchers.IO) { historyStore.record(event) }
             }
 
             // Keep Spotify Connect private session flag synchronized with persisted preference.
@@ -448,7 +469,7 @@ class MainActivity : ComponentActivity() {
                 stageDragging = false
                 stageOpen = true
                 scope.launch {
-                    stageProgress.animateTo(1f, tween(230, easing = FastOutSlowInEasing))
+                    stageProgress.animateTo(1f, MystifySprings.droplet())
                 }
             }
 
@@ -457,7 +478,7 @@ class MainActivity : ComponentActivity() {
                 stageDragging = false
                 stageOpen = false
                 scope.launch {
-                    stageProgress.animateTo(0f, tween(195, easing = FastOutSlowInEasing))
+                    stageProgress.animateTo(0f, MystifySprings.droplet())
                 }
             }
 
@@ -481,10 +502,7 @@ class MainActivity : ComponentActivity() {
                     dragProgressLive = if (stageOpen) 1f else 0f
                     stageProgress.animateTo(
                         targetValue = if (stageOpen) 1f else 0f,
-                        animationSpec = tween(
-                            durationMillis = if (stageOpen) 230 else 195,
-                            easing = FastOutSlowInEasing,
-                        ),
+                        animationSpec = MystifySprings.droplet(),
                     )
                 }
             }
@@ -720,8 +738,8 @@ class MainActivity : ComponentActivity() {
                             paused = false,
                         )
                         scope.launch {
-                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                             val res = MystifyNative.playTrackUri(targetUri)
+                            MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                             if (!res.ok) {
                                 showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                             }
@@ -782,24 +800,34 @@ class MainActivity : ComponentActivity() {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                 }
                 scope.launch {
-                    val nativeSnap = MystifyNative.playerSnapshot()
-                    if (!nativeSnap.hasTrack && action in setOf("toggle", "play", "next", "previous")) {
+                    val needsResumeCheck = action in setOf("toggle", "play", "next", "previous") &&
+                        (!current.hasTrack || (!prevPlaying && !sessionReady))
+                    if (needsResumeCheck) {
+                        val nativeSnap = MystifyNative.playerSnapshot()
+                        if (!nativeSnap.hasTrack) {
+                            val saved = PlaybackStateStore.load(applicationContext)
+                            if (saved != null) {
+                                MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
+                                if (action == "next") MystifyNative.playerCommand("next", 0L)
+                                if (action == "previous") MystifyNative.playerCommand("previous", 0L)
+                                delay(60L)
+                                val refreshed = MystifyNative.playerSnapshot()
+                                if (refreshed.hasTrack) {
+                                    snapshot = refreshed
+                                    latestSnapshotForSave = refreshed
+                                    PlaybackStateStore.save(applicationContext, refreshed, force = true)
+                                }
+                                return@launch
+                            }
+                        }
+                    }
+                    val cmdRes = MystifyNative.playerCommand(action, value)
+                    if (!cmdRes.ok && action in setOf("toggle", "play", "next", "previous")) {
                         val saved = PlaybackStateStore.load(applicationContext)
                         if (saved != null) {
                             MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
-                            if (action == "next") MystifyNative.playerCommand("next", 0L)
-                            if (action == "previous") MystifyNative.playerCommand("previous", 0L)
-                            delay(80L)
-                            val refreshed = MystifyNative.playerSnapshot()
-                            if (refreshed.hasTrack) {
-                                snapshot = refreshed
-                                latestSnapshotForSave = refreshed
-                                PlaybackStateStore.save(applicationContext, refreshed, force = true)
-                            }
-                            return@launch
                         }
                     }
-                    MystifyNative.playerCommand(action, value)
                     delay(40L)
                     val refreshed = MystifyNative.playerSnapshot()
                     if (refreshed != snapshot && refreshed.hasTrack) {
@@ -821,11 +849,11 @@ class MainActivity : ComponentActivity() {
                     shuffle = if (shuffle) true else wasShuffled,
                 )
                 scope.launch {
-                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     if (shuffle && !wasShuffled) {
                         MystifyNative.playerCommand("toggle_shuffle", 0L)
                     }
                     val res = MystifyNative.playContext(uri, label, index)
+                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     if (!res.ok) {
                         showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     }
@@ -847,8 +875,8 @@ class MainActivity : ComponentActivity() {
                     paused = false,
                 )
                 scope.launch {
-                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     val res = MystifyNative.playTrackUri(track.uri)
+                    MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                     if (!res.ok) {
                         showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     }
@@ -981,10 +1009,28 @@ class MainActivity : ComponentActivity() {
                     while (isActive) {
                         val next = MystifyNative.playerSnapshot()
                         if (next.hasTrack) {
-                            if (next != snapshot) {
-                                snapshot = next
-                                if (!next.remoteActive) {
-                                    latestSnapshotForSave = next
+                            val cur = snapshot
+                            val sameCoreState = cur.hasTrack == next.hasTrack &&
+                                cur.nowPlaying?.uri == next.nowPlaying?.uri &&
+                                cur.nowPlaying?.title == next.nowPlaying?.title &&
+                                cur.nowPlaying?.artUrl == next.nowPlaying?.artUrl &&
+                                cur.playing == next.playing &&
+                                cur.paused == next.paused &&
+                                cur.audioLoading == next.audioLoading &&
+                                cur.error == next.error &&
+                                cur.shuffle == next.shuffle &&
+                                cur.repeat == next.repeat &&
+                                cur.volume == next.volume &&
+                                cur.remoteActive == next.remoteActive &&
+                                cur.upcoming.size == next.upcoming.size
+                            val posDelta = abs(next.positionMs - cur.positionMs)
+                            // Throttle non-Stage positionMs emissions to eliminate root recomposition storms.
+                            if (!sameCoreState || stageOpen || posDelta >= 450L) {
+                                if (next != cur) {
+                                    snapshot = next
+                                    if (!next.remoteActive) {
+                                        latestSnapshotForSave = next
+                                    }
                                 }
                             }
                             if (!next.remoteActive) {
@@ -1135,9 +1181,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { sz ->
+                            if (sz.width > 1) {
+                                rootWidthPx = sz.width.toFloat()
+                            }
                             if (sz.height > 1) {
                                 rootHeightPx = sz.height.toFloat()
                             }
+                        }
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInWindow()
+                            rootWindowOffsetRef.x = pos.x
+                            rootWindowOffsetRef.y = pos.y
                         },
                 ) {
                 val profile = signedInProfile
@@ -1164,9 +1218,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .fillMaxSize()
                         .onSizeChanged { sz ->
+                            if (sz.width > 1) {
+                                rootWidthPx = sz.width.toFloat()
+                            }
                             if (sz.height > 1) {
                                 rootHeightPx = sz.height.toFloat()
                             }
+                        }
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInWindow()
+                            rootWindowOffsetRef.x = pos.x
+                            rootWindowOffsetRef.y = pos.y
                         },
                 ) {
                     Box(
@@ -1457,16 +1519,19 @@ class MainActivity : ComponentActivity() {
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onTogglePlugin = { id, enabled ->
-                                            plugins = plugins.map { if (it.id == id) it.copy(enabled = enabled) else it }
-                                            pluginStore.save(plugins)
+                                            val updated = plugins.map { if (it.id == id) it.copy(enabled = enabled) else it }
+                                            plugins = updated
+                                            scope.launch(Dispatchers.IO) { pluginStore.save(updated) }
                                         },
                                         onAddPlugin = { created ->
-                                            plugins = plugins + created
-                                            pluginStore.save(plugins)
+                                            val updated = plugins + created
+                                            plugins = updated
+                                            scope.launch(Dispatchers.IO) { pluginStore.save(updated) }
                                         },
                                         onDeletePlugin = { id ->
-                                            plugins = plugins.filterNot { it.id == id }
-                                            pluginStore.save(plugins)
+                                            val updated = plugins.filterNot { it.id == id }
+                                            plugins = updated
+                                            scope.launch(Dispatchers.IO) { pluginStore.save(updated) }
                                         },
                                     )
                                     is AppRoute.Settings -> SettingsHubScreen(
@@ -1691,6 +1756,30 @@ class MainActivity : ComponentActivity() {
                                 if (hasTrack && !useTwoPane) {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
+                                        modifier = Modifier
+                                            .onGloballyPositioned { coords ->
+                                                val pos = coords.positionInWindow()
+                                                miniBoundsRef.left = pos.x - rootWindowOffsetRef.x
+                                                miniBoundsRef.top = pos.y - rootWindowOffsetRef.y
+                                                miniBoundsRef.width = coords.size.width.toFloat()
+                                                miniBoundsRef.height = coords.size.height.toFloat()
+                                            }
+                                            .graphicsLayer {
+                                                val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
+                                                val m = computeStageDropletMorph(
+                                                    progress = p,
+                                                    rootWidthPx = rootWidthPx,
+                                                    rootHeightPx = rootHeightPx,
+                                                    miniLeftPx = miniBoundsRef.left,
+                                                    miniTopPx = miniBoundsRef.top,
+                                                    miniWidthPx = miniBoundsRef.width,
+                                                    miniHeightPx = miniBoundsRef.height,
+                                                )
+                                                alpha = m.miniPlayerAlpha
+                                                val s = (1f - (1f - m.miniPlayerAlpha) * 0.04f).coerceIn(0.94f, 1f)
+                                                scaleX = s
+                                                scaleY = s
+                                            },
                                         onOpenStage = ::openStageSmoothly,
                                         onPrevious = { dispatchPlayerCommand("previous", 0L) },
                                         onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
@@ -1708,16 +1797,15 @@ class MainActivity : ComponentActivity() {
                                         onSwipeUpEnd = { velY ->
                                             val finalP = dragProgressLive
                                             val shouldOpen = resolveStageSettleTarget(finalP, velY)
+                                            val initV = (-velY / rootHeightPx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
                                             stageDragging = false
                                             stageOpen = shouldOpen
                                             scope.launch {
                                                 stageProgress.snapTo(finalP)
                                                 stageProgress.animateTo(
                                                     targetValue = if (shouldOpen) 1f else 0f,
-                                                    animationSpec = tween(
-                                                        durationMillis = if (shouldOpen) 210 else 185,
-                                                        easing = FastOutSlowInEasing,
-                                                    ),
+                                                    animationSpec = MystifySprings.droplet(),
+                                                    initialVelocity = initV,
                                                 )
                                             }
                                         },
@@ -1965,15 +2053,24 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Full-screen Now Playing Stage overlay (unified GPU-only Animatable container)
+                    // Full-screen Now Playing Stage overlay (liquid water-droplet morph anchored to MiniPlayerBar)
                     if (isStageMounted) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .drawBehind {
                                     val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                    if (p > 0.005f) {
-                                        drawRect(Color.Black.copy(alpha = p * 0.42f))
+                                    val m = computeStageDropletMorph(
+                                        progress = p,
+                                        rootWidthPx = rootWidthPx,
+                                        rootHeightPx = rootHeightPx,
+                                        miniLeftPx = miniBoundsRef.left,
+                                        miniTopPx = miniBoundsRef.top,
+                                        miniWidthPx = miniBoundsRef.width,
+                                        miniHeightPx = miniBoundsRef.height,
+                                    )
+                                    if (m.scrimAlpha > 0.005f) {
+                                        drawRect(Color.Black.copy(alpha = m.scrimAlpha))
                                     }
                                 },
                         )
@@ -1982,32 +2079,46 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                    val h = rootHeightPx.coerceAtLeast(1f)
-                                    val dragY = (1f - p) * h
-                                    val vis = computeStageSwipeDismissVisual(dragY, h)
-                                    translationY = dragY
-                                    scaleX = vis.scale
-                                    scaleY = vis.scale
-                                    alpha = computeStageTransitionAlpha(p)
-                                    val cornerIdx = ((vis.cornerRadiusDp / 36f) * 8f).roundToInt().coerceIn(0, 8)
+                                    val m = computeStageDropletMorph(
+                                        progress = p,
+                                        rootWidthPx = rootWidthPx,
+                                        rootHeightPx = rootHeightPx,
+                                        miniLeftPx = miniBoundsRef.left,
+                                        miniTopPx = miniBoundsRef.top,
+                                        miniWidthPx = miniBoundsRef.width,
+                                        miniHeightPx = miniBoundsRef.height,
+                                    )
+                                    translationX = m.translationXPx
+                                    translationY = m.translationYPx
+                                    scaleX = m.scaleX
+                                    scaleY = m.scaleY
+                                    alpha = m.contentAlpha
+                                    val cornerIdx = ((m.cornerRadiusDp / 36f) * 8f).roundToInt().coerceIn(0, 8)
                                     shape = stageCornerShapes[cornerIdx]
                                     clip = cornerIdx > 0
                                 }
                                 .drawWithContent {
                                     drawContent()
                                     val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                    if (p in 0.005f..0.995f) {
-                                        val h = rootHeightPx.coerceAtLeast(1f)
-                                        val vis = computeStageSwipeDismissVisual((1f - p) * h, h)
-                                        if (vis.glassVeilAlpha > 0.005f) {
-                                            drawRect(Color.White.copy(alpha = vis.glassVeilAlpha * 0.28f))
+                                    if (p in 0.01f..0.99f) {
+                                        val m = computeStageDropletMorph(
+                                            progress = p,
+                                            rootWidthPx = rootWidthPx,
+                                            rootHeightPx = rootHeightPx,
+                                            miniLeftPx = miniBoundsRef.left,
+                                            miniTopPx = miniBoundsRef.top,
+                                            miniWidthPx = miniBoundsRef.width,
+                                            miniHeightPx = miniBoundsRef.height,
+                                        )
+                                        if (m.glassVeilAlpha > 0.005f) {
+                                            drawRect(Color.White.copy(alpha = m.glassVeilAlpha * 0.34f))
                                         }
-                                        if (vis.glassRimAlpha > 0.01f) {
-                                            val r = vis.cornerRadiusDp.dp.toPx()
+                                        if (m.glassRimAlpha > 0.01f) {
+                                            val r = m.cornerRadiusDp.dp.toPx()
                                             drawRoundRect(
-                                                color = Color.White.copy(alpha = vis.glassRimAlpha * 0.72f),
+                                                color = Color.White.copy(alpha = m.glassRimAlpha * 0.78f),
                                                 cornerRadius = CornerRadius(r, r),
-                                                style = Stroke(width = 1.4.dp.toPx()),
+                                                style = Stroke(width = 1.6.dp.toPx()),
                                             )
                                         }
                                     }
@@ -2016,7 +2127,7 @@ class MainActivity : ComponentActivity() {
                         MystifyTheme(
                             skin = activeSkin,
                             preset = activePreset,
-                            dynamicAccentColor = if (dynamicAccentEnabled) snapshot.nowPlaying?.color else null,
+                            dynamicAccentColor = if (dynamicAccentEnabled) activeTrackRawColor else null,
                             dynamicCoverPalette = if (dynamicAccentEnabled) extractedCoverPalette else null,
                             galleryTheme = activeGalleryTheme,
                             cssOverrides = cssOverrides,
@@ -2105,16 +2216,15 @@ class MainActivity : ComponentActivity() {
                             onSwipeDragEnd = { velY ->
                                 val finalP = dragProgressLive
                                 val shouldOpen = resolveStageSettleTarget(finalP, velY)
+                                val initV = (-velY / rootHeightPx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
                                 stageDragging = false
                                 stageOpen = shouldOpen
                                 scope.launch {
                                     stageProgress.snapTo(finalP)
                                     stageProgress.animateTo(
                                         targetValue = if (shouldOpen) 1f else 0f,
-                                        animationSpec = tween(
-                                            durationMillis = if (shouldOpen) 210 else 185,
-                                            easing = FastOutSlowInEasing,
-                                        ),
+                                        animationSpec = MystifySprings.droplet(),
+                                        initialVelocity = initV,
                                     )
                                 }
                             },

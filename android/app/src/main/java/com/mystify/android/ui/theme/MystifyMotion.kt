@@ -32,6 +32,10 @@ object MystifySprings {
     val BouncyResponse = 0.48f
     val BouncyDamping = 0.68f
 
+    /** Critically-damped organic liquid water-droplet morph and tab settle. */
+    val DropletResponse = 0.34f
+    val DropletDamping = 0.90f
+
     fun <T> snap(): SpringSpec<T> = spring(
         dampingRatio = SnapDamping,
         stiffness = stiffnessForResponse(SnapResponse),
@@ -50,5 +54,10 @@ object MystifySprings {
     fun <T> bouncy(): SpringSpec<T> = spring(
         dampingRatio = BouncyDamping,
         stiffness = stiffnessForResponse(BouncyResponse),
+    )
+
+    fun <T> droplet(): SpringSpec<T> = spring(
+        dampingRatio = DropletDamping,
+        stiffness = stiffnessForResponse(DropletResponse),
     )
 }

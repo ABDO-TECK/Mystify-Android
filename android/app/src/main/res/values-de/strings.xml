@@ -575,4 +575,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d Titel · Offline bereit</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d Titel · Unvollständig</string>
     <string name="auto_resume_last">Zuletzt gespielt fortsetzen</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">App-weiter Geschwindigkeitsboost</string>
+    <string name="wn_0911_perf_desc">Schnellere Wiedergabebefehle, flüssigere Menüs und geschmeidigeres Glass-Scrolling.</string>
+    <string name="wn_0911_morph_title">Wassertropfen-Player-Übergang</string>
+    <string name="wn_0911_morph_desc">Die Wiedergabe schrumpft weich in den Mini-Player über der Navigationsleiste.</string>
+    <string name="wn_0911_droplet_title">Präziser Navigations-Tropfen</string>
+    <string name="wn_0911_droplet_desc">Einfaches Stoppen auf dem mittleren Tab ohne Ruckler.</string>
+    <string name="wn_0911_auto_title">Android Auto &amp; Anruf-Stabilität</string>
+    <string name="wn_0911_auto_desc">Zuverlässige Wiederverbindung im Auto und kein Einfrieren nach Anrufen.</string>
+    <string name="wn_0911_offline_title">Schwaches Netz &amp; Offline-Sprachen</string>
+    <string name="wn_0911_offline_desc">Stabileres Streaming und saubere übersetzte Hinweise im Offline-Modus.</string>
 </resources>

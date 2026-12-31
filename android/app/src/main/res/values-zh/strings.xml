@@ -577,4 +577,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d 首 · 离线就绪</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d 首 · 未完成</string>
     <string name="auto_resume_last">继续上次播放</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">全局速度提升</string>
+    <string name="wn_0911_perf_desc">播放控制、弹窗和设置响应更快，滚动更加丝滑流畅。</string>
+    <string name="wn_0911_morph_title">水滴形变播放器</string>
+    <string name="wn_0911_morph_desc">播放页可如水滴般平滑收缩至底部栏上方的迷你播放器并从中展开。</string>
+    <string name="wn_0911_droplet_title">更精准的底部栏水滴</string>
+    <string name="wn_0911_droplet_desc">轻松停留在中间标签页，滑动丝滑不卡顿。</string>
+    <string name="wn_0911_auto_title">Android Auto 与通话稳定性</string>
+    <string name="wn_0911_auto_desc">车载重连更可靠，通话结束后不卡死、不残留通知。</string>
+    <string name="wn_0911_offline_title">弱网与离线多语言优化</string>
+    <string name="wn_0911_offline_desc">弱网播放更稳定，离线时界面文字清晰准确。</string>
 </resources>

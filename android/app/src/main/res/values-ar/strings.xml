@@ -575,4 +575,15 @@
     <string name="p917_offline_ready_count">%1$d/%2$d أغنية · جاهز بدون إنترنت</string>
     <string name="p917_offline_incomplete_count">%1$d/%2$d أغنية · غير مكتمل</string>
     <string name="auto_resume_last">استئناف آخر تشغيل</string>
+    <!-- Phase 9.18 (v0.9.11-beta.1): Performance, Water-Droplet Morph & Precision Bottom Bar -->
+    <string name="wn_0911_perf_title">تسريع شامل للتطبيق</string>
+    <string name="wn_0911_perf_desc">استجابة أسرع لتشغيل الأغاني والنوافذ والإعدادات وتمرير أنعم للزجاج.</string>
+    <string name="wn_0911_morph_title">انكماش المشغّل مثل قطرة الماء</string>
+    <string name="wn_0911_morph_desc">تنكمش شاشة الأغنية بسلاسة نحو الشريط المصغّر فوق شريط التنقل وتخرج منه بنفس الأناقة.</string>
+    <string name="wn_0911_droplet_title">دقة قطرة شريط التنقل</string>
+    <string name="wn_0911_droplet_desc">توقف سهل على التبويب الأوسط وحركة انسيابية بدون تقطيع.</string>
+    <string name="wn_0911_auto_title">استقرار Android Auto والمكالمات</string>
+    <string name="wn_0911_auto_desc">إعادة اتصال موثوقة بالسيارة واستكمال سلس بعد المكالمات بدون تجمّد.</string>
+    <string name="wn_0911_offline_title">أداء أقوى أوفلاين ومع ضعف الشبكة</string>
+    <string name="wn_0911_offline_desc">بث أكثر ثباتاً على الإنترنت الضعيف ونصوص عربية واضحة بدون أخطاء أوفلاين.</string>
 </resources>
