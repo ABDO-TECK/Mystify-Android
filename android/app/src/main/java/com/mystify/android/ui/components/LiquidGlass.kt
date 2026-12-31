@@ -150,21 +150,22 @@ fun LiquidGlassSurface(
 
     if (skin == MystifySkin.LIQUID_GLASS) {
         val shape = remember(radius, isCapsule) { SquircleShape(radius, isCapsule = isCapsule) }
-        val rimBrush = remember(borderColor, colors.isLight, colors.accent, material) {
+        val rimBrush = remember(borderColor, colors.panelBorder, colors.isLight, colors.accent, material) {
+            val baseRim = borderColor ?: colors.panelBorder
             Brush.linearGradient(
                 colors = listOf(
-                    borderColor ?: colors.tone(0.30f * material.rim.coerceAtLeast(0.6f)),
-                    borderColor?.copy(alpha = 0.22f) ?: colors.tone(0.06f),
-                    borderColor?.copy(alpha = 0.28f) ?: colors.tone(0.14f),
-                    borderColor?.copy(alpha = 0.36f) ?: colors.accent.copy(alpha = 0.14f),
+                    baseRim ?: colors.tone(0.32f * material.rim.coerceAtLeast(0.65f)),
+                    baseRim?.copy(alpha = (baseRim.alpha * 0.45f).coerceAtLeast(0.14f)) ?: colors.tone(0.08f),
+                    baseRim?.copy(alpha = (baseRim.alpha * 0.65f).coerceAtLeast(0.18f)) ?: colors.tone(0.16f),
+                    baseRim?.copy(alpha = (baseRim.alpha * 0.90f).coerceAtLeast(0.24f)) ?: colors.accent.copy(alpha = 0.16f),
                 ),
                 start = Offset.Zero,
                 end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
             )
         }
         val radiusPx = with(density) { radius.toPx() }
-        val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.20f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
-            .coerceIn(0.16f, 0.88f)
+        val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.16f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
+            .coerceIn(0.12f, 0.84f)
         val shadowAlpha = if (
             quality == GlassQuality.HIGH &&
             (material == GlassMaterialPreset.THICK || material == GlassMaterialPreset.REGULAR)
@@ -200,7 +201,7 @@ fun LiquidGlassSurface(
                             cornerRadiusPx = radiusPx,
                             panelColor = colors.panel,
                             accentColor = colors.accent,
-                            rimColor = borderColor ?: colors.tone(0.95f),
+                            rimColor = borderColor ?: colors.panelBorder ?: colors.tone(0.95f),
                             opacity = effectiveOpacity,
                             refractionStrength = (material.refraction / 40f).coerceIn(0.12f, 0.9f),
                             rimIntensity = material.rim,
@@ -212,11 +213,11 @@ fun LiquidGlassSurface(
                         Modifier.background(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    colors.tone(if (colors.isLight) 0.72f else 0.16f).copy(
-                                        alpha = (effectiveOpacity + 0.12f).coerceIn(0.32f, 0.78f)
+                                    colors.tone(if (colors.isLight) 0.72f else 0.18f).copy(
+                                        alpha = (effectiveOpacity + 0.10f).coerceIn(0.28f, 0.62f)
                                     ),
-                                    colors.popup.copy(alpha = (effectiveOpacity + 0.24f).coerceIn(0.46f, 0.80f)),
-                                    colors.panel.copy(alpha = (effectiveOpacity + 0.14f).coerceIn(0.38f, 0.74f)),
+                                    colors.popup.copy(alpha = (effectiveOpacity + 0.18f).coerceIn(0.42f, 0.68f)),
+                                    colors.panel.copy(alpha = (effectiveOpacity + 0.12f).coerceIn(0.34f, 0.64f)),
                                 )
                             ),
                             shape = shape,
@@ -229,8 +230,8 @@ fun LiquidGlassSurface(
                 RealLiquidGlassBackdropLayer(
                     modifier = Modifier.matchParentSize(),
                     cornerRadiusPx = radiusPx,
-                    tintColor = colors.panel.copy(alpha = effectiveOpacity * 0.55f),
-                    opacity = 0.84f,
+                    tintColor = colors.panel.copy(alpha = (effectiveOpacity * 0.42f).coerceIn(0.08f, 0.34f)),
+                    opacity = 0.92f,
                     preset = material,
                     isCapsule = isCapsule,
                     isLight = colors.isLight,

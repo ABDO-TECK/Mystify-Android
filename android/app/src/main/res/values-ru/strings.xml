@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">Загрузка обновления…</string>
     <string name="p9_update_stage_apply">Подготовка обновления…</string>
     <string name="p9_update_stage_full">Загрузка полного обновления…</string>
+    <string name="track_unavailable">Этот трек сейчас недоступен</string>
+    <string name="queue_loading_next">Загрузка следующих треков…</string>
+    <string name="wn_097_queue_title">Надёжная очередь «Далее»</string>
+    <string name="wn_097_queue_desc">Следующие треки теперь сохраняются после перезапуска, при запуске одной песни и на удалённых устройствах.</string>
+    <string name="wn_097_canvas_title">Полноэкранные видео и живой фон</string>
+    <string name="wn_097_canvas_desc">Видео без обложки по центру, плавное возвращение обложки и градиенты в цветах каждого трека.</string>
+    <string name="wn_097_perf_title">Плавный главный экран и стекло</string>
+    <string name="wn_097_perf_desc">Оптимизирована прокрутка на слабых устройствах, улучшена прозрачность меню и заданы новые настройки Midnight AMOLED.</string>
+    <string name="wn_097_lyrics_title">Новая анимация текста и стабильный спектр</string>
+    <string name="wn_097_lyrics_desc">Плавный световой переход по словам с подсветкой и бесперебойная работа аудиополос.</string>
+    <string name="wn_097_polish_title">Затемнение недоступных треков</string>
+    <string name="wn_097_polish_desc">Песни, которые нельзя воспроизвести, теперь аккуратно затемнены в списках и поиске.</string>
 </resources>

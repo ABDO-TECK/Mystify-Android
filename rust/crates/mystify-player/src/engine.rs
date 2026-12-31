@@ -52,6 +52,7 @@ pub(crate) struct Engine {
     pub(crate) stop_requested: bool,
     pub(crate) autoplay: Option<AutoplayJob>,
     pub(crate) autoplay_suppress: Option<(String, String)>,
+    pub(crate) autoplay_failures: u8,
     pub(crate) smart_shuffle: Option<AutoplayJob>,
     pub(crate) smart_suppress: Option<(String, String)>,
     pub(crate) eq: Arc<EqShared>,
@@ -109,6 +110,7 @@ impl Engine {
             stop_requested: false,
             autoplay: None,
             autoplay_suppress: None,
+            autoplay_failures: 0,
             smart_shuffle: None,
             smart_suppress: None,
             eq,
@@ -127,14 +129,22 @@ impl Engine {
     }
 
     pub(crate) fn can_autoplay(&self) -> bool {
-        !self.sleep_at_end && self.sessions.once.is_none() && self.queue.before_dj.is_none()
-            && self.queue.auto_advance && self.queue.repeat == RepeatMode::Off
+        !self.sleep_at_end
+            && self.sessions.once.is_none()
+            && self.queue.before_dj.is_none()
+            && self.queue.auto_advance
+            && self.queue.repeat != RepeatMode::Track
     }
 
     /// Playback context used for autoplay resolution: the real context URI,
     /// or the track itself for single-track playback.
     pub(crate) fn autoplay_seed(&self) -> Option<(String, String)> {
-        let seed = self.state.now_playing.as_ref()?;
+        let seed = self
+            .state
+            .now_playing
+            .as_ref()
+            .or_else(|| self.pending.as_ref())
+            .or_else(|| self.queue.current_ref())?;
         if !seed.uri.starts_with("spotify:track:") {
             return None;
         }
@@ -195,6 +205,7 @@ impl Engine {
         match res {
             Ok(Ok(tracks)) => {
                 self.autoplay = None;
+                self.autoplay_failures = 0;
                 if self.queue.append_autoplay(tracks) > 0 {
                     self.queue.reorder_autoplay();
                     self.sync_queue_state();
@@ -206,7 +217,10 @@ impl Engine {
             }
             Ok(Err(_)) | Err(TryRecvError::Disconnected) => {
                 self.autoplay = None;
-                self.autoplay_suppress = Some(key);
+                self.autoplay_failures = self.autoplay_failures.saturating_add(1);
+                if self.autoplay_failures >= 2 {
+                    self.autoplay_suppress = Some(key);
+                }
             }
             Err(TryRecvError::Empty) => {}
         }
@@ -1470,6 +1484,7 @@ impl Engine {
                 self.queue.set_single(t.clone());
                 self.autoplay = None;
                 self.autoplay_suppress = None;
+                self.autoplay_failures = 0;
                 self.smart_shuffle = None;
                 self.smart_suppress = None;
                 self.auto_skips = 0;
@@ -1477,6 +1492,7 @@ impl Engine {
                 self.sync_queue_state();
                 self.pending = Some(t);
                 self.pending_seek = None;
+                self.maybe_prefetch_autoplay();
                 return true;
             }
             PlayerCommand::SetCastOutput(on) => {

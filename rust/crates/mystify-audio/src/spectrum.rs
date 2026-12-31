@@ -23,12 +23,14 @@ impl Default for Tap {
 impl Tap {
     pub fn requested(&self) -> bool {
         self.lease
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
+            .try_update(Ordering::Acquire, Ordering::Relaxed, |n| n.checked_sub(1))
             .is_ok()
     }
     pub fn push(&self, frame: &[f32]) {
-        let l = frame[0].to_bits() as u64;
-        let r = frame.get(1).copied().unwrap_or(frame[0]).to_bits() as u64;
+        let raw_l = frame.first().copied().unwrap_or(0.0);
+        let raw_r = frame.get(1).copied().unwrap_or(raw_l);
+        let l = if raw_l.is_finite() { raw_l } else { 0.0 }.to_bits() as u64;
+        let r = if raw_r.is_finite() { raw_r } else { 0.0 }.to_bits() as u64;
         let h = self.head.load(Ordering::Relaxed);
         self.ring[h % CAP].store(l | (r << 32), Ordering::Relaxed);
         self.head.store(h.wrapping_add(1), Ordering::Release);
@@ -39,6 +41,7 @@ pub struct Spectrum {
     bins: Vec<Complex>,
     window: Vec<f32>,
     last: usize,
+    stale_reads: u32,
 }
 impl Default for Spectrum {
     fn default() -> Self {
@@ -49,6 +52,7 @@ impl Default for Spectrum {
                 .map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / N as f32).cos())
                 .collect(),
             last: 0,
+            stale_reads: 0,
         }
     }
 }
@@ -58,35 +62,60 @@ impl Spectrum {
     pub fn read(&mut self, eq: &EqShared, edges: &[f32], levels: &mut [f32]) {
         assert_eq!(edges.len(), levels.len() + 1);
         let tap = &eq.tap;
-        tap.lease.store(24, Ordering::Relaxed);
+        // 256 callbacks (~0.5–1.0s on low-latency Android AAudio bursts) avoids starving
+        // the tap during minor UI/GC jitter while still sleeping promptly when hidden.
+        tap.lease.store(256, Ordering::Release);
         let h = tap.head.load(Ordering::Acquire);
         if h == self.last {
+            self.stale_reads = self.stale_reads.saturating_add(1);
+            if self.stale_reads >= 2 {
+                for v in levels.iter_mut() {
+                    if !v.is_finite() {
+                        *v = 0.0;
+                    } else {
+                        *v = (*v * 0.84).max(0.0);
+                        if *v < 0.004 {
+                            *v = 0.0;
+                        }
+                    }
+                }
+            }
             return;
         }
+        self.stale_reads = 0;
         self.last = h;
         for i in 0..N {
             let bits = tap.ring[h.wrapping_sub(N).wrapping_add(i) % CAP].load(Ordering::Relaxed);
+            let re = f32::from_bits(bits as u32);
+            let im = f32::from_bits((bits >> 32) as u32);
             self.bins[i] = Complex::new(
-                f32::from_bits(bits as u32),
-                f32::from_bits((bits >> 32) as u32),
+                if re.is_finite() { re } else { 0.0 },
+                if im.is_finite() { im } else { 0.0 },
             )
             .scale(self.window[i]);
         }
         self.fft.fft_inplace(&mut self.bins);
-        let per = eq.sample_rate() as f32 / N as f32;
+        let sr = eq.sample_rate().max(44_100) as f32;
+        let per = sr / N as f32;
         let power = |k: usize| {
             let a = self.bins[k];
-            a.re * a.re + a.im * a.im
+            let p = a.re * a.re + a.im * a.im;
+            if p.is_finite() { p } else { 0.0 }
         };
         for (pair, v) in edges.windows(2).zip(levels) {
+            if !v.is_finite() {
+                *v = 0.0;
+            }
             let start = ((pair[0] / per).round() as usize).max(1);
             let end = ((pair[1] / per).round() as usize).max(start + 1).min(N / 2);
             let p = (start..end)
                 .map(|k| power(k) + power(N - k))
                 .fold(0., f32::max);
             let db = 10. * (p * 4. / (N * N) as f32).max(1e-10).log10();
-            let t = ((db + 78.) / 78.).clamp(0., 1.);
-            *v += (t - *v) * if t > *v { 0.72 } else { 0.21 };
+            let raw_t = (db + 78.) / 78.;
+            let t = if raw_t.is_finite() { raw_t.clamp(0., 1.) } else { 0.0 };
+            let next = *v + (t - *v) * if t > *v { 0.72 } else { 0.21 };
+            *v = if next.is_finite() { next.clamp(0., 1.) } else { 0.0 };
         }
     }
 }
@@ -112,10 +141,39 @@ mod tests {
             levels[1] > 0.6 && levels[0] < 0.15 && levels[2] < 0.15,
             "{levels:?}"
         );
-        for _ in 0..24 {
+        // Lease stays alive through >100 low-latency AAudio bursts and sleeps after 256.
+        for _ in 0..120 {
+            assert!(eq.tap.requested());
+        }
+        for _ in 0..140 {
             eq.tap.requested();
         }
         assert!(!eq.tap.requested());
+    }
+    #[test]
+    fn sanitizes_nan_inf_and_decays_stale_reads() {
+        let eq = EqShared::new();
+        let mut fft = Spectrum::default();
+        let mut levels = [f32::NAN, f32::INFINITY, 0.8];
+        let edges = [20., 800., 1200., 20000.];
+        fft.read(&eq, &edges, &mut levels);
+        for i in 0..N {
+            if i % 16 == 0 {
+                eq.tap.push(&[f32::NAN, f32::NEG_INFINITY]);
+            } else {
+                let x = (i as f32 * std::f32::consts::TAU * 1000. / 48000.).sin() * 0.5;
+                eq.tap.push(&[x, x]);
+            }
+        }
+        fft.read(&eq, &edges, &mut levels);
+        assert!(levels.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v)), "{levels:?}");
+        assert!(levels[1] > 0.3, "expected tone energy to survive sanitized NaNs: {levels:?}");
+
+        let peak_before = levels[1];
+        for _ in 0..60 {
+            fft.read(&eq, &edges, &mut levels);
+        }
+        assert!(levels[1] < peak_before && levels[1] == 0.0, "expected stale bars to decay cleanly to 0: {levels:?}");
     }
     #[test]
     fn level_does_not_depend_on_the_volume() {

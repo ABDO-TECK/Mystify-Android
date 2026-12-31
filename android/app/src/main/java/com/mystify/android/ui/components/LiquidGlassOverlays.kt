@@ -208,7 +208,7 @@ fun LiquidGlassModal(
         }
 
         val scrimAlpha by animateFloatAsState(
-            targetValue = if (visible) (if (isGlass) 0.34f else 0.50f) else 0f,
+            targetValue = if (visible) (if (isGlass) 0.26f else 0.48f) else 0f,
             animationSpec = tween(180),
             label = "modalScrimAlpha",
         )
@@ -246,7 +246,7 @@ fun LiquidGlassModal(
                         ),
                     cornerRadius = if (isGlass) 30.dp else 14.dp,
                     padding = 20.dp,
-                    material = GlassMaterialPreset.THICK,
+                    material = GlassMaterialPreset.REGULAR,
                     useBackdrop = true,
                     explicitBackdrop = sceneBackdrop,
                 ) {
@@ -314,7 +314,7 @@ fun LiquidGlassSheet(
             label = "glassSheetDragY",
         )
         val scrimAlpha by animateFloatAsState(
-            targetValue = if (visible) (if (isGlass) 0.30f else 0.48f) else 0f,
+            targetValue = if (visible) (if (isGlass) 0.22f else 0.46f) else 0f,
             animationSpec = tween(200),
             label = "sheetScrimAlpha",
         )
@@ -356,7 +356,7 @@ fun LiquidGlassSheet(
                         ),
                     cornerRadius = if (isGlass) 34.dp else 16.dp,
                     padding = 0.dp,
-                    material = GlassMaterialPreset.THICK,
+                    material = GlassMaterialPreset.REGULAR,
                     useBackdrop = true,
                     explicitBackdrop = sceneBackdrop,
                     extraOffsetY = { animDragY },

@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">Téléchargement de la mise à jour…</string>
     <string name="p9_update_stage_apply">Préparation de la mise à jour…</string>
     <string name="p9_update_stage_full">Téléchargement complet…</string>
+    <string name="track_unavailable">Ce titre est actuellement indisponible</string>
+    <string name="queue_loading_next">Chargement des titres suivants…</string>
+    <string name="wn_097_queue_title">File « À suivre » fiable</string>
+    <string name="wn_097_queue_desc">Les titres à venir restent prêts après un redémarrage, une lecture isolée ou sur des appareils à distance.</string>
+    <string name="wn_097_canvas_title">Vidéos plein écran et fonds colorés</string>
+    <string name="wn_097_canvas_desc">Vidéo plein écran sans pochette au centre, retour animé du visuel et dégradés assortis à chaque morceau.</string>
+    <string name="wn_097_perf_title">Accueil plus fluide et menus en verre</string>
+    <string name="wn_097_perf_desc">Défilement optimisé sur les appareils modestes, menus translucides plus nets et réglages Midnight AMOLED par défaut.</string>
+    <string name="wn_097_lyrics_title">Paroles animées et barres stables</string>
+    <string name="wn_097_lyrics_desc">Balayage lumineux mot à mot avec relief et lueur, et visualiseur audio fluide sans arrêt.</string>
+    <string name="wn_097_polish_title">Titres indisponibles estompés</string>
+    <string name="wn_097_polish_desc">Les morceaux impossibles à lire sont clairement estompés pour garder vos listes lisibles.</string>
 </resources>

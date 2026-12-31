@@ -368,7 +368,37 @@ fn snapshot_with_remote_overlay(
                 error: None,
                 can_undo: false,
                 playback_generation: 0,
-                upcoming: Vec::new(),
+                upcoming: remote
+                    .upcoming
+                    .iter()
+                    .enumerate()
+                    .map(|(i, u)| UpcomingJson {
+                        index: i,
+                        source: if u.from_queue {
+                            "queue".to_string()
+                        } else {
+                            "context".to_string()
+                        },
+                        track: TrackJson {
+                            uri: u.uri.clone(),
+                            title: if u.title.is_empty() {
+                                "Spotify track".to_string()
+                            } else {
+                                u.title.clone()
+                            },
+                            artists: u.artists.clone(),
+                            artist_uri: u.artist_uri.clone(),
+                            album: u.album.clone(),
+                            album_uri: u.album_uri.clone(),
+                            duration_ms: u.duration_ms,
+                            art_url: u.art_url.clone(),
+                            color: None,
+                            playable: true,
+                            explicit: false,
+                            uid: None,
+                        },
+                    })
+                    .collect(),
                 remote_active: true,
                 remote_device_id: remote.active_device_id.clone(),
                 remote_device_name: remote.active_device_name.clone(),
@@ -1318,6 +1348,115 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerC
     to_jstring(&env, &out)
 }
 
+fn load_context_tracks_for_uri(ctx_uri: &str, allow_network: bool) -> Option<Vec<Track>> {
+    let trimmed = ctx_uri.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let is_liked = context_tracks_key_is_liked(trimmed);
+    let key = if is_liked {
+        COLLECTION_TRACKS_URI.to_string()
+    } else {
+        trimmed.to_string()
+    };
+
+    let (cached_mem, api, username) = {
+        let Ok(slot) = ACTIVE_AUTH.read() else {
+            return None;
+        };
+        let Some(auth) = slot.as_ref() else {
+            return None;
+        };
+        let mem = auth.context_tracks.get(&key).cloned().or_else(|| {
+            if is_liked && !auth.liked_cache.is_empty() {
+                Some(auth.liked_cache.clone())
+            } else {
+                None
+            }
+        });
+        (mem, auth.api.clone(), auth.profile.username.clone())
+    };
+    if let Some(tracks) = cached_mem.filter(|t| !t.is_empty()) {
+        return Some(tracks);
+    }
+
+    // 1. Offline manifest fallback
+    if let Some(saved) = OfflineManifest::load_default()
+        .get(&key)
+        .or_else(|| OfflineManifest::load_default().get(trimmed))
+    {
+        if !saved.tracks.is_empty() {
+            remember_context(&key, &saved.tracks);
+            return Some(saved.tracks.clone());
+        }
+    }
+
+    // 2. Disk page_cache fallback (survives cold starts!)
+    let disk_tracks: Option<Vec<Track>> = if is_liked {
+        page_cache::load::<PlaylistPage>(&username, "playlist:liked").map(|p| p.tracks)
+    } else if key.starts_with("spotify:playlist:") {
+        page_cache::load::<PlaylistPage>(&username, &format!("playlist:{key}")).map(|p| p.tracks)
+    } else if key.starts_with("spotify:album:") {
+        page_cache::load::<AlbumPage>(&username, &format!("album:{key}")).map(|p| p.tracks)
+    } else if key.starts_with("spotify:artist:") {
+        page_cache::load::<ArtistPage>(&username, &format!("artist:{key}")).map(|p| p.top_tracks)
+    } else if key.starts_with("spotify:show:") {
+        page_cache::load::<ShowPage>(&username, &format!("show:{key}:0:40"))
+            .map(|p| p.episodes.iter().map(|e| e.as_track()).collect())
+    } else {
+        None
+    };
+    if let Some(tracks) = disk_tracks.filter(|t| !t.is_empty()) {
+        remember_context(&key, &tracks);
+        return Some(tracks);
+    }
+
+    // 3. Bounded online Pathfinder fetch fallback
+    if !allow_network || !key.starts_with("spotify:") {
+        return None;
+    }
+    let fetched: Option<Vec<Track>> = runtime().block_on(async {
+        let timeout_dur = std::time::Duration::from_secs(6);
+        let viewer = (!username.is_empty()).then_some(username.as_str());
+        if is_liked {
+            let sp = SpClient::new(api.clone());
+            tokio::time::timeout(timeout_dur, catalog::load_liked_songs_for(&sp, &api, viewer))
+                .await
+                .ok()?
+                .ok()
+                .map(|p| p.tracks)
+        } else if key.starts_with("spotify:playlist:") {
+            let sp = SpClient::new(api.clone());
+            tokio::time::timeout(timeout_dur, catalog::load_playlist_for(&sp, &api, &key, viewer))
+                .await
+                .ok()?
+                .ok()
+                .map(|p| p.tracks)
+        } else if key.starts_with("spotify:album:") {
+            let pf = Pathfinder::new(api.clone());
+            tokio::time::timeout(timeout_dur, catalog::load_album(&pf, &key))
+                .await
+                .ok()?
+                .ok()
+                .map(|p| p.tracks)
+        } else if key.starts_with("spotify:artist:") {
+            let pf = Pathfinder::new(api.clone());
+            tokio::time::timeout(timeout_dur, catalog::load_artist(&pf, &key))
+                .await
+                .ok()?
+                .ok()
+                .map(|p| p.top_tracks)
+        } else {
+            None
+        }
+    });
+    if let Some(tracks) = fetched.filter(|t| !t.is_empty()) {
+        remember_context(&key, &tracks);
+        return Some(tracks);
+    }
+    None
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeResumeSavedPlayback(
     mut env: JNIEnv,
@@ -1343,19 +1482,14 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeResumeS
         let ctx_label = get_string(&mut env, &context_label).unwrap_or_default();
         let rep = get_string(&mut env, &repeat).unwrap_or_else(|_| "off".to_string());
 
-        let (player, cached_ctx) = {
+        let player = {
             let Ok(slot) = ACTIVE_AUTH.read() else {
                 return json_err("Not signed in");
             };
             let Some(auth) = slot.as_ref() else {
                 return json_err("Not signed in");
             };
-            let ctx_tracks = if !ctx_uri.is_empty() {
-                auth.context_tracks.get(&ctx_uri).cloned()
-            } else {
-                None
-            };
-            (auth.player.clone(), ctx_tracks)
+            auth.player.clone()
         };
 
         let repeat_mode = match rep.as_str() {
@@ -1366,23 +1500,24 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeResumeS
         player.set_shuffle(shuffle != 0);
         player.set_repeat(repeat_mode);
 
-        let offline_ctx = if cached_ctx.is_none() && !ctx_uri.is_empty() {
-            OfflineManifest::load_default()
-                .get(&ctx_uri)
-                .map(|p| p.tracks.clone())
+        let context_tracks = if !ctx_uri.is_empty() {
+            load_context_tracks_for_uri(&ctx_uri, true)
         } else {
             None
         };
-
-        let context_tracks = cached_ctx.or(offline_ctx);
         if let Some(tracks) = context_tracks {
             if !tracks.is_empty() {
                 let start_idx = tracks
                     .iter()
                     .position(|t| t.uri == track.uri)
                     .unwrap_or(0);
-                remember_context(&ctx_uri, &tracks);
-                player.play_context(ctx_label, ctx_uri, tracks, start_idx);
+                let resolved_key = if context_tracks_key_is_liked(&ctx_uri) {
+                    COLLECTION_TRACKS_URI.to_string()
+                } else {
+                    ctx_uri.clone()
+                };
+                remember_context(&resolved_key, &tracks);
+                player.play_context(ctx_label, resolved_key, tracks, start_idx);
             } else {
                 player.play_track(track);
             }
@@ -1757,46 +1892,40 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayCon
     label: JString,
     index: jint,
 ) -> jstring {
-    let uri = match get_string(&mut env, &context_uri) {
-        Ok(u) => u.trim().to_string(),
-        Err(e) => return to_jstring(&env, &json_err(e)),
-    };
-    let label = get_string(&mut env, &label).unwrap_or_default();
-    let key = if context_tracks_key_is_liked(&uri) {
-        COLLECTION_TRACKS_URI.to_string()
-    } else {
-        uri.clone()
-    };
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let uri = match get_string(&mut env, &context_uri) {
+            Ok(u) => u.trim().to_string(),
+            Err(e) => return json_err(e),
+        };
+        let label = get_string(&mut env, &label).unwrap_or_default();
+        let key = if context_tracks_key_is_liked(&uri) {
+            COLLECTION_TRACKS_URI.to_string()
+        } else {
+            uri.clone()
+        };
 
-    let out = ACTIVE_AUTH
-        .read()
-        .ok()
-        .and_then(|slot| {
-            let auth = slot.as_ref()?;
-            let tracks = auth
-                .context_tracks
-                .get(&key)
-                .or_else(|| {
-                    if context_tracks_key_is_liked(&key) {
-                        Some(&auth.liked_cache)
-                    } else {
-                        None
-                    }
-                })?;
-            if tracks.is_empty() {
-                return Some(json_err("Context has no playable tracks"));
-            }
-            let idx = (index.max(0) as usize).min(tracks.len() - 1);
-            let ctx_label = if label.is_empty() {
-                key.clone()
-            } else {
-                label
-            };
-            auth.player
-                .play_context(ctx_label, key, tracks.clone(), idx);
-            Some(serde_json::json!({ "ok": true }).to_string())
-        })
-        .unwrap_or_else(|| json_err("Context not loaded"));
+        let tracks = load_context_tracks_for_uri(&key, true);
+        ACTIVE_AUTH
+            .read()
+            .ok()
+            .and_then(|slot| {
+                let auth = slot.as_ref()?;
+                let tracks = tracks?;
+                if tracks.is_empty() {
+                    return Some(json_err("Context has no playable tracks"));
+                }
+                let idx = (index.max(0) as usize).min(tracks.len() - 1);
+                let ctx_label = if label.is_empty() {
+                    key.clone()
+                } else {
+                    label
+                };
+                auth.player.play_context(ctx_label, key, tracks, idx);
+                Some(serde_json::json!({ "ok": true }).to_string())
+            })
+            .unwrap_or_else(|| json_err("Context not loaded"))
+    }))
+    .unwrap_or_else(|_| json_err("Internal play context error"));
     to_jstring(&env, &out)
 }
 

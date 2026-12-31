@@ -37,6 +37,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -198,16 +199,35 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val prefs = getSharedPreferences("mystify_ui_prefs", Context.MODE_PRIVATE)
+        val pluginStoreFile = File(applicationContext.filesDir, "plugins.json")
+        if (!prefs.getBoolean("defaults_v097_applied", false)) {
+            prefs.edit()
+                .putString("preset_id", "midnight")
+                .putFloat("glass_opacity", 0.40f)
+                .putString("glass_quality", GlassQuality.REDUCED.id)
+                .putBoolean("defaults_v097_applied", true)
+                .apply()
+            val migrateStore = com.mystify.android.core.PluginStore(pluginStoreFile)
+            val existing = migrateStore.load()
+            val migrated = existing.map { p ->
+                if (p.builtIn) {
+                    p.copy(enabled = p.id == "amoled-pure" || p.id == "high-contrast-rim")
+                } else {
+                    p
+                }
+            }
+            migrateStore.save(migrated)
+        }
         val initialSkin = if (prefs.getString("skin", "glass") == "flat") {
             MystifySkin.MYSTIFY_FLAT
         } else {
             MystifySkin.LIQUID_GLASS
         }
-        val initialPreset = prefs.getString("preset_id", null)
+        val initialPreset = prefs.getString("preset_id", "midnight")
         val initialGalleryId = prefs.getString("gallery_theme_id", null)
         val initialCustomCss = prefs.getString("custom_css", "").orEmpty()
-        val initialGlassOpacity = prefs.getFloat("glass_opacity", 1f).coerceIn(0.4f, 1.4f)
-        val initialGlassQuality = GlassQuality.fromId(prefs.getString("glass_quality", null))
+        val initialGlassOpacity = prefs.getFloat("glass_opacity", 0.40f).coerceIn(0.4f, 1.4f)
+        val initialGlassQuality = GlassQuality.fromId(prefs.getString("glass_quality", GlassQuality.REDUCED.id))
         val initialCoverCacheLimitMb = clampCoverCacheLimitMb(prefs.getInt("cover_cache_limit_mb", 100))
         val initialLanguageTag = prefs.getString("app_language", "").orEmpty()
         val initialDynamicAccent = prefs.getBoolean("dynamic_accent", true)
@@ -236,7 +256,7 @@ class MainActivity : ComponentActivity() {
             var glassQuality by remember { mutableStateOf(initialGlassQuality) }
             var coverCacheLimitMb by remember { mutableIntStateOf(initialCoverCacheLimitMb) }
             var activeLanguageTag by remember { mutableStateOf(initialLanguageTag) }
-            val pluginStore = remember { PluginStore(File(applicationContext.filesDir, "plugins.json")) }
+            val pluginStore = remember { PluginStore(pluginStoreFile) }
             var plugins by remember { mutableStateOf(pluginStore.load()) }
             var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
             var dynamicAccentScope by remember { mutableStateOf(initialDynamicAccentScope) }
@@ -305,7 +325,9 @@ class MainActivity : ComponentActivity() {
             var readyUpdateApk by remember { mutableStateOf<File?>(null) }
             var updateError by remember { mutableStateOf<String?>(null) }
 
-            val activeTrackUri = snapshot.nowPlaying?.uri.orEmpty()
+            val activeTrackUri by remember { derivedStateOf { snapshot.nowPlaying?.uri.orEmpty() } }
+            val hasTrack by remember { derivedStateOf { snapshot.hasTrack } }
+            val isSnapshotPlaying by remember { derivedStateOf { snapshot.playing } }
             LaunchedEffect(activeTrackUri) {
                 currentLyricsOffsetMs = if (activeTrackUri.isNotEmpty()) {
                     prefs.getLong("lyrics_offset_$activeTrackUri", 0L).coerceIn(-5000L, 5000L)
@@ -315,9 +337,9 @@ class MainActivity : ComponentActivity() {
             }
 
             // Record listening history once a track plays continuously for 15 seconds.
-            LaunchedEffect(activeTrackUri, snapshot.playing) {
+            LaunchedEffect(activeTrackUri, isSnapshotPlaying) {
                 val track = snapshot.nowPlaying ?: return@LaunchedEffect
-                if (!snapshot.playing || track.uri.isEmpty() || track.uri == lastRecordedUri) return@LaunchedEffect
+                if (!isSnapshotPlaying || track.uri.isEmpty() || track.uri == lastRecordedUri) return@LaunchedEffect
                 delay(15_000L)
                 lastRecordedUri = track.uri
                 historyEvents = historyStore.record(
@@ -688,6 +710,10 @@ class MainActivity : ComponentActivity() {
             }
 
             fun playTrack(track: TrackItem) {
+                if (!track.playable) {
+                    showToast(getString(R.string.track_unavailable))
+                    return
+                }
                 snapshot = snapshot.copy(
                     hasTrack = true,
                     nowPlaying = track,
@@ -934,10 +960,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val dynamicAccentColor = if (dynamicAccentEnabled && dynamicAccentScope == DynamicAccentScope.WHOLE_APP) {
-                snapshot.nowPlaying?.color
-            } else {
-                null
+            val dynamicAccentColor by remember(dynamicAccentEnabled, dynamicAccentScope) {
+                derivedStateOf {
+                    if (dynamicAccentEnabled && dynamicAccentScope == DynamicAccentScope.WHOLE_APP) {
+                        snapshot.nowPlaying?.color
+                    } else {
+                        null
+                    }
+                }
             }
             val activeGalleryTheme = findGalleryTheme(selectedGalleryId)
             val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
@@ -970,13 +1000,16 @@ class MainActivity : ComponentActivity() {
                     val bgBackdropState = rememberLiquidBackdropState()
                     val backdropState = rememberLiquidBackdropState()
                     val rootSceneBackdrop = rememberLiquidBackdropState()
+                    val useHardwareGlass = com.mystify.android.ui.components.shouldUseHardwareGlassShader(
+                        android.os.Build.VERSION.SDK_INT,
+                        glassQuality,
+                    )
                     val anyModalOpen = rootOverlayHost.hasActiveOverlay ||
                         (showUpdateSheet && updateOffer != null) ||
                         showWhatsNewModal ||
                         activeMenu != null ||
                         trackForPlaylistSheet != null ||
                         showCreatePlaylistDialog
-                    val modalBlur = if (anyModalOpen && !reduceMotion) 10.dp else 0.dp
 
                     CompositionLocalProvider(
                         LocalBackgroundBackdrop provides bgBackdropState,
@@ -986,15 +1019,20 @@ class MainActivity : ComponentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier)
-                            .liquidBackdropSource(rootSceneBackdrop),
+                            .liquidBackdropSource(
+                                state = rootSceneBackdrop,
+                                enabled = anyModalOpen && useHardwareGlass,
+                            ),
                     ) {
                         // Dedicated empty sibling backdrop layer so in-content glass cards
                         // NEVER record their own ancestor GraphicsLayer (prevents Account crash).
                         MystifyBackground(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .liquidBackdropSource(bgBackdropState),
+                                .liquidBackdropSource(
+                                    state = bgBackdropState,
+                                    enabled = useHardwareGlass,
+                                ),
                         ) {}
 
                         BoxWithConstraints(
@@ -1006,9 +1044,9 @@ class MainActivity : ComponentActivity() {
                             val useRail = widthClass != WindowWidthClass.COMPACT
                             val useTwoPane = widthClass == WindowWidthClass.EXPANDED
                             val bottomSpace = when {
-                                useRail && snapshot.hasTrack && !useTwoPane -> 94.dp
+                                useRail && hasTrack && !useTwoPane -> 94.dp
                                 useRail -> 28.dp
-                                snapshot.hasTrack -> 158.dp
+                                hasTrack -> 158.dp
                                 else -> 88.dp
                             }
 
@@ -1037,9 +1075,12 @@ class MainActivity : ComponentActivity() {
                                     .onGloballyPositioned { coords ->
                                         contentLayerOffset.value = coords.positionInWindow()
                                     }
-                                    .liquidBackdropSource(backdropState)
+                                    .liquidBackdropSource(
+                                        state = backdropState,
+                                        enabled = useHardwareGlass,
+                                    )
                                     .drawBehind {
-                                        if (bgBackdropState.isReady) {
+                                        if (useHardwareGlass && bgBackdropState.isReady) {
                                             val pos = contentLayerOffset.value
                                             val dx = bgBackdropState.rootOffset.x - pos.x
                                             val dy = bgBackdropState.rootOffset.y - pos.y
@@ -1055,10 +1096,13 @@ class MainActivity : ComponentActivity() {
                                 transitionSpec = {
                                     if (reduceMotion) {
                                         EnterTransition.None togetherWith ExitTransition.None
+                                    } else if (glassQuality != GlassQuality.HIGH) {
+                                        fadeIn(animationSpec = tween(130)) togetherWith
+                                            fadeOut(animationSpec = tween(100))
                                     } else {
-                                        (fadeIn(animationSpec = tween(180)) +
-                                            slideInVertically(animationSpec = tween(180)) { it / 28 }) togetherWith
-                                            fadeOut(animationSpec = tween(120))
+                                        (fadeIn(animationSpec = tween(160)) +
+                                            slideInVertically(animationSpec = tween(160)) { it / 32 }) togetherWith
+                                            fadeOut(animationSpec = tween(110))
                                     }
                                 },
                                 label = "mainNavTransition",
@@ -1477,7 +1521,7 @@ class MainActivity : ComponentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 UndoBanner(pending = pendingUndo)
-                                if (snapshot.hasTrack && !useTwoPane) {
+                                if (hasTrack && !useTwoPane) {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
                                         onOpenStage = { stageOpen = true },
@@ -1505,7 +1549,7 @@ class MainActivity : ComponentActivity() {
                                 if (useTwoPane) {
                                     ExpandedNowPlayingPane(
                                         snapshot = snapshot,
-                                        onOpenStage = { if (snapshot.hasTrack) stageOpen = true },
+                                        onOpenStage = { if (hasTrack) stageOpen = true },
                                         onPrev = { dispatchPlayerCommand("previous", 0L) },
                                         onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
                                         onNext = { dispatchPlayerCommand("next", 0L) },
@@ -1716,7 +1760,7 @@ class MainActivity : ComponentActivity() {
 
                     // Full-screen Now Playing Stage overlay
                     AnimatedVisibility(
-                        visible = stageOpen && snapshot.hasTrack,
+                        visible = stageOpen && hasTrack,
                         enter = slideInVertically(
                             initialOffsetY = { it },
                             animationSpec = MystifySprings.smooth(),

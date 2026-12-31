@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -52,8 +53,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.LibraryItemData
@@ -73,17 +76,21 @@ fun CatalogCardTile(
 ) {
     val colors = LocalMystifyColors.current
     val look = LocalMystifyLook.current
+    val quality = LocalGlassQuality.current
     val context = LocalContext.current
     val cardWidth = width ?: look.cardWidth
     val imgShape = remember(card.round, card.kind) {
         if (card.round || card.kind == "artist") CircleShape else SquircleShape(12.dp)
     }
-    val imageRequest = remember(card.artUrl, context) {
+    val allowCrossfade = quality == GlassQuality.HIGH
+    val imageRequest = remember(card.artUrl, context, allowCrossfade) {
         card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
                 .size(360, 360)
-                .crossfade(120)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .crossfade(if (allowCrossfade) 120 else 0)
                 .build()
         }
     }
@@ -138,6 +145,8 @@ fun CatalogCardTile(
     }
 }
 
+fun isTrackPlayable(track: TrackItem): Boolean = track.playable
+
 @Composable
 fun TrackRowItem(
     track: TrackItem,
@@ -151,22 +160,45 @@ fun TrackRowItem(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val quality = LocalGlassQuality.current
+    val context = LocalContext.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val playable = isTrackPlayable(track)
+    val rowAlpha = if (playable) 1f else 0.42f
     val rowShape = remember(isGlass) { if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp) }
     val artShape = remember(isGlass) { if (isGlass) SquircleShape(8.dp) else RoundedCornerShape(6.dp) }
+    val artRequest = remember(track.artUrl, context, quality) {
+        track.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(160, 160)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .crossfade(if (quality == GlassQuality.HIGH) 90 else 0)
+                .build()
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(rowShape)
             .background(if (isCurrent) colors.accent.copy(alpha = 0.16f) else Color.Transparent)
-            .liquidPressFeedback(onClick = onClick)
+            .liquidPressFeedback(onClick = {
+                if (playable) {
+                    onClick()
+                } else {
+                    Toast.makeText(context, context.getString(R.string.track_unavailable), Toast.LENGTH_SHORT).show()
+                }
+            })
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (indexNumber != null && !showArtwork) {
             Box(
-                modifier = Modifier.width(26.dp),
+                modifier = Modifier
+                    .width(26.dp)
+                    .graphicsLayer { alpha = rowAlpha },
                 contentAlignment = Alignment.Center,
             ) {
                 if (isCurrent) {
@@ -183,14 +215,15 @@ fun TrackRowItem(
             Box(
                 modifier = Modifier
                     .size(46.dp)
+                    .graphicsLayer { alpha = rowAlpha }
                     .clip(artShape)
                     .background(colors.raised)
                     .mystifyCoverOutline(colors, artShape),
                 contentAlignment = Alignment.Center,
             ) {
-                if (!track.artUrl.isNullOrEmpty()) {
+                if (artRequest != null) {
                     AsyncImage(
-                        model = track.artUrl,
+                        model = artRequest,
                         contentDescription = track.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.size(46.dp),
@@ -205,7 +238,11 @@ fun TrackRowItem(
             }
         }
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { alpha = rowAlpha },
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -213,7 +250,11 @@ fun TrackRowItem(
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (isCurrent) colors.accent else colors.text,
+                    color = when {
+                        !playable -> colors.muted
+                        isCurrent -> colors.accent
+                        else -> colors.text
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -251,12 +292,14 @@ fun TrackRowItem(
                 text = formatDurationMs(track.durationMs),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.faint,
+                modifier = Modifier.graphicsLayer { alpha = rowAlpha },
             )
         }
 
         Box(
             modifier = Modifier
                 .size(34.dp)
+                .graphicsLayer { alpha = if (playable) 1f else 0.72f }
                 .clip(CircleShape)
                 .liquidPressFeedback(onClick = onMoreClick),
             contentAlignment = Alignment.Center,

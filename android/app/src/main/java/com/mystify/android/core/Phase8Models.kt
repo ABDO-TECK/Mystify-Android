@@ -195,11 +195,12 @@ val BUILT_IN_PLUGINS: List<MystifyPlugin> = listOf(
     MystifyPlugin(
         id = "amoled-pure",
         name = "AMOLED Pure Black",
-        version = "1.0.0",
+        version = "1.1.0",
         author = "Mystify",
-        description = "Replaces dark gradients with true #000000 black for OLED battery savings.",
+        description = "Replaces dark gradients with true #000000 black for OLED battery savings while keeping glass panels translucent.",
+        enabled = true,
         builtIn = true,
-        cssHook = "--bg-top: #000000; --bg-bottom: #000000; --panel: #0A0A0A;",
+        cssHook = "--bg-top: #000000; --bg-bottom: #000000; --panel: rgba(20, 20, 28, 0.36);",
     ),
     MystifyPlugin(
         id = "warm-night",
@@ -207,6 +208,7 @@ val BUILT_IN_PLUGINS: List<MystifyPlugin> = listOf(
         version = "1.0.0",
         author = "Mystify",
         description = "Soft amber accent & glow for comfortable late-night listening.",
+        enabled = false,
         builtIn = true,
         cssHook = "--accent: #FFC27A; --bg-glow: rgba(255, 178, 122, 0.28);",
     ),
@@ -216,6 +218,7 @@ val BUILT_IN_PLUGINS: List<MystifyPlugin> = listOf(
         version = "1.0.0",
         author = "Mystify",
         description = "Crisper bright borders around cards and floating surfaces.",
+        enabled = true,
         builtIn = true,
         cssHook = "--panel-border: rgba(255, 255, 255, 0.28);",
     ),
@@ -225,6 +228,7 @@ val BUILT_IN_PLUGINS: List<MystifyPlugin> = listOf(
         version = "1.0.0",
         author = "Mystify",
         description = "Automatically shifts backdrop glow from morning blue to sunset violet.",
+        enabled = false,
         builtIn = true,
         cssHook = "/* dynamic-time-hook */",
     ),
@@ -263,9 +267,14 @@ class PluginStore(private val file: File) {
         }.getOrDefault(emptyMap())
 
         val builtIns = BUILT_IN_PLUGINS.map { b ->
-            savedMap[b.id]?.let { b.copy(enabled = it.enabled) } ?: b
+            // Always refresh built-in cssHook/name/description/version from code so
+            // fixes like translucent AMOLED panels apply immediately on upgrade.
+            savedMap[b.id]?.let { saved ->
+                b.copy(enabled = saved.enabled)
+            } ?: b
         }
-        val customs = savedMap.values.filter { !it.builtIn }
+        val builtInIds = BUILT_IN_PLUGINS.map { it.id }.toSet()
+        val customs = savedMap.values.filter { !it.builtIn && it.id !in builtInIds }
         return builtIns + customs
     }
 

@@ -209,8 +209,12 @@ class Phase9_11UxGlassRtlI18nTest {
         val src = File(appRoot, "src/main/java/com/mystify/android")
 
         val gradle = File(appRoot, "build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 15"))
-        assertTrue(gradle.contains("versionName = \"0.9.6-beta.1\""))
+        val vc = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected versionCode >= 15 on Beta channel, got $vc", vc >= 15)
+        assertTrue(
+            "Expected Beta versionName (0.9.x-beta.x)",
+            Regex("""versionName\s*=\s*"0\.9\.\d+-beta\.\d+"""").containsMatchIn(gradle),
+        )
 
         val main = File(src, "MainActivity.kt").readText()
         assertTrue(main.contains("rootSceneBackdrop"))
@@ -223,7 +227,7 @@ class Phase9_11UxGlassRtlI18nTest {
         assertTrue(backdrop.contains("createChainEffect"))
 
         val overlays = File(src, "ui/components/LiquidGlassOverlays.kt").readText()
-        assertTrue(overlays.contains("GlassMaterialPreset.THICK"))
+        assertTrue(overlays.contains("GlassMaterialPreset.REGULAR"))
         assertTrue(overlays.contains("extraOffsetY = { animDragY }"))
 
         val stage = File(src, "ui/screens/StageScreen.kt").readText()

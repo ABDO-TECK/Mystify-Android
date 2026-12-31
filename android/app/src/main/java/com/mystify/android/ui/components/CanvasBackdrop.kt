@@ -59,20 +59,26 @@ fun CanvasBackdrop(
             }
         }
 
-        // Legibility scrim: stronger behind lyrics/queue text than behind the cover card.
-        val topAlpha = if (dimExtra) 0.72f else 0.50f
-        val midAlpha = if (dimExtra) 0.64f else 0.38f
-        val bottomAlpha = if (dimExtra) 0.88f else 0.78f
+        // Cinema-grade legibility scrim: open and vivid during full-screen video,
+        // richer behind lyrics/queue text.
+        val scrimBrush = if (dimExtra) {
+            Brush.verticalGradient(
+                0.0f to Color.Black.copy(alpha = 0.72f),
+                0.45f to Color.Black.copy(alpha = 0.64f),
+                1.0f to Color.Black.copy(alpha = 0.88f),
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Black.copy(alpha = 0.28f),
+                0.22f to Color.Black.copy(alpha = 0.04f),
+                0.56f to Color.Black.copy(alpha = 0.10f),
+                1.0f to Color.Black.copy(alpha = 0.78f),
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Black.copy(alpha = topAlpha),
-                        0.45f to Color.Black.copy(alpha = midAlpha),
-                        1.0f to Color.Black.copy(alpha = bottomAlpha),
-                    )
-                )
+                .background(scrimBrush)
         )
     }
 }

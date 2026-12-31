@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">Download aggiornamento…</string>
     <string name="p9_update_stage_apply">Preparazione aggiornamento…</string>
     <string name="p9_update_stage_full">Download aggiornamento completo…</string>
+    <string name="track_unavailable">Questo brano non è al momento disponibile</string>
+    <string name="queue_loading_next">Caricamento dei prossimi brani…</string>
+    <string name="wn_097_queue_title">Coda «In arrivo» affidabile</string>
+    <string name="wn_097_queue_desc">I brani successivi restano pronti dopo il riavvio, con riproduzione singola e su dispositivi remoti.</string>
+    <string name="wn_097_canvas_title">Video a schermo intero e colori dinamici</string>
+    <string name="wn_097_canvas_desc">Video senza copertina al centro, ritorno animato della cover e sfondi sfumati ispirati a ogni brano.</string>
+    <string name="wn_097_perf_title">Home più fluida e fogli in vetro</string>
+    <string name="wn_097_perf_desc">Scorrimento ottimizzato sui dispositivi leggeri, menu traslucidi più nitidi e nuovi preset Midnight AMOLED.</string>
+    <string name="wn_097_lyrics_title">Testi migliorati e barre stabili</string>
+    <string name="wn_097_lyrics_desc">Effetto luce parola per parola con rilievo e bagliore, più visualizzatore audio sempre attivo.</string>
+    <string name="wn_097_polish_title">Brani non disponibili attenuati</string>
+    <string name="wn_097_polish_desc">I brani non riproducibili sono attenuati chiaramente per mantenere ordinate le playlist.</string>
 </resources>

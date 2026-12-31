@@ -506,4 +506,16 @@
     <string name="p9_update_stage_download">正在下载更新…</string>
     <string name="p9_update_stage_apply">正在准备更新…</string>
     <string name="p9_update_stage_full">正在下载完整更新…</string>
+    <string name="track_unavailable">此歌曲目前无法播放</string>
+    <string name="queue_loading_next">正在加载接下来的歌曲…</string>
+    <string name="wn_097_queue_title">可靠的「接下来播放」队列</string>
+    <string name="wn_097_queue_desc">重启后、单曲播放时以及远程设备上，接下来的歌曲都能稳定显示。</string>
+    <string name="wn_097_canvas_title">全屏歌曲视频与动态配色背景</string>
+    <string name="wn_097_canvas_desc">播放视频时自动隐藏中央封面，关闭后封面弹性回归并展示随封面变化的渐变背景。</string>
+    <string name="wn_097_perf_title">更流畅的首页与通透玻璃菜单</string>
+    <string name="wn_097_perf_desc">优化低配设备滚动流畅度，修复半透明选项菜单质感，并启用全新 Midnight AMOLED 默认主题。</string>
+    <string name="wn_097_lyrics_title">升级歌词动效与稳定频谱</string>
+    <string name="wn_097_lyrics_desc">支持逐词光扫、上浮与发光效果，并修复播放时音频频谱停止的问题。</string>
+    <string name="wn_097_polish_title">不可播放歌曲变暗提示</string>
+    <string name="wn_097_polish_desc">无法播放的歌曲会清晰变暗显示，让歌单和搜索结果一目了然。</string>
 </resources>

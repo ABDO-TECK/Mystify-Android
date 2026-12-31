@@ -506,4 +506,16 @@
     <string name="p9_update_stage_download">Güncelleme indiriliyor…</string>
     <string name="p9_update_stage_apply">Güncelleme hazırlanıyor…</string>
     <string name="p9_update_stage_full">Tam güncelleme indiriliyor…</string>
+    <string name="track_unavailable">Bu parça şu anda kullanılamıyor</string>
+    <string name="queue_loading_next">Sıradaki parçalar yükleniyor…</string>
+    <string name="wn_097_queue_title">Güvenilir «Sıradaki» Kuyruğu</string>
+    <string name="wn_097_queue_desc">Yeniden başlatma sonrası, tek parça çalarken ve uzak cihazlarda sıradaki şarkılar hazır kalır.</string>
+    <string name="wn_097_canvas_title">Tam Ekran Video ve Dinamik Renkler</string>
+    <string name="wn_097_canvas_desc">Ortada kapak olmadan tam ekran video, animasyonlu kapak dönüşü ve her şarkıya özel degrade arka plan.</string>
+    <string name="wn_097_perf_title">Daha Akıcı Ana Ekran ve Şeffaf Cam</string>
+    <string name="wn_097_perf_desc">Düşük donanımlı telefonlarda daha akıcı kaydırma, daha net yarı saydam menüler ve yeni Midnight AMOLED varsayılanları.</string>
+    <string name="wn_097_lyrics_title">Gelişmiş Şarkı Sözleri ve Sabit Çubuklar</string>
+    <string name="wn_097_lyrics_desc">Kelime kelime ışık geçişi, yükselme ve parıltı ile kesintisiz ses görselleştirici.</string>
+    <string name="wn_097_polish_title">Kullanılamayan Parçaları Soluklaştırma</string>
+    <string name="wn_097_polish_desc">Çalınamayan şarkılar listelerinizde ve aramada net biçimde soluk gösterilir.</string>
 </resources>

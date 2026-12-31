@@ -4,8 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -73,15 +71,8 @@ fun SpectrumVisualizer(
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
     val barCount = 32
-    val peaks = remember { mutableStateListOf<Float>().apply { repeat(barCount) { add(0f) } } }
-
-    LaunchedEffect(bars, isPlaying) {
-        for (i in 0 until barCount) {
-            val v = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
-            val prev = peaks[i]
-            peaks[i] = if (v >= prev) v else (prev - 0.035f).coerceAtLeast(v)
-        }
-    }
+    val peakState = remember { FloatArray(barCount) }
+    val lastPeakNs = remember { longArrayOf(0L) }
 
     val stops = paletteColors(palette, colors.accent, skin == MystifySkin.MYSTIFY_FLAT)
     val alphaScale = if (isPlaying) 1f else 0.28f
@@ -91,6 +82,18 @@ fun SpectrumVisualizer(
             .fillMaxWidth()
             .height(height),
     ) {
+        val nowNs = System.nanoTime()
+        val prevNs = lastPeakNs[0]
+        val dtSec = if (prevNs == 0L) 0.042f else ((nowNs - prevNs) / 1_000_000_000f).coerceIn(0.008f, 0.25f)
+        lastPeakNs[0] = nowNs
+        val drop = dtSec * 0.85f
+        for (i in 0 until barCount) {
+            val raw = bars.getOrNull(i) ?: 0f
+            val v = if (isPlaying && raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
+            val prev = peakState[i]
+            peakState[i] = if (v >= prev) v else (prev - drop).coerceAtLeast(v)
+        }
+
         val w = size.width
         val h = size.height
         val horizontalBrush = Brush.horizontalGradient(
@@ -111,7 +114,8 @@ fun SpectrumVisualizer(
                 val bottomColor = stops.first()
 
                 for (i in 0 until barCount) {
-                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val sample = bars.getOrNull(i) ?: 0f
+                    val raw = if (isPlaying && sample.isFinite()) sample.coerceIn(0f, 1f) else 0f
                     val barHeight = (minBarHeight + raw * (maxBarHeight - minBarHeight)).coerceAtMost(maxBarHeight)
                     val x = i * (barWidth + gap)
                     val y = h - barHeight
@@ -138,7 +142,7 @@ fun SpectrumVisualizer(
                         cornerRadius = radius,
                     )
 
-                    val peak = peaks.getOrElse(i) { 0f }
+                    val peak = peakState[i]
                     if (isPlaying && peak > 0.06f) {
                         val peakY = (h - (minBarHeight + peak * (maxBarHeight - minBarHeight))).coerceIn(0f, h - 2.dp.toPx())
                         drawRoundRect(
@@ -157,7 +161,8 @@ fun SpectrumVisualizer(
                 val baseline = h - 3.dp.toPx()
                 val maxAmp = (h - 6.dp.toPx()).coerceAtLeast(4f)
                 for (i in 0 until barCount) {
-                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val sample = bars.getOrNull(i) ?: 0f
+                    val raw = if (isPlaying && sample.isFinite()) sample.coerceIn(0f, 1f) else 0f
                     val x = (i.toFloat() / (barCount - 1).coerceAtLeast(1)) * w
                     val y = (baseline - raw * maxAmp).coerceIn(2f, baseline)
                     if (i == 0) {
@@ -165,7 +170,8 @@ fun SpectrumVisualizer(
                         fillPath.moveTo(x, h)
                         fillPath.lineTo(x, y)
                     } else {
-                        val prevRaw = if (isPlaying) (bars.getOrNull(i - 1) ?: 0f).coerceIn(0f, 1f) else 0f
+                        val prevSample = bars.getOrNull(i - 1) ?: 0f
+                        val prevRaw = if (isPlaying && prevSample.isFinite()) prevSample.coerceIn(0f, 1f) else 0f
                         val prevX = ((i - 1).toFloat() / (barCount - 1).coerceAtLeast(1)) * w
                         val prevY = (baseline - prevRaw * maxAmp).coerceIn(2f, baseline)
                         val midX = (prevX + x) * 0.5f
@@ -200,7 +206,8 @@ fun SpectrumVisualizer(
                 val minHalf = 2.dp.toPx()
                 val radius = CornerRadius(barWidth * 0.5f, barWidth * 0.5f)
                 for (i in 0 until barCount) {
-                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val sample = bars.getOrNull(i) ?: 0f
+                    val raw = if (isPlaying && sample.isFinite()) sample.coerceIn(0f, 1f) else 0f
                     val half = (minHalf + raw * (maxHalf - minHalf)).coerceAtMost(maxHalf)
                     val x = i * (barWidth + gap)
                     drawRoundRect(
@@ -225,7 +232,8 @@ fun SpectrumVisualizer(
                 )
                 val strokeW = 2.4.dp.toPx()
                 for (i in 0 until barCount) {
-                    val raw = if (isPlaying) (bars.getOrNull(i) ?: 0f).coerceIn(0f, 1f) else 0f
+                    val sample = bars.getOrNull(i) ?: 0f
+                    val raw = if (isPlaying && sample.isFinite()) sample.coerceIn(0f, 1f) else 0f
                     val angle = (i.toDouble() / barCount.toDouble()) * 2.0 * PI - PI * 0.5
                     val r0 = baseRadius
                     val r1 = baseRadius + 2.dp.toPx() + raw * maxExtra

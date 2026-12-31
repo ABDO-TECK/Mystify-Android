@@ -4352,47 +4352,90 @@ pub async fn load_playlist_art(pf: &Pathfinder, uri: &str) -> Option<ImageSet> {
 /// Resolves the autoplay continuation for `context_uri` after
 /// `recent_track_uri`. Playlist-shaped autoplay contexts are resolved in one
 /// `fetchPlaylist` query; stations fall back to per-track `getTrack` batches.
+/// If Spotify's autoplay context fails or returns empty, gracefully falls back
+/// to the seed track's primary artist top tracks or album tracks so Next Up
+/// never stays completely blank.
 pub async fn load_autoplay(
     sp: &SpClient,
     api: &ApiClient,
     context_uri: &str,
     recent_track_uri: &str,
 ) -> Result<Vec<Track>, SpotifyError> {
-    let ctx = sp.autoplay_context(context_uri, recent_track_uri).await?;
-    let base = ctx.uri.split('?').next().unwrap_or("");
-    let mut resolved: std::collections::HashMap<String, Track> = std::collections::HashMap::new();
-    if base.starts_with("spotify:playlist:") {
+    let mut out = Vec::new();
+    let mut primary_err: Option<SpotifyError> = None;
+
+    match sp.autoplay_context(context_uri, recent_track_uri).await {
+        Ok(ctx) => {
+            let base = ctx.uri.split('?').next().unwrap_or("");
+            let mut resolved: std::collections::HashMap<String, Track> = std::collections::HashMap::new();
+            if base.starts_with("spotify:playlist:") {
+                let pf = Pathfinder::new(api.clone());
+                if let Ok((page, _)) = fetch_graphql_playlist_page(&pf, base).await {
+                    for t in page.tracks {
+                        resolved.entry(t.uri.clone()).or_insert(t);
+                    }
+                }
+            }
+            let missing: Vec<String> = ctx
+                .tracks
+                .iter()
+                .filter(|u| !resolved.contains_key(*u))
+                .cloned()
+                .collect();
+            if !missing.is_empty() {
+                for t in load_tracks(api, &missing).await {
+                    resolved.insert(t.uri.clone(), t);
+                }
+            }
+            out.reserve(ctx.tracks.len());
+            for uri in &ctx.tracks {
+                if let Some(t) = resolved.remove(uri) {
+                    if t.playable && t.uri != recent_track_uri {
+                        out.push(t);
+                    }
+                }
+            }
+        }
+        Err(err) => {
+            primary_err = Some(err);
+        }
+    }
+
+    if out.is_empty() && recent_track_uri.starts_with("spotify:track:") {
         let pf = Pathfinder::new(api.clone());
-        if let Ok((page, _)) = fetch_graphql_playlist_page(&pf, base).await {
-            for t in page.tracks {
-                resolved.entry(t.uri.clone()).or_insert(t);
+        if let Ok(seed) = load_track(&pf, recent_track_uri).await {
+            let mut seen = std::collections::HashSet::new();
+            seen.insert(recent_track_uri.to_string());
+
+            if let Some(artist) = seed.artists.first().filter(|a| a.uri.starts_with("spotify:artist:")) {
+                if let Ok(page) = load_artist(&pf, &artist.uri).await {
+                    for t in page.top_tracks {
+                        if t.playable && seen.insert(t.uri.clone()) {
+                            out.push(t);
+                        }
+                    }
+                }
+            }
+
+            if out.len() < 5 {
+                if let Some(album) = seed.album.as_ref().filter(|a| a.uri.starts_with("spotify:album:")) {
+                    if let Ok(page) = load_album(&pf, &album.uri).await {
+                        for t in page.tracks {
+                            if t.playable && seen.insert(t.uri.clone()) {
+                                out.push(t);
+                            }
+                        }
+                    }
+                }
             }
         }
     }
-    let missing: Vec<String> = ctx
-        .tracks
-        .iter()
-        .filter(|u| !resolved.contains_key(*u))
-        .cloned()
-        .collect();
-    if !missing.is_empty() {
-        for t in load_tracks(api, &missing).await {
-            resolved.insert(t.uri.clone(), t);
-        }
-    }
-    let mut out = Vec::with_capacity(ctx.tracks.len());
-    for uri in &ctx.tracks {
-        if let Some(t) = resolved.remove(uri) {
-            if t.playable {
-                out.push(t);
-            }
-        }
-    }
+
     if out.is_empty() {
-        return Err(SpotifyError::Status {
+        return Err(primary_err.unwrap_or_else(|| SpotifyError::Status {
             status: 200,
             body: "autoplay context had no playable tracks".into(),
-        });
+        }));
     }
     Ok(out)
 }

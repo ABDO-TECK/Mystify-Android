@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">جارٍ تنزيل التحديث…</string>
     <string name="p9_update_stage_apply">جارٍ تجهيز التحديث…</string>
     <string name="p9_update_stage_full">جارٍ تنزيل التحديث الكامل…</string>
+    <string name="track_unavailable">هذه الأغنية غير متاحة للتشغيل حالياً</string>
+    <string name="queue_loading_next">جارٍ تحضير الأغاني التالية…</string>
+    <string name="wn_097_queue_title">قائمة «التالي» جاهزة دائماً</string>
+    <string name="wn_097_queue_desc">تظهر الأغاني القادمة الآن باستمرار بعد إعادة التشغيل أو تشغيل أغنية منفردة أو على الأجهزة المتصلة.</string>
+    <string name="wn_097_canvas_title">فيديو كامل الشاشة وخلفيات متدرجة</string>
+    <string name="wn_097_canvas_desc">شاهد فيديو الأغنية بملء الشاشة مع عودة انسيابية للغلاف، وألوان متدرجة مستوحاة من كل أغنية عند إغلاق الفيديو.</string>
+    <string name="wn_097_perf_title">سلاسة أكبر وزجاج شفاف أنيق</string>
+    <string name="wn_097_perf_desc">تحسين أداء التمرير على الأجهزة الضعيفة، وإصلاح شفافية قوائم الخيارات المنزلقة، وإعدادات افتراضية جديدة بسمة Midnight.</string>
+    <string name="wn_097_lyrics_title">أنيميشن كلمات متطور وثبات الأعمدة</string>
+    <string name="wn_097_lyrics_desc">إضاءة متدرجة كلمة بكلمة مع ارتفاع وتوهج انسيابي مع الحفاظ على ترابط الحروف العربية، وأعمدة صوت ثابتة لا تتوقف.</string>
+    <string name="wn_097_polish_title">تعتيم الأغاني غير المتاحة</string>
+    <string name="wn_097_polish_desc">تظهر الأغاني غير القابلة للتشغيل معتمة بوضوح لتسهيل التصفح داخل القوائم والبحث.</string>
 </resources>

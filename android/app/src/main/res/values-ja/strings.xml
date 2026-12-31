@@ -506,4 +506,16 @@
     <string name="p9_update_stage_download">アップデートをダウンロード中…</string>
     <string name="p9_update_stage_apply">アップデートを準備中…</string>
     <string name="p9_update_stage_full">フルアップデートをダウンロード中…</string>
+    <string name="track_unavailable">この曲は現在再生できません</string>
+    <string name="queue_loading_next">次の曲を読み込み中…</string>
+    <string name="wn_097_queue_title">安定した「次に再生」キュー</string>
+    <string name="wn_097_queue_desc">再起動後や単曲再生時、リモート機器でも次の曲が確実に表示されます。</string>
+    <string name="wn_097_canvas_title">全画面ビデオと連動グラデーション</string>
+    <string name="wn_097_canvas_desc">中央ジャケットなしで映像を全画面表示し、オフ時はジャケットが滑らかに戻り背景も色付きます。</string>
+    <string name="wn_097_perf_title">軽快なホームと透明ガラスメニュー</string>
+    <string name="wn_097_perf_desc">軽量端末でのスクロールを改善し、透過メニューをより美しく、Midnight AMOLED を標準設定にしました。</string>
+    <string name="wn_097_lyrics_title">進化した歌詞アニメと安定した波形</string>
+    <string name="wn_097_lyrics_desc">単語ごとの光のスイープと浮き上がり演出に加え、再生中の波形が止まらないよう改善しました。</string>
+    <string name="wn_097_polish_title">再生不可トラックのグレー表示</string>
+    <string name="wn_097_polish_desc">再生できない曲を分かりやすく薄く表示し、リストや検索を見やすくしました。</string>
 </resources>

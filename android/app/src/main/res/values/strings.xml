@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">Downloading update…</string>
     <string name="p9_update_stage_apply">Preparing update…</string>
     <string name="p9_update_stage_full">Downloading full update…</string>
+    <string name="track_unavailable">This track is currently unavailable</string>
+    <string name="queue_loading_next">Loading upcoming tracks…</string>
+    <string name="wn_097_queue_title">Reliable Next Up Queue</string>
+    <string name="wn_097_queue_desc">Upcoming tracks now stay ready after restarts, single-track plays, and remote devices.</string>
+    <string name="wn_097_canvas_title">Full-Screen Song Videos &amp; Dynamic Colors</string>
+    <string name="wn_097_canvas_desc">Enjoy full-bleed videos with animated cover return, plus rich cover-inspired backgrounds when video is off.</string>
+    <string name="wn_097_perf_title">Smoother Home &amp; Frosted Glass Sheets</string>
+    <string name="wn_097_perf_desc">Optimized scrolling on lighter phones, clearer translucent option menus, and refined Midnight AMOLED defaults.</string>
+    <string name="wn_097_lyrics_title">Upgraded Lyrics &amp; Steady Visualizer</string>
+    <string name="wn_097_lyrics_desc">Smooth word-by-word light sweep with lift and glow, plus uninterrupted audio bars during playback.</string>
+    <string name="wn_097_polish_title">Clear Unavailable Tracks</string>
+    <string name="wn_097_polish_desc">Songs that cannot be played are now neatly dimmed so your lists and queue stay easy to read.</string>
 </resources>

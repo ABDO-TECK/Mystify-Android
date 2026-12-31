@@ -414,6 +414,19 @@ impl ConnectPublisher {
 
 // --- Live shared snapshot exposed to JNI / CastConnectBridge ---
 
+#[derive(Clone, Debug, Default)]
+pub struct RemoteUpcomingTrack {
+    pub uri: String,
+    pub title: String,
+    pub artists: String,
+    pub album: String,
+    pub album_uri: String,
+    pub artist_uri: String,
+    pub art_url: Option<String>,
+    pub duration_ms: u64,
+    pub from_queue: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct RemotePlaybackSnapshot {
     pub active_device_id: String,
@@ -438,6 +451,7 @@ pub struct RemotePlaybackSnapshot {
     pub duration_ms: u64,
     pub shuffle: bool,
     pub repeat: RepeatMode,
+    pub upcoming: Vec<RemoteUpcomingTrack>,
 }
 
 impl Default for RemotePlaybackSnapshot {
@@ -465,6 +479,7 @@ impl Default for RemotePlaybackSnapshot {
             duration_ms: 0,
             shuffle: false,
             repeat: RepeatMode::Off,
+            upcoming: Vec::new(),
         }
     }
 }
@@ -491,6 +506,29 @@ impl RemotePlaybackSnapshot {
     }
 }
 
+fn extract_metadata_artists(meta: &BTreeMap<String, String>) -> String {
+    let mut artist_list = Vec::new();
+    if let Some(a) = meta.get("artist_name").filter(|s| !s.trim().is_empty()) {
+        artist_list.push(a.trim().to_string());
+    }
+    for idx in 1..=6 {
+        let key = format!("artist_name:{idx}");
+        if let Some(a) = meta.get(&key).filter(|s| !s.trim().is_empty()) {
+            let trimmed = a.trim();
+            if !artist_list.iter().any(|x| x == trimmed) {
+                artist_list.push(trimmed.to_string());
+            }
+        }
+    }
+    artist_list.join(", ")
+}
+
+fn extract_metadata_art(meta: &BTreeMap<String, String>) -> Option<String> {
+    ["image_xlarge_url", "image_large_url", "image_url", "image_small_url"]
+        .iter()
+        .find_map(|k| meta.get(*k).and_then(|v| spotify_image_uri_to_https(v)))
+}
+
 pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<RemotePlaybackSnapshot> {
     if cluster.active_device_id.is_empty() || cluster.active_device_id == local_id {
         return None;
@@ -503,20 +541,7 @@ pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<Remo
     }
 
     let title = tr.metadata.get("title").cloned().unwrap_or_default();
-    let mut artist_list = Vec::new();
-    if let Some(a) = tr.metadata.get("artist_name").filter(|s| !s.trim().is_empty()) {
-        artist_list.push(a.trim().to_string());
-    }
-    for idx in 1..=6 {
-        let key = format!("artist_name:{idx}");
-        if let Some(a) = tr.metadata.get(&key).filter(|s| !s.trim().is_empty()) {
-            let trimmed = a.trim();
-            if !artist_list.iter().any(|x| x == trimmed) {
-                artist_list.push(trimmed.to_string());
-            }
-        }
-    }
-    let artists = artist_list.join(", ");
+    let artists = extract_metadata_artists(&tr.metadata);
     let album = tr.metadata.get("album_title").cloned().unwrap_or_default();
     let album_uri = if !tr.album_uri.is_empty() {
         tr.album_uri.clone()
@@ -528,9 +553,48 @@ pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<Remo
     } else {
         tr.metadata.get("artist_uri").cloned().unwrap_or_default()
     };
-    let art_url = ["image_xlarge_url", "image_large_url", "image_url", "image_small_url"]
+    let art_url = extract_metadata_art(&tr.metadata);
+    let upcoming: Vec<RemoteUpcomingTrack> = ps
+        .next_tracks
         .iter()
-        .find_map(|k| tr.metadata.get(*k).and_then(|v| spotify_image_uri_to_https(v)));
+        .filter(|nt| {
+            let u = nt.uri.trim();
+            !u.is_empty() && u != "spotify:delimiter"
+        })
+        .take(40)
+        .map(|nt| {
+            let u = nt.uri.trim().to_string();
+            let t_title = nt.metadata.get("title").cloned().unwrap_or_default();
+            let t_artists = extract_metadata_artists(&nt.metadata);
+            let t_album = nt.metadata.get("album_title").cloned().unwrap_or_default();
+            let t_album_uri = if !nt.album_uri.is_empty() {
+                nt.album_uri.clone()
+            } else {
+                nt.metadata.get("album_uri").cloned().unwrap_or_default()
+            };
+            let t_artist_uri = if !nt.artist_uri.is_empty() {
+                nt.artist_uri.clone()
+            } else {
+                nt.metadata.get("artist_uri").cloned().unwrap_or_default()
+            };
+            let t_dur = nt
+                .metadata
+                .get("duration")
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            RemoteUpcomingTrack {
+                uri: u,
+                title: t_title,
+                artists: t_artists,
+                album: t_album,
+                album_uri: t_album_uri,
+                artist_uri: t_artist_uri,
+                art_url: extract_metadata_art(&nt.metadata),
+                duration_ms: t_dur,
+                from_queue: nt.provider == "queue",
+            }
+        })
+        .collect();
     let duration_ms = if ps.duration > 0 {
         ps.duration as u64
     } else {
@@ -599,6 +663,7 @@ pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<Remo
         duration_ms,
         shuffle: ps.options.shuffling_context,
         repeat,
+        upcoming,
     })
 }
 
@@ -1239,6 +1304,9 @@ fn publish_live(
                 if rp.duration_ms == 0 {
                     rp.duration_ms = prev.duration_ms;
                 }
+                if rp.upcoming.is_empty() && !prev.upcoming.is_empty() {
+                    rp.upcoming = prev.upcoming.clone();
+                }
             }
             guard.remote_playback = Some(rp);
         } else if guard
@@ -1643,6 +1711,12 @@ mod tests {
             },
         );
 
+        let mut next_meta = BTreeMap::new();
+        next_meta.insert("title".into(), "Supermassive Black Hole".into());
+        next_meta.insert("artist_name".into(), "Muse".into());
+        next_meta.insert("duration".into(), "209000".into());
+        next_meta.insert("image_url".into(), "spotify:image:ab67616d0000b273beef".into());
+
         let cluster = Cluster {
             active_device_id: "desktop-pc".into(),
             devices,
@@ -1654,6 +1728,18 @@ mod tests {
                     metadata: meta,
                     ..Default::default()
                 }),
+                next_tracks: vec![
+                    ProvidedTrack {
+                        uri: "spotify:delimiter".into(),
+                        ..Default::default()
+                    },
+                    ProvidedTrack {
+                        uri: "spotify:track:7ouMYWpwJ422jRcDASZB7P".into(),
+                        provider: "queue".into(),
+                        metadata: next_meta,
+                        ..Default::default()
+                    },
+                ],
                 playback_speed: 1.0,
                 position_as_of_timestamp: 30_000,
                 duration: 240_000,
@@ -1677,6 +1763,9 @@ mod tests {
         assert_eq!(rp.volume_percent, 50);
         assert!(rp.shuffle);
         assert_eq!(rp.repeat, RepeatMode::Track);
+        assert_eq!(rp.upcoming.len(), 1);
+        assert_eq!(rp.upcoming[0].title, "Supermassive Black Hole");
+        assert!(rp.upcoming[0].from_queue);
         assert_eq!(rp.interpolated_position_ms(115_000), 45_000);
         assert_eq!(rp.interpolated_position_ms(9_999_999), 240_000);
 

@@ -1,10 +1,19 @@
 package com.mystify.android.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import android.os.PowerManager
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,9 +77,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import kotlin.math.sin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -135,6 +151,147 @@ private enum class StageView {
     QUEUE,
 }
 
+data class StageCoverBackdropPalette(
+    val top: Color,
+    val mid: Color,
+    val bottom: Color,
+    val primaryOrb: Color,
+    val secondaryOrb: Color,
+)
+
+/**
+ * Pure helper deriving an elegant multi-stop gradient and two ambient orbs from the
+ * active track's cover RGB (or fallback theme accent when absent).
+ */
+fun deriveStageCoverPalette(
+    coverRgb: Int?,
+    fallbackAccent: Color,
+    bgTop: Color,
+    bgBottom: Color,
+    isLight: Boolean,
+): StageCoverBackdropPalette {
+    val baseArgb = coverRgb ?: fallbackAccent.toArgb()
+    val r = ((baseArgb ushr 16) and 0xFF) / 255f
+    val g = ((baseArgb ushr 8) and 0xFF) / 255f
+    val b = (baseArgb and 0xFF) / 255f
+    val maxC = maxOf(r, g, b)
+    val minC = minOf(r, g, b)
+    val delta = maxC - minC
+    val hue = when {
+        delta <= 1e-5f -> 220f
+        maxC == r -> 60f * (((g - b) / delta) % 6f)
+        maxC == g -> 60f * (((b - r) / delta) + 2f)
+        else -> 60f * (((r - g) / delta) + 4f)
+    }.let { if (it < 0f) it + 360f else it }
+    val rawSat = if (maxC <= 1e-5f) 0f else delta / maxC
+    val sat = if (coverRgb == null) rawSat.coerceIn(0.28f, 0.72f) else rawSat.coerceIn(0.32f, 0.78f)
+    val shiftedHueA = (hue + 28f) % 360f
+    val shiftedHueB = (hue + 325f) % 360f
+
+    fun hsvToColor(hDeg: Float, s: Float, v: Float, alpha: Float = 1f): Color {
+        val hh = ((hDeg % 360f) + 360f) % 360f
+        val ss = s.coerceIn(0f, 1f)
+        val vv = v.coerceIn(0f, 1f)
+        val c = vv * ss
+        val x = c * (1f - kotlin.math.abs(((hh / 60f) % 2f) - 1f))
+        val m = vv - c
+        val (rr, gg, bb) = when {
+            hh < 60f -> Triple(c, x, 0f)
+            hh < 120f -> Triple(x, c, 0f)
+            hh < 180f -> Triple(0f, c, x)
+            hh < 240f -> Triple(0f, x, c)
+            hh < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+        return Color(
+            red = (rr + m).coerceIn(0f, 1f),
+            green = (gg + m).coerceIn(0f, 1f),
+            blue = (bb + m).coerceIn(0f, 1f),
+            alpha = alpha.coerceIn(0f, 1f),
+        )
+    }
+
+    return if (isLight) {
+        val topTint = hsvToColor(hue, sat * 0.42f, 0.94f)
+        val midTint = hsvToColor(shiftedHueA, sat * 0.28f, 0.96f)
+        StageCoverBackdropPalette(
+            top = lerp(bgTop, topTint, 0.58f),
+            mid = lerp(bgTop, midTint, 0.42f),
+            bottom = lerp(bgBottom, topTint, 0.22f),
+            primaryOrb = hsvToColor(hue, sat * 0.65f, 0.92f, 0.34f),
+            secondaryOrb = hsvToColor(shiftedHueB, sat * 0.55f, 0.94f, 0.24f),
+        )
+    } else {
+        val topColor = lerp(bgTop, hsvToColor(hue, sat, 0.34f), 0.78f)
+        val midColor = lerp(bgTop, hsvToColor(shiftedHueA, sat * 0.85f, 0.20f), 0.62f)
+        val bottomColor = lerp(bgBottom, hsvToColor(shiftedHueB, sat * 0.70f, 0.10f), 0.52f)
+        StageCoverBackdropPalette(
+            top = topColor,
+            mid = midColor,
+            bottom = bottomColor,
+            primaryOrb = hsvToColor(hue, sat.coerceAtLeast(0.45f), 0.72f, 0.42f),
+            secondaryOrb = hsvToColor(shiftedHueB, sat.coerceAtLeast(0.40f), 0.64f, 0.28f),
+        )
+    }
+}
+
+private fun synthesizeRemoteSpectrumBars(seedMs: Long, count: Int = 32): List<Float> {
+    val t = seedMs / 1000.0
+    return List(count) { i ->
+        val norm = i.toDouble() / count.coerceAtLeast(1)
+        val bassWeight = 1.0 - norm * 0.48
+        val w1 = 0.5 + 0.5 * sin(t * 3.8 + i * 0.42)
+        val w2 = 0.5 + 0.5 * sin(t * 6.3 - i * 0.27)
+        val w3 = 0.5 + 0.5 * sin(t * 2.1 + i * 0.85)
+        ((w1 * 0.48 + w2 * 0.34 + w3 * 0.18) * bassWeight * 0.78 + 0.08).toFloat().coerceIn(0f, 1f)
+    }
+}
+
+@Composable
+private fun StageCoverBackdrop(
+    palette: StageCoverBackdropPalette,
+    modifier: Modifier = Modifier,
+) {
+    val top by animateColorAsState(palette.top, tween(650), label = "stageTop")
+    val mid by animateColorAsState(palette.mid, tween(650), label = "stageMid")
+    val bottom by animateColorAsState(palette.bottom, tween(650), label = "stageBottom")
+    val orbA by animateColorAsState(palette.primaryOrb, tween(650), label = "stageOrbA")
+    val orbB by animateColorAsState(palette.secondaryOrb, tween(650), label = "stageOrbB")
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val baseBrush = Brush.verticalGradient(
+                    0.0f to top,
+                    0.46f to mid,
+                    1.0f to bottom,
+                )
+                val primaryGlow = Brush.radialGradient(
+                    0.0f to orbA,
+                    0.42f to orbA.copy(alpha = orbA.alpha * 0.42f),
+                    1.0f to Color.Transparent,
+                    center = Offset(w * 0.22f, h * 0.20f),
+                    radius = maxOf(w, h) * 0.78f,
+                )
+                val secondaryGlow = Brush.radialGradient(
+                    0.0f to orbB,
+                    0.45f to orbB.copy(alpha = orbB.alpha * 0.36f),
+                    1.0f to Color.Transparent,
+                    center = Offset(w * 0.82f, h * 0.72f),
+                    radius = maxOf(w, h) * 0.72f,
+                )
+                onDrawBehind {
+                    drawRect(brush = baseBrush)
+                    drawRect(brush = primaryGlow)
+                    drawRect(brush = secondaryGlow)
+                }
+            },
+    )
+}
+
 @Composable
 fun StageScreen(
     snapshot: PlayerSnapshot,
@@ -181,7 +338,8 @@ fun StageScreen(
     val stageBgBackdrop = rememberLiquidBackdropState()
     val stageSceneBackdrop = rememberLiquidBackdropState()
     val stageOverlayHost = rememberLiquidOverlayHostState()
-    val stageModalBlur = if (stageOverlayHost.hasActiveOverlay && !reduceMotion) 10.dp else 0.dp
+    val quality = com.mystify.android.ui.components.LocalGlassQuality.current
+    val useHardwareGlass = com.mystify.android.ui.components.shouldUseHardwareGlassShader(android.os.Build.VERSION.SDK_INT, quality)
 
     var activeView by remember { mutableStateOf(StageView.COVER) }
     var showStageMenu by remember { mutableStateOf(false) }
@@ -208,14 +366,23 @@ fun StageScreen(
     }
 
     // Poll FFT spectrum ONLY while Stage or Audio Studio is open and playing.
-    LaunchedEffect(snapshot.playing, visualizerEnabled, showAudioStudio) {
+    // During Spotify Connect remote playback, synthesize a smooth harmonic wave so bars keep dancing.
+    LaunchedEffect(snapshot.playing, snapshot.remoteActive, visualizerEnabled, showAudioStudio, quality) {
         if (!snapshot.playing || (!visualizerEnabled && !showAudioStudio)) {
             spectrumBars = List(32) { 0f }
             return@LaunchedEffect
         }
+        val pollDelay = if (quality == com.mystify.android.ui.components.GlassQuality.HIGH) 33L else 42L
+        var remoteClockMs = snapshot.positionMs
         while (isActive) {
-            spectrumBars = MystifyNative.sampleSpectrum().bars
-            delay(42L)
+            if (snapshot.remoteActive) {
+                remoteClockMs += pollDelay
+                spectrumBars = synthesizeRemoteSpectrumBars(remoteClockMs)
+            } else {
+                val sampled = MystifyNative.sampleSpectrum().bars
+                spectrumBars = sampled
+            }
+            delay(pollDelay)
         }
     }
 
@@ -541,20 +708,41 @@ fun StageScreen(
             }
         }
 
+        val showVideoBackdrop = canvasEnabled && canvas?.hasCanvas == true
+        val stageCoverPalette = remember(track?.color, colors.accent, colors.bgTop, colors.bgBottom, colors.isLight) {
+            deriveStageCoverPalette(
+                coverRgb = track?.color,
+                fallbackAccent = colors.accent,
+                bgTop = colors.bgTop,
+                bgBottom = colors.bgBottom,
+                isLight = colors.isLight,
+            )
+        }
+
         Box(modifier = Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (stageModalBlur > 0.dp) Modifier.mystifyBackdropBlur(stageModalBlur) else Modifier)
-                    .liquidBackdropSource(stageSceneBackdrop),
+                    .liquidBackdropSource(
+                        state = stageSceneBackdrop,
+                        enabled = stageOverlayHost.hasActiveOverlay && useHardwareGlass,
+                    ),
             ) {
-                // Dedicated non-recursive background layer (gradient + Canvas video)
-                MystifyBackground(
+                // Dedicated non-recursive background layer (cover-inspired gradient OR full-screen Canvas video)
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .liquidBackdropSource(stageBgBackdrop),
+                        .liquidBackdropSource(
+                            state = stageBgBackdrop,
+                            enabled = useHardwareGlass,
+                        ),
                 ) {
-                    if (canvasEnabled && canvas?.hasCanvas == true) {
+                    StageCoverBackdrop(palette = stageCoverPalette)
+                    AnimatedVisibility(
+                        visible = showVideoBackdrop,
+                        enter = fadeIn(tween(320)),
+                        exit = fadeOut(tween(260)),
+                    ) {
                         CanvasBackdrop(
                             canvas = canvas,
                             isPlaying = snapshot.playing,
@@ -762,9 +950,14 @@ fun StageScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = stringResource(R.string.queue_empty),
+                                    text = if (snapshot.hasTrack && (snapshot.audioLoading || snapshot.playing) && !snapshot.remoteActive) {
+                                        stringResource(R.string.queue_loading_next)
+                                    } else {
+                                        stringResource(R.string.queue_empty)
+                                    },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.muted,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         } else {
@@ -775,12 +968,20 @@ fun StageScreen(
                                 items(snapshot.upcoming, key = { "${it.index}-${it.track.uri}" }) { item ->
                                     val queueRowShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
                                     val queueArtShape = if (isGlass) SquircleShape(8.dp) else RoundedCornerShape(8.dp)
+                                    val playable = item.track.playable
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(queueRowShape)
                                             .background(colors.tone(0.05f))
-                                            .liquidPressFeedback(onClick = { onCommand("play_upcoming", item.index.toLong()) })
+                                            .graphicsLayer { alpha = if (playable) 1f else 0.42f }
+                                            .liquidPressFeedback(onClick = {
+                                                if (playable) {
+                                                    onCommand("play_upcoming", item.index.toLong())
+                                                } else {
+                                                    Toast.makeText(context, context.getString(R.string.track_unavailable), Toast.LENGTH_SHORT).show()
+                                                }
+                                            })
                                             .padding(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -812,7 +1013,7 @@ fun StageScreen(
                                             Text(
                                                 item.track.title,
                                                 style = MaterialTheme.typography.bodyLarge,
-                                                color = colors.text,
+                                                color = if (playable) colors.text else colors.muted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -842,48 +1043,62 @@ fun StageScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                        .then(if (!showVideoBackdrop) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = if (showVideoBackdrop) Arrangement.Bottom else Arrangement.Center,
                 ) {
-                    val coverCorner = if (isGlass) 22.dp else 10.dp
-                    val coverShape = when {
-                        coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
-                        coverShapeStyle == CoverShapeStyle.SQUARE -> RoundedCornerShape(0.dp)
-                        isGlass -> SquircleShape(coverCorner)
-                        else -> RoundedCornerShape(coverCorner)
+                    if (showVideoBackdrop) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.84f)
-                            .aspectRatio(1f)
-                            .scale(artworkScale)
-                            .shadow(24.dp, coverShape, ambientColor = Color.Black.copy(alpha = 0.5f))
-                            .clip(coverShape)
-                            .background(colors.raised)
-                            .mystifyCoverOutline(colors, coverShape)
-                            .clickable(enabled = !track?.artUrl.isNullOrEmpty()) {
-                                showArtworkLightbox = true
-                            },
-                        contentAlignment = Alignment.Center,
+                    AnimatedVisibility(
+                        visible = !showVideoBackdrop,
+                        enter = fadeIn(tween(320)) +
+                            scaleIn(initialScale = 0.84f, animationSpec = MystifySprings.bouncy()) +
+                            expandVertically(animationSpec = MystifySprings.smooth()),
+                        exit = fadeOut(tween(240)) +
+                            scaleOut(targetScale = 0.88f, animationSpec = tween(240)) +
+                            shrinkVertically(animationSpec = tween(260)),
                     ) {
-                        if (!track?.artUrl.isNullOrEmpty()) {
-                            AsyncImage(
-                                model = track?.artUrl,
-                                contentDescription = track?.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.mystify_logo),
-                                contentDescription = null,
-                                modifier = Modifier.size(96.dp),
-                            )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val coverCorner = if (isGlass) 22.dp else 10.dp
+                            val coverShape = when {
+                                coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
+                                coverShapeStyle == CoverShapeStyle.SQUARE -> RoundedCornerShape(0.dp)
+                                isGlass -> SquircleShape(coverCorner)
+                                else -> RoundedCornerShape(coverCorner)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.84f)
+                                    .aspectRatio(1f)
+                                    .scale(artworkScale)
+                                    .shadow(24.dp, coverShape, ambientColor = Color.Black.copy(alpha = 0.5f))
+                                    .clip(coverShape)
+                                    .background(colors.raised)
+                                    .mystifyCoverOutline(colors, coverShape)
+                                    .clickable(enabled = !track?.artUrl.isNullOrEmpty()) {
+                                        showArtworkLightbox = true
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (!track?.artUrl.isNullOrEmpty()) {
+                                    AsyncImage(
+                                        model = track?.artUrl,
+                                        contentDescription = track?.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.mystify_logo),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(96.dp),
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(26.dp))
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(26.dp))
 
                     Text(
                         text = track?.title ?: stringResource(R.string.app_name),

@@ -99,6 +99,78 @@ import kotlin.math.sin
 private const val MAX_ESTIMATED_LINE_MS = 5400L
 private const val AUTO_RESUME_DELAY_MS = 3000L
 private const val GAP_MIN_MS = 3000L
+private const val HELD_MIN_MS = 750L
+private const val HELD_PER_LETTER_MS = 90L
+private const val SETTLE_MS = 700f
+private const val RISE_MS = 140f
+
+private fun smoothstep(x: Float): Float {
+    val c = x.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+/**
+ * Pure per-word visual state faithfully ported from upstream Mystify
+ * (`crates/mystify/src/verse.rs` & `sung.rs`).
+ */
+data class UpstreamWordVisual(
+    val fillFraction: Float,
+    val liftFraction: Float,
+    val growScale: Float,
+    val glowAlpha: Float,
+    val isHeldWord: Boolean,
+    val isActive: Boolean,
+)
+
+fun hasArabicOrCursiveScript(text: String): Boolean =
+    text.any { ch ->
+        val code = ch.code
+        code in 0x0600..0x06FF ||
+            code in 0x0750..0x077F ||
+            code in 0x08A0..0x08FF ||
+            code in 0xFB50..0xFDFF ||
+            code in 0xFE70..0xFEFF
+    }
+
+fun computeUpstreamWordVisual(
+    posMs: Long,
+    startMs: Long,
+    endMs: Long,
+    letterCount: Int,
+): UpstreamWordVisual {
+    val safeLetters = letterCount.coerceAtLeast(1)
+    val dur = (endMs - startMs).coerceAtLeast(1L)
+    val isHeld = safeLetters >= 3 && dur >= HELD_MIN_MS && dur >= HELD_PER_LETTER_MS * safeLetters
+    if (posMs < startMs) {
+        return UpstreamWordVisual(
+            fillFraction = 0f,
+            liftFraction = 0f,
+            growScale = 1f,
+            glowAlpha = 0f,
+            isHeldWord = isHeld,
+            isActive = false,
+        )
+    }
+    val rawP = ((posMs - startMs).toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+    val rise = smoothstep(((posMs - startMs).toFloat() / RISE_MS).coerceIn(0f, 1f))
+    val settle = if (posMs <= endMs) {
+        1f
+    } else {
+        1f - smoothstep(((posMs - endMs).toFloat() / SETTLE_MS).coerceIn(0f, 1f))
+    }
+    val up = (rise * settle).coerceIn(0f, 1f)
+    val lift = (if (isHeld) 0.12f else 0.08f) * up
+    val grow = 1f + (if (isHeld) 0.03f else 0.018f) * up
+    val glow = (if (isHeld) 0.80f else 0.50f) * up
+    return UpstreamWordVisual(
+        fillFraction = rawP,
+        liftFraction = lift,
+        growScale = grow,
+        glowAlpha = glow,
+        isHeldWord = isHeld,
+        isActive = posMs < endMs || settle > 0.02f,
+    )
+}
 
 /**
  * Pure monotonic clock helper mirroring upstream `crates/mystify/src/verse.rs::steady`.
@@ -696,6 +768,7 @@ private fun LyricLineRow(
     onLongClick: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val quality = LocalGlassQuality.current
     // Spring matching upstream `Tuning::new(0.42, 0.86)` -> stiffness ≈ 224, damping = 0.86
     val lit by animateFloatAsState(
         targetValue = if (!isSynced || isActive) 1f else 0f,
@@ -712,6 +785,11 @@ private fun LyricLineRow(
     val rowAlpha = lerp(depthAlpha, 1.0f, lit)
     val scale = if (reduceMotion || !isSynced) 1f else 1f + lit * 0.09f
     val liftPx = if (reduceMotion || !isSynced) 0f else -lit * 4f
+    val distantBlur = if (!reduceMotion && isSynced && !isActive && quality == GlassQuality.HIGH && distanceFromActive >= 2) {
+        ((distanceFromActive - 1) * 1.1f).coerceAtMost(3.2f).dp
+    } else {
+        0.dp
+    }
 
     val origin = if (isRtl) TransformOrigin(1f, 0.5f) else TransformOrigin(0f, 0.5f)
     val baseSize = if (line.isBackground) 16.sp else 22.sp
@@ -722,6 +800,7 @@ private fun LyricLineRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (distantBlur > 0.dp) Modifier.mystifyBackdropBlur(distantBlur) else Modifier)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -776,41 +855,137 @@ private fun LyricLineRow(
             val wordSpans = remember(line.words, line.startMs, line.syllables, lineDurationMs) {
                 computeEstimatedWords(line, lineDurationMs)
             }
-            val annotated = buildAnnotatedString {
-                append(line.words)
-                val dimCol = lerp(colors.muted.copy(alpha = 0.55f), colors.text.copy(alpha = 0.45f), lit)
+            val dimCol = lerp(colors.muted.copy(alpha = 0.52f), colors.text.copy(alpha = 0.42f), lit)
+            val lineIsArabic = remember(line.words) { hasArabicOrCursiveScript(line.words) }
+
+            // Upstream Mystify `verse.rs` + `sung.rs`: per-word horizontal light sweep (`Lit::Edge`),
+            // elastic lift/grow/glow, and held-word letter wave for non-cursive scripts.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(if (lineIsArabic) 5.dp else 6.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 wordSpans.forEach { w ->
                     val s = w.startIdx.coerceIn(0, line.words.length)
                     val e = w.endIdx.coerceIn(s, line.words.length)
                     if (e <= s) return@forEach
-                    val spanLen = (w.untilMs - w.fromMs).coerceAtLeast(1L).toFloat()
-                    val prog = ((effectivePosMs - w.fromMs).toFloat() / spanLen).coerceIn(0f, 1f)
-                    val smooth = prog * prog * (3f - 2f * prog)
-                    val wordColor = when {
-                        effectivePosMs >= w.untilMs -> colors.text
-                        effectivePosMs < w.fromMs -> dimCol
-                        else -> lerp(dimCol, colors.text, smooth)
-                    }
-                    val activeGlow = if (effectivePosMs in w.fromMs until w.untilMs && !reduceMotion) {
+                    val wordText = line.words.substring(s, e)
+                    val wordIsRtl = lineIsArabic || hasArabicOrCursiveScript(wordText)
+                    val vis = computeUpstreamWordVisual(
+                        posMs = effectivePosMs,
+                        startMs = w.fromMs,
+                        endMs = w.untilMs,
+                        letterCount = wordText.length,
+                    )
+                    val wordShadow = if (!reduceMotion && vis.glowAlpha > 0.02f) {
                         Shadow(
-                            color = colors.accent.copy(alpha = 0.55f * sin(prog * PI).toFloat()),
+                            color = colors.accent.copy(alpha = (vis.glowAlpha * 0.72f).coerceIn(0f, 0.75f)),
                             offset = Offset.Zero,
-                            blurRadius = 14f,
+                            blurRadius = if (vis.isHeldWord) 20f else 14f,
                         )
                     } else {
                         null
                     }
-                    addStyle(SpanStyle(color = wordColor, shadow = activeGlow), s, e)
+                    val wordLiftPx = if (reduceMotion) 0f else -vis.liftFraction * 26f
+                    val wordScale = if (reduceMotion) 1f else vis.growScale
+
+                    if (vis.isHeldWord && !wordIsRtl && !reduceMotion && vis.isActive) {
+                        // Non-cursive held word: letter-by-letter traveling wave (matches `sung.rs`).
+                        Row(
+                            modifier = Modifier.graphicsLayer {
+                                translationY = wordLiftPx
+                                scaleX = wordScale
+                                scaleY = wordScale
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val len = wordText.length.coerceAtLeast(1)
+                            wordText.forEachIndexed { idx, ch ->
+                                val charStart = idx.toFloat() / len
+                                val charEnd = (idx + 1).toFloat() / len
+                                val cp = ((vis.fillFraction - charStart) / (charEnd - charStart).coerceAtLeast(0.01f))
+                                    .coerceIn(0f, 1f)
+                                val cs = smoothstep(cp)
+                                val wave = sin(cp * PI).toFloat()
+                                Text(
+                                    text = ch.toString(),
+                                    style = TextStyle(
+                                        fontSize = baseSize,
+                                        fontWeight = fontWeight,
+                                        lineHeight = (baseSize.value * 1.32f).sp,
+                                        color = lerp(dimCol, colors.text, cs),
+                                        shadow = if (wave > 0.08f) {
+                                            Shadow(
+                                                color = colors.accent.copy(alpha = (0.75f * wave).coerceIn(0f, 0.8f)),
+                                                offset = Offset.Zero,
+                                                blurRadius = 18f,
+                                            )
+                                        } else null,
+                                    ),
+                                    modifier = Modifier.graphicsLayer {
+                                        translationY = -wave * 4.5f
+                                        val cg = 1f + 0.04f * wave
+                                        scaleX = cg
+                                        scaleY = cg
+                                    },
+                                )
+                            }
+                        }
+                    } else {
+                        // Smooth horizontal light sweep (`Lit::Edge`) preserving connected Arabic ligatures.
+                        val sweepEdge = vis.fillFraction.coerceIn(0f, 1f)
+                        val softBand = 0.18f
+                        val textStyle = when {
+                            effectivePosMs >= w.untilMs -> TextStyle(
+                                fontSize = baseSize,
+                                fontWeight = fontWeight,
+                                lineHeight = (baseSize.value * 1.32f).sp,
+                                color = colors.text,
+                                shadow = wordShadow,
+                            )
+                            effectivePosMs < w.fromMs -> TextStyle(
+                                fontSize = baseSize,
+                                fontWeight = fontWeight,
+                                lineHeight = (baseSize.value * 1.32f).sp,
+                                color = dimCol,
+                            )
+                            else -> {
+                                val stops = if (wordIsRtl) {
+                                    val edge = 1f - sweepEdge
+                                    arrayOf(
+                                        0f to dimCol,
+                                        (edge - softBand).coerceIn(0f, 1f) to dimCol,
+                                        (edge + softBand).coerceIn(0f, 1f) to colors.text,
+                                        1f to colors.text,
+                                    )
+                                } else {
+                                    arrayOf(
+                                        0f to colors.text,
+                                        (sweepEdge - softBand).coerceIn(0f, 1f) to colors.text,
+                                        (sweepEdge + softBand).coerceIn(0f, 1f) to dimCol,
+                                        1f to dimCol,
+                                    )
+                                }
+                                TextStyle(
+                                    fontSize = baseSize,
+                                    fontWeight = fontWeight,
+                                    lineHeight = (baseSize.value * 1.32f).sp,
+                                    brush = Brush.horizontalGradient(*stops),
+                                    shadow = wordShadow,
+                                )
+                            }
+                        }
+                        Text(
+                            text = wordText,
+                            style = textStyle,
+                            modifier = Modifier.graphicsLayer {
+                                translationY = wordLiftPx
+                                scaleX = wordScale
+                                scaleY = wordScale
+                            },
+                        )
+                    }
                 }
             }
-            Text(
-                text = annotated,
-                style = TextStyle(
-                    fontSize = baseSize,
-                    fontWeight = fontWeight,
-                    lineHeight = (baseSize.value * 1.32f).sp,
-                ),
-            )
         } else {
             Text(
                 text = line.words.ifEmpty { "…" },

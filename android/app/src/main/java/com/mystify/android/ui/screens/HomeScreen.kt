@@ -60,6 +60,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import coil.size.Precision
+import com.mystify.android.ui.components.GlassQuality
+import com.mystify.android.ui.components.LocalGlassQuality
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.HomePageData
@@ -468,7 +471,7 @@ fun HomeScreen(
                 )
             }
         } else if (data != null) {
-            val visibleSections = data.sections.filter { it.cards.isNotEmpty() }
+            val visibleSections = remember(data) { data.sections.filter { it.cards.isNotEmpty() } }
             if (visibleSections.isEmpty()) {
                 item {
                     Text(
@@ -667,8 +670,10 @@ private fun HomeTwoColumnSection(
     onOpenCard: (CatalogCard) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val quality = LocalGlassQuality.current
     val context = LocalContext.current
     val cardShape = remember { SquircleShape(18.dp) }
+    val allowCrossfade = quality == GlassQuality.HIGH
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -698,12 +703,14 @@ private fun HomeTwoColumnSection(
             cards.forEach { card ->
                 val isRound = card.round || card.kind == "artist"
                 val artShape = remember(isRound) { if (isRound) CircleShape else SquircleShape(13.dp) }
-                val imageRequest = remember(card.artUrl, context) {
+                val imageRequest = remember(card.artUrl, context, allowCrossfade) {
                     card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
                         ImageRequest.Builder(context)
                             .data(url)
                             .size(360, 360)
-                            .crossfade(120)
+                            .precision(Precision.INEXACT)
+                            .allowRgb565(true)
+                            .crossfade(if (allowCrossfade) 120 else 0)
                             .build()
                     }
                 }
@@ -801,14 +808,18 @@ private fun QuickAccessTile(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalMystifyColors.current
+    val quality = LocalGlassQuality.current
     val context = LocalContext.current
     val shape = remember { SquircleShape(12.dp) }
-    val imageRequest = remember(card.artUrl, context) {
+    val allowCrossfade = quality == GlassQuality.HIGH
+    val imageRequest = remember(card.artUrl, context, allowCrossfade) {
         card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
             ImageRequest.Builder(context)
                 .data(url)
                 .size(168, 168)
-                .crossfade(100)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .crossfade(if (allowCrossfade) 100 else 0)
                 .build()
         }
     }
@@ -866,16 +877,20 @@ fun FacetPill(
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val shape = remember(isGlass) { if (isGlass) SquircleShape(999.dp, isCapsule = true) else CircleShape }
-    val bgBrush = when {
-        selected -> Brush.verticalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.88f)))
-        isGlass -> Brush.verticalGradient(listOf(colors.tone(0.14f), colors.tone(0.065f)))
-        else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
+    val bgBrush = remember(selected, isGlass, colors.accent, colors.isLight) {
+        when {
+            selected -> Brush.verticalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.88f)))
+            isGlass -> Brush.verticalGradient(listOf(colors.tone(0.14f), colors.tone(0.065f)))
+            else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
+        }
     }
-    val borderColor = when {
-        selected && isGlass -> Color.White.copy(alpha = 0.36f)
-        selected -> colors.accent
-        isGlass -> colors.tone(0.20f)
-        else -> colors.tone(0.14f)
+    val borderColor = remember(selected, isGlass, colors.accent, colors.isLight) {
+        when {
+            selected && isGlass -> Color.White.copy(alpha = 0.36f)
+            selected -> colors.accent
+            isGlass -> colors.tone(0.20f)
+            else -> colors.tone(0.14f)
+        }
     }
     Box(
         modifier = Modifier

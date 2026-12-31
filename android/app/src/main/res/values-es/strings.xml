@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">Descargando actualización…</string>
     <string name="p9_update_stage_apply">Preparando actualización…</string>
     <string name="p9_update_stage_full">Descargando actualización completa…</string>
+    <string name="track_unavailable">Esta canción no está disponible actualmente</string>
+    <string name="queue_loading_next">Cargando próximas canciones…</string>
+    <string name="wn_097_queue_title">Cola «A continuación» fiable</string>
+    <string name="wn_097_queue_desc">Las próximas canciones se mantienen listas tras reiniciar, al reproducir una sola pista o en otros dispositivos.</string>
+    <string name="wn_097_canvas_title">Vídeos a pantalla completa y colores dinámicos</string>
+    <string name="wn_097_canvas_desc">Disfruta del vídeo sin portada en el centro, retorno animado de la carátula y fondos inspirados en cada canción.</string>
+    <string name="wn_097_perf_title">Inicio más fluido y menús de cristal</string>
+    <string name="wn_097_perf_desc">Desplazamiento optimizado para teléfonos modestos, hojas translúcidas más claras y nuevos valores Midnight AMOLED.</string>
+    <string name="wn_097_lyrics_title">Letras mejoradas y barras estables</string>
+    <string name="wn_097_lyrics_desc">Barrido luminoso palabra por palabra con elevación y brillo, además de un visualizador de audio sin interrupciones.</string>
+    <string name="wn_097_polish_title">Pistas no disponibles atenuadas</string>
+    <string name="wn_097_polish_desc">Las canciones que no se pueden reproducir aparecen atenuadas para facilitar la lectura de tus listas.</string>
 </resources>

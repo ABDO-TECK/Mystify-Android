@@ -504,4 +504,16 @@
     <string name="p9_update_stage_download">Baixando atualização…</string>
     <string name="p9_update_stage_apply">Preparando atualização…</string>
     <string name="p9_update_stage_full">Baixando atualização completa…</string>
+    <string name="track_unavailable">Esta faixa está indisponível no momento</string>
+    <string name="queue_loading_next">Carregando próximas faixas…</string>
+    <string name="wn_097_queue_title">Fila «A seguir» confiável</string>
+    <string name="wn_097_queue_desc">As próximas faixas agora ficam prontas após reiniciar, ao tocar uma música só ou em dispositivos remotos.</string>
+    <string name="wn_097_canvas_title">Vídeos em tela cheia e cores dinâmicas</string>
+    <string name="wn_097_canvas_desc">Curta o vídeo sem capa no centro, retorno animado da capa e fundos inspirados em cada faixa.</string>
+    <string name="wn_097_perf_title">Início mais fluido e menus em vidro</string>
+    <string name="wn_097_perf_desc">Rolagem otimizada em celulares mais simples, menus translúcidos mais claros e novos padrões Midnight AMOLED.</string>
+    <string name="wn_097_lyrics_title">Letras aprimoradas e barras estáveis</string>
+    <string name="wn_097_lyrics_desc">Varredura luminosa palavra por palavra com elevação e brilho, além de visualizador contínuo.</string>
+    <string name="wn_097_polish_title">Faixas indisponíveis esmaecidas</string>
+    <string name="wn_097_polish_desc">Músicas que não podem ser reproduzidas ficam esmaecidas para manter suas listas fáceis de ler.</string>
 </resources>

@@ -133,15 +133,19 @@ fun rememberLiquidBackdropState(): LiquidBackdropState {
 
 /**
  * Captures the wrapped content subtree into [state.layer] before drawing it to screen.
+ * When [enabled] is false, skips offscreen GPU recording and draws directly for maximum FPS.
  */
-fun Modifier.liquidBackdropSource(state: LiquidBackdropState): Modifier =
+fun Modifier.liquidBackdropSource(
+    state: LiquidBackdropState,
+    enabled: Boolean = true,
+): Modifier =
     this
         .onGloballyPositioned { coords ->
             state.rootOffset = coords.positionInWindow()
             state.rootSize = coords.size
         }
         .drawWithContent {
-            if (size.width <= 1f || size.height <= 1f || state.isRecording) {
+            if (!enabled || size.width <= 1f || size.height <= 1f || state.isRecording) {
                 drawContent()
                 return@drawWithContent
             }
