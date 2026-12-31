@@ -5,7 +5,7 @@
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.12 (`v0.9.7-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.7-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m25s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 8m3s — Run `52911120888`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m20s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 6m22s — Run `52921405506`)
 - **حالة Release (آخر إصدار منشور `v0.9.7-beta.1`):** ✅ منشور (Run `52912591231` — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
   - `Mystify-Android-0.9.7-beta.1-release.apk` (**موقَّعة رسمياً** — `80.49 MiB`)
   - `Mystify-Android-0.9.7-beta.1-debug.apk` (**موقَّعة رسمياً** — `86.97 MiB`)
@@ -13,6 +13,23 @@
   - `Mystify-Android-0.9.6-beta.1-to-0.9.7-beta.1-debug.delta` (`3.85 MiB` — **توفير 95.6%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.13 — Staged on `main` (Unpublished — Smooth Glass Animations, Modal Contrast, Smart Multi-Color Cover Palette, RTL Sliders, Arabic Lyrics Font, Stage Swipe-Down, Split Bottom Bar & Rich Search Browse)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issue `#41` مغلقة) — **بانتظار الإصدار القادم** (لم يُرفع رقم الإصدار؛ النسخة ما زالت `0.9.7-beta.1` / `versionCode = 16`)
+- **CI:** Run `52921405506` ✅ (`Rust Core & Stress Tests` 3m20s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 6m22s)
+- **Commits:** `bfa328b`, `64f096e`
+- **ما تم إنجازه:**
+  - **تسريع وتنعيم أنيميشن النوافذ والقوائم الزجاجية:** إضافة `freezeWhenRecorded` إلى `liquidBackdropSource` في `LiquidBackdrop.kt` (وتفعيله في `MainActivity.kt` و`StageScreen.kt`) لتجنّب إعادة تسجيل كامل الشاشة في كل إطار أثناء حركة النوافذ، وخفض تضبيب `REDUCED`، وإضافة `isAnimating` لتجاوز سلسلة الـ blur الثانوية أثناء الحركة على الأجهزة الأضعف، وتحويل حركات `LiquidGlassModal` و`LiquidGlassSheet` في `LiquidGlassOverlays.kt` إلى `graphicsLayer` خالصة.
+  - **إصلاح الحقول والأزرار «الذائبة» داخل النوافذ الزجاجية:** تقوية الـ scrim (`0.44f` للنوافذ و`0.30f` للقوائم) وإضافة طبقة خلفية ضبابية ناعمة داخل `LiquidGlassModal`، وإبراز حقول `LiquidGlassTextField` عند `insideGlass == true` (إطار أوضح + خلفية غائرة متباينة + placeholder مقروء)، وتقوية الأزرار الثانوية في `LiquidGlassButtons.kt` وصفوف الخيارات في `Phase8Screens.kt`.
+  - **استخراج لوحة ألوان ذكية متعددة الألوان من غلاف كل أغنية:** إنشاء `CoverPaletteExtractor.kt` (تجميع `24` نطاق لون عبر Coil `48×48` مع كاش LRU `64` عنصراً) يعمل مع **كل** الأغاني (المفضلة، قوائم التشغيل، الألبومات، البحث، الأوفلاين، Spotify Connect)، ودمج `secondaryAccent` و`bgGlowSecondary` ومزيج الوسط في `MystifyColors.kt` و`MystifyTheme.kt` و`LiquidGlass.kt` و`StageScreen.kt`.
+  - **إصلاح انعكاس شريط التقدّم والصوت والمفاتيح في اللغة العربية (RTL):** تحديث `resolveSliderFraction` و`LiquidGlassSlider` (مع عكس الارتداد والسرعة) و`LiquidGlassToggle` و`LiquidGlassSegmented` في `LiquidGlassControls.kt` لتطابق حركة الإصبع 1:1 في RTL.
+  - **تطبيق خط الآيفون العربي (`IBM Plex Sans Arabic`) على كلمات الأغاني العربية:** إضافة `resolveLyricFontFamily` و`resolveLyricSubFontFamily` في `LyricsPanel.kt` وتطبيقهما على كل سطر وكلمة عربية بارتفاع أسطر مريح (`1.44×`) بغض النظر عن لغة واجهة التطبيق.
+  - **سحب شاشة الأغنية للأسفل بإصبعك بإنيميشن زجاجي:** إضافة `computeStageSwipeDismissVisual` و`shouldDismissStageSwipe` ومقبض سحب علوي وإيماءة غير مزاحمة في `StageScreen.kt` (تصغّر الشاشة وتدوّر حوافها وتضيف إطاراً ووشاحاً زجاجياً فوق التطبيق أثناء السحب).
+  - **شريط تنقل سفلي بنمط iOS 26 (دمج الرئيسية/المكتبة/الحساب + فصل البحث في دائرة مستقلة):** إعادة تصميم `MystifyBottomBar` في `NavigationChrome.kt` مع `PRIMARY_BOTTOM_TABS` و`resolvePrimaryBarSlot` ودائرة بحث زجاجية مستقلة ودعم كامل لـ RTL والقطرة المنزلقة.
+  - **شاشة بحث غنية بالتصنيفات والاقتراحات قبل الكتابة:** تحديث `SearchScreen.kt` بـ `SEARCH_BROWSE_CATEGORIES` (8 بطاقات ملونة بأغلفة مائلة بزاوية `20°`) ورفّي **اكتشف قوائم التشغيل** (بطاقات طولية بحافة ملونة بارزة) و**مقترحات لك**، مع إخفاء فلاتر البحث حتى يبدأ المستخدم بالكتابة، وإضافة 11 مفتاحاً مترجماً بالكامل لجميع اللغات الـ 12 (**511/511 مفتاح** بصفر أخطاء وصفر BOM).
+  - **الاختبارات:** إضافة `Phase9_13UxPolishPerfTest.kt` (اختبارات ضغط `10,000` دورة للـ RTL slider وإيماءة سحب شاشة الأغنية، واختبار استخراج الألوان المتعددة، وحرّاس المصدر وعدم رفع رقم الإصدار).
 
 ---
 
