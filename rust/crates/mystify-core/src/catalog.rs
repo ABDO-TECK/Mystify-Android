@@ -4905,16 +4905,18 @@ mod tests {
         assert_eq!(page.art.sources.len(), 1);
         let raw = parse_graphql_playlist_page(pl, &mut page);
         assert_eq!(raw, 3);
-        // Episode entries are skipped; track uids stay aligned with tracks.
-        assert_eq!(page.tracks.len(), 2);
-        assert_eq!(page.uids, vec!["uid-a", "uid-b"]);
+        // Episode entries are now preserved via parse_playlist_episode (upstream v0.9.10–v0.9.12); track uids stay aligned.
+        assert_eq!(page.tracks.len(), 3);
+        assert_eq!(page.uids, vec!["uid-a", "uid-ep", "uid-b"]);
         assert_eq!(page.tracks[0].uri, "spotify:track:a");
         assert_eq!(page.tracks[0].duration_ms, 1000);
         assert_eq!(page.tracks[0].added_at, "2026-01-02T03:04:05Z");
         assert!(page.tracks[0].explicit);
-        assert_eq!(page.tracks[1].duration_ms, 2000);
-        assert!(page.tracks[1].added_at.is_empty());
-        assert!(!page.tracks[1].playable);
+        assert_eq!(page.tracks[1].uri, "spotify:episode:e");
+        assert_eq!(page.tracks[1].title, "Ep");
+        assert_eq!(page.tracks[2].duration_ms, 2000);
+        assert!(page.tracks[2].added_at.is_empty());
+        assert!(!page.tracks[2].playable);
     }
 
     #[test]
