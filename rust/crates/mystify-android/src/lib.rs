@@ -1381,10 +1381,8 @@ fn load_context_tracks_for_uri(ctx_uri: &str, allow_network: bool) -> Option<Vec
     }
 
     // 1. Offline manifest fallback
-    if let Some(saved) = OfflineManifest::load_default()
-        .get(&key)
-        .or_else(|| OfflineManifest::load_default().get(trimmed))
-    {
+    let offline = OfflineManifest::load_default();
+    if let Some(saved) = offline.get(&key).or_else(|| offline.get(trimmed)) {
         if !saved.tracks.is_empty() {
             remember_context(&key, &saved.tracks);
             return Some(saved.tracks.clone());
