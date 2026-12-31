@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">Smooth word-by-word light sweep with lift and glow, plus uninterrupted audio bars during playback.</string>
     <string name="wn_097_polish_title">Clear Unavailable Tracks</string>
     <string name="wn_097_polish_desc">Songs that cannot be played are now neatly dimmed so your lists and queue stay easy to read.</string>
+    <string name="search_browse_all">Browse all</string>
+    <string name="search_discover_playlists">Discover playlists</string>
+    <string name="search_explore_for_you">Explore for you</string>
+    <string name="search_cat_music">Music</string>
+    <string name="search_cat_podcasts">Podcasts</string>
+    <string name="search_cat_arabic">Arabic Hits</string>
+    <string name="search_cat_pop">Pop</string>
+    <string name="search_cat_hiphop">Hip-Hop</string>
+    <string name="search_cat_chill">Chill</string>
+    <string name="search_cat_workout">Workout</string>
+    <string name="search_cat_focus">Focus</string>
 </resources>

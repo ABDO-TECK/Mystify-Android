@@ -159,10 +159,13 @@ import com.mystify.android.ui.screens.ShowDetailScreen
 import com.mystify.android.ui.screens.StageScreen
 import com.mystify.android.ui.screens.ThemeStudioScreen
 import com.mystify.android.ui.screens.WhatsNewScreen
+import com.mystify.android.ui.theme.ExtractedCoverPalette
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
 import com.mystify.android.ui.theme.MystifyTheme
+import com.mystify.android.ui.theme.extractCoverPaletteFromUrl
+import com.mystify.android.ui.theme.fallbackCoverPaletteFromRgb
 import com.mystify.android.ui.theme.findGalleryTheme
 import com.mystify.android.ui.theme.parseCssTheme
 import kotlinx.coroutines.Job
@@ -326,8 +329,29 @@ class MainActivity : ComponentActivity() {
             var updateError by remember { mutableStateOf<String?>(null) }
 
             val activeTrackUri by remember { derivedStateOf { snapshot.nowPlaying?.uri.orEmpty() } }
+            val activeArtUrl by remember { derivedStateOf { snapshot.nowPlaying?.artUrl.orEmpty() } }
+            val activeTrackRawColor by remember { derivedStateOf { snapshot.nowPlaying?.color } }
             val hasTrack by remember { derivedStateOf { snapshot.hasTrack } }
             val isSnapshotPlaying by remember { derivedStateOf { snapshot.playing } }
+            var extractedCoverPalette by remember { mutableStateOf<ExtractedCoverPalette?>(null) }
+
+            LaunchedEffect(activeArtUrl, activeTrackRawColor, dynamicAccentEnabled) {
+                if (!dynamicAccentEnabled) {
+                    extractedCoverPalette = null
+                    return@LaunchedEffect
+                }
+                if (activeArtUrl.isEmpty()) {
+                    extractedCoverPalette = activeTrackRawColor?.let(::fallbackCoverPaletteFromRgb)
+                    return@LaunchedEffect
+                }
+                activeTrackRawColor?.let {
+                    if (extractedCoverPalette == null) {
+                        extractedCoverPalette = fallbackCoverPaletteFromRgb(it)
+                    }
+                }
+                val smart = extractCoverPaletteFromUrl(applicationContext, activeArtUrl)
+                extractedCoverPalette = smart ?: activeTrackRawColor?.let(::fallbackCoverPaletteFromRgb)
+            }
             LaunchedEffect(activeTrackUri) {
                 currentLyricsOffsetMs = if (activeTrackUri.isNotEmpty()) {
                     prefs.getLong("lyrics_offset_$activeTrackUri", 0L).coerceIn(-5000L, 5000L)
@@ -980,10 +1004,16 @@ class MainActivity : ComponentActivity() {
             }
             val cssOverrides = remember(mergedCssText) { parseCssTheme(mergedCssText) }
 
+            val activeCoverPalette = if (dynamicAccentEnabled && dynamicAccentScope == DynamicAccentScope.WHOLE_APP) {
+                extractedCoverPalette
+            } else {
+                null
+            }
             MystifyTheme(
                 skin = activeSkin,
                 preset = activePreset,
                 dynamicAccentColor = dynamicAccentColor,
+                dynamicCoverPalette = activeCoverPalette,
                 galleryTheme = activeGalleryTheme,
                 cssOverrides = cssOverrides,
                 glassOpacityScale = glassOpacity,
@@ -1022,6 +1052,7 @@ class MainActivity : ComponentActivity() {
                             .liquidBackdropSource(
                                 state = rootSceneBackdrop,
                                 enabled = anyModalOpen && useHardwareGlass,
+                                freezeWhenRecorded = true,
                             ),
                     ) {
                         // Dedicated empty sibling backdrop layer so in-content glass cards
@@ -1774,6 +1805,7 @@ class MainActivity : ComponentActivity() {
                             skin = activeSkin,
                             preset = activePreset,
                             dynamicAccentColor = if (dynamicAccentEnabled) snapshot.nowPlaying?.color else null,
+                            dynamicCoverPalette = if (dynamicAccentEnabled) extractedCoverPalette else null,
                             galleryTheme = activeGalleryTheme,
                             cssOverrides = cssOverrides,
                             glassOpacityScale = glassOpacity,
@@ -1849,6 +1881,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
+                            extractedCoverPalette = if (dynamicAccentEnabled) extractedCoverPalette else null,
                         )
                         }
                     }

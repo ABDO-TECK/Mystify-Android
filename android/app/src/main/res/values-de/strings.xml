@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">Fließender Lichtverlauf Wort für Wort mit Leuchten sowie durchgehend laufender Audiovisualisierer.</string>
     <string name="wn_097_polish_title">Abgeblendete nicht abspielbare Titel</string>
     <string name="wn_097_polish_desc">Nicht verfügbare Songs werden deutlich abgeblendet, damit Listen übersichtlich bleiben.</string>
+    <string name="search_browse_all">Alle durchsuchen</string>
+    <string name="search_discover_playlists">Playlists entdecken</string>
+    <string name="search_explore_for_you">Für dich entdecken</string>
+    <string name="search_cat_music">Musik</string>
+    <string name="search_cat_podcasts">Podcasts</string>
+    <string name="search_cat_arabic">Arabische Hits</string>
+    <string name="search_cat_pop">Pop</string>
+    <string name="search_cat_hiphop">Hip-Hop</string>
+    <string name="search_cat_chill">Entspannung</string>
+    <string name="search_cat_workout">Workout</string>
+    <string name="search_cat_focus">Fokus</string>
 </resources>

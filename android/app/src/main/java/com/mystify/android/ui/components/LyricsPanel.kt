@@ -76,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -89,6 +90,8 @@ import com.mystify.android.core.findActiveLyricLineIndex
 import com.mystify.android.core.formatDurationMs
 import com.mystify.android.core.formatTimingOffset
 import com.mystify.android.core.splitRubySegments
+import com.mystify.android.ui.theme.ArabicTitleFontFamily
+import com.mystify.android.ui.theme.ArabicUiFontFamily
 import com.mystify.android.ui.theme.LocalMystifyColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -131,6 +134,16 @@ fun hasArabicOrCursiveScript(text: String): Boolean =
             code in 0xFB50..0xFDFF ||
             code in 0xFE70..0xFEFF
     }
+
+/**
+ * Selects the iPhone-style Arabic font (`IBM Plex Sans Arabic`) whenever lyric content
+ * contains Arabic script, even if the app UI language is set to English or another language.
+ */
+fun resolveLyricFontFamily(text: String, fallback: FontFamily?): FontFamily? =
+    if (hasArabicOrCursiveScript(text)) ArabicTitleFontFamily else fallback
+
+fun resolveLyricSubFontFamily(text: String, fallback: FontFamily?): FontFamily? =
+    if (hasArabicOrCursiveScript(text)) ArabicUiFontFamily else fallback
 
 fun computeUpstreamWordVisual(
     posMs: Long,
@@ -794,6 +807,9 @@ private fun LyricLineRow(
     val origin = if (isRtl) TransformOrigin(1f, 0.5f) else TransformOrigin(0f, 0.5f)
     val baseSize = if (line.isBackground) 16.sp else 22.sp
     val fontWeight = if (isActive || !isSynced) FontWeight.ExtraBold else FontWeight.Bold
+    val lineIsArabic = remember(line.words) { hasArabicOrCursiveScript(line.words) }
+    val lyricFont = resolveLyricFontFamily(line.words, MaterialTheme.typography.headlineMedium.fontFamily)
+    val lyricLineHeight = (baseSize.value * if (lineIsArabic) 1.44f else 1.32f).sp
     val useFurigana = showFurigana && line.ruby.isNotEmpty()
     val useKaraoke = isSynced && !useFurigana && (isActive || lit > 0.04f)
 
@@ -856,7 +872,6 @@ private fun LyricLineRow(
                 computeEstimatedWords(line, lineDurationMs)
             }
             val dimCol = lerp(colors.muted.copy(alpha = 0.52f), colors.text.copy(alpha = 0.42f), lit)
-            val lineIsArabic = remember(line.words) { hasArabicOrCursiveScript(line.words) }
 
             // Upstream Mystify `verse.rs` + `sung.rs`: per-word horizontal light sweep (`Lit::Edge`),
             // elastic lift/grow/glow, and held-word letter wave for non-cursive scripts.
@@ -909,9 +924,10 @@ private fun LyricLineRow(
                                 Text(
                                     text = ch.toString(),
                                     style = TextStyle(
+                                        fontFamily = lyricFont,
                                         fontSize = baseSize,
                                         fontWeight = fontWeight,
-                                        lineHeight = (baseSize.value * 1.32f).sp,
+                                        lineHeight = lyricLineHeight,
                                         color = lerp(dimCol, colors.text, cs),
                                         shadow = if (wave > 0.08f) {
                                             Shadow(
@@ -936,16 +952,18 @@ private fun LyricLineRow(
                         val softBand = 0.18f
                         val textStyle = when {
                             effectivePosMs >= w.untilMs -> TextStyle(
+                                fontFamily = lyricFont,
                                 fontSize = baseSize,
                                 fontWeight = fontWeight,
-                                lineHeight = (baseSize.value * 1.32f).sp,
+                                lineHeight = lyricLineHeight,
                                 color = colors.text,
                                 shadow = wordShadow,
                             )
                             effectivePosMs < w.fromMs -> TextStyle(
+                                fontFamily = lyricFont,
                                 fontSize = baseSize,
                                 fontWeight = fontWeight,
-                                lineHeight = (baseSize.value * 1.32f).sp,
+                                lineHeight = lyricLineHeight,
                                 color = dimCol,
                             )
                             else -> {
@@ -966,9 +984,10 @@ private fun LyricLineRow(
                                     )
                                 }
                                 TextStyle(
+                                    fontFamily = lyricFont,
                                     fontSize = baseSize,
                                     fontWeight = fontWeight,
-                                    lineHeight = (baseSize.value * 1.32f).sp,
+                                    lineHeight = lyricLineHeight,
                                     brush = Brush.horizontalGradient(*stops),
                                     shadow = wordShadow,
                                 )
@@ -989,17 +1008,19 @@ private fun LyricLineRow(
         } else {
             Text(
                 text = line.words.ifEmpty { "…" },
+                fontFamily = lyricFont,
                 fontSize = baseSize,
                 fontWeight = fontWeight,
                 fontStyle = if (line.isBackground) FontStyle.Italic else FontStyle.Normal,
                 color = lerp(colors.text.copy(alpha = 0.72f), colors.text, lit),
-                lineHeight = (baseSize.value * 1.32f).sp,
+                lineHeight = lyricLineHeight,
             )
         }
 
         if (!line.backgroundWords.isNullOrEmpty()) {
             Text(
                 text = line.backgroundWords,
+                fontFamily = resolveLyricFontFamily(line.backgroundWords, lyricFont),
                 fontSize = 14.sp,
                 fontStyle = FontStyle.Italic,
                 color = colors.muted.copy(alpha = 0.85f),
@@ -1009,6 +1030,7 @@ private fun LyricLineRow(
         if (showRomanization && line.roman.isNotEmpty()) {
             Text(
                 text = line.roman,
+                fontFamily = resolveLyricSubFontFamily(line.roman, MaterialTheme.typography.bodySmall.fontFamily),
                 fontSize = 13.sp,
                 color = lerp(colors.muted, colors.accent.copy(alpha = 0.92f), lit),
                 lineHeight = 17.sp,
@@ -1018,9 +1040,10 @@ private fun LyricLineRow(
         if (!line.translation.isNullOrEmpty()) {
             Text(
                 text = line.translation,
+                fontFamily = resolveLyricSubFontFamily(line.translation, MaterialTheme.typography.bodySmall.fontFamily),
                 fontSize = 13.sp,
                 color = colors.faint,
-                lineHeight = 17.sp,
+                lineHeight = if (hasArabicOrCursiveScript(line.translation)) 20.sp else 17.sp,
             )
         }
     }

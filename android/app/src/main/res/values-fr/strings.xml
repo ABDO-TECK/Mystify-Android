@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">Balayage lumineux mot à mot avec relief et lueur, et visualiseur audio fluide sans arrêt.</string>
     <string name="wn_097_polish_title">Titres indisponibles estompés</string>
     <string name="wn_097_polish_desc">Les morceaux impossibles à lire sont clairement estompés pour garder vos listes lisibles.</string>
+    <string name="search_browse_all">Tout parcourir</string>
+    <string name="search_discover_playlists">Playlists à découvrir</string>
+    <string name="search_explore_for_you">Explorez pour vous</string>
+    <string name="search_cat_music">Musique</string>
+    <string name="search_cat_podcasts">Podcasts</string>
+    <string name="search_cat_arabic">Hits arabes</string>
+    <string name="search_cat_pop">Pop</string>
+    <string name="search_cat_hiphop">Hip-hop</string>
+    <string name="search_cat_chill">Détente</string>
+    <string name="search_cat_workout">Sport</string>
+    <string name="search_cat_focus">Concentration</string>
 </resources>

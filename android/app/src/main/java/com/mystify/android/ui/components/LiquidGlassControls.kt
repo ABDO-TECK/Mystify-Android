@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +88,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -135,18 +137,23 @@ fun computeDropletThumbScale(
 }
 
 /**
- * Pure NaN-safe slider fraction mapping with optional discrete step snapping.
+ * Pure NaN-safe slider fraction mapping with optional discrete step snapping and RTL mirroring.
  */
 fun resolveSliderFraction(
     pointerX: Float,
     trackStart: Float,
     trackEnd: Float,
     steps: Int = 0,
+    isRtl: Boolean = false,
 ): Float {
     if (!pointerX.isFinite() || !trackStart.isFinite() || !trackEnd.isFinite()) return 0f
     val span = trackEnd - trackStart
     if (span <= 0.001f) return 0f
-    val raw = ((pointerX - trackStart) / span).coerceIn(0f, 1f)
+    val raw = if (isRtl) {
+        ((trackEnd - pointerX) / span).coerceIn(0f, 1f)
+    } else {
+        ((pointerX - trackStart) / span).coerceIn(0f, 1f)
+    }
     if (steps <= 0) return raw
     val intervals = (steps + 1).toFloat()
     return ((raw * intervals).roundToInt() / intervals).coerceIn(0f, 1f)
@@ -175,6 +182,7 @@ fun LiquidGlassSlider(
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val backdrop = resolveActiveLiquidBackdrop()
     val canRefract = isGlass &&
         backdrop != null &&
@@ -234,7 +242,7 @@ fun LiquidGlassSlider(
             .fillMaxWidth()
             .height(boxH)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .pointerInput(enabled) {
+            .pointerInput(enabled, isRtl) {
                 if (!enabled) return@pointerInput
                 val halfRestPx = with(density) { (restW * 0.5f).toPx() }
                 val overLimitPx = with(density) { (10.dp * safeScale).toPx() }
@@ -248,14 +256,15 @@ fun LiquidGlassSlider(
                     velocityPx = 0f
 
                     fun emitAt(x: Float) {
-                        val frac = resolveSliderFraction(x, trackStart, trackEnd, currentSteps)
+                        val frac = resolveSliderFraction(x, trackStart, trackEnd, currentSteps, isRtl = isRtl)
                         val vr = currentValueRange
                         currentOnValueChange(vr.start + frac * (vr.endInclusive - vr.start))
-                        val over = when {
+                        val rawOver = when {
                             x < trackStart -> x - trackStart
                             x > trackEnd -> x - trackEnd
                             else -> 0f
                         }
+                        val over = if (isRtl) -rawOver else rawOver
                         overshootPx = rubberBandOffset(over, overLimitPx)
                     }
 
@@ -268,7 +277,8 @@ fun LiquidGlassSlider(
                             break
                         }
                         val dtMs = (change.uptimeMillis - lastDragTime).coerceAtLeast(1L)
-                        val dx = change.position.x - lastDragX
+                        val rawDx = change.position.x - lastDragX
+                        val dx = if (isRtl) -rawDx else rawDx
                         if (abs(change.position.x - down.position.x) > 4f || dragged) {
                             dragged = true
                             velocityPx = (dx / (dtMs / 1000f)).coerceIn(-4000f, 4000f)
@@ -411,6 +421,7 @@ fun LiquidGlassToggle(
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val backdrop = resolveActiveLiquidBackdrop()
     val canRefract = isGlass &&
         backdrop != null &&
@@ -424,6 +435,7 @@ fun LiquidGlassToggle(
     val liftH = 28.dp
     val pad = if (isGlass) 3.dp else 2.dp
 
+    val isRtlToggle = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentChecked by rememberUpdatedState(checked)
     val currentOnChange by rememberUpdatedState(onCheckedChange)
 
@@ -464,7 +476,7 @@ fun LiquidGlassToggle(
                 role = Role.Switch
                 toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
             }
-            .pointerInput(enabled) {
+            .pointerInput(enabled, isRtlToggle) {
                 if (!enabled) return@pointerInput
                 val minX = with(density) { (pad + restW * 0.5f).toPx() }
                 val maxX = (size.width - minX).coerceAtLeast(minX + 1f)
@@ -479,7 +491,11 @@ fun LiquidGlassToggle(
                         if (!change.pressed) break
                         if (abs(change.position.x - down.position.x) > 5f || moved) {
                             moved = true
-                            lastFrac = ((change.position.x - minX) / (maxX - minX)).coerceIn(0f, 1f)
+                            lastFrac = if (isRtlToggle) {
+                                ((maxX - change.position.x) / (maxX - minX)).coerceIn(0f, 1f)
+                            } else {
+                                ((change.position.x - minX) / (maxX - minX)).coerceIn(0f, 1f)
+                            }
                             dragFrac = lastFrac
                             change.consume()
                         }
@@ -601,6 +617,7 @@ fun LiquidGlassSegmented(
         animationSpec = MystifySprings.press(),
         label = "glassSegLift",
     )
+    val isRtlSeg = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     BoxWithConstraints(
@@ -614,12 +631,15 @@ fun LiquidGlassSegmented(
                 color = if (isGlass) colors.tone(0.14f) else Color.Transparent,
                 shape = trackShape,
             )
-            .pointerInput(count) {
+            .pointerInput(count, isRtlSeg) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     held = true
-                    fun xToSlot(x: Float): Float =
-                        ((x / size.width.coerceAtLeast(1)) * count - 0.5f).coerceIn(0f, (count - 1).toFloat())
+                    fun xToSlot(x: Float): Float {
+                        val visual = ((x / size.width.coerceAtLeast(1)) * count - 0.5f)
+                            .coerceIn(0f, (count - 1).toFloat())
+                        return if (isRtlSeg) (count - 1).toFloat() - visual else visual
+                    }
                     var moved = false
                     while (true) {
                         val event = awaitPointerEvent()
@@ -768,6 +788,7 @@ fun LiquidGlassTextField(
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val insideGlass = LocalInsideGlassSurface.current
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val backdrop = resolveActiveLiquidBackdrop()
     val quality = LocalGlassQuality.current
     val canRefract = isGlass &&
@@ -788,7 +809,8 @@ fun LiquidGlassTextField(
     val focused by interactionSource.collectIsFocusedAsState()
     val borderColor by animateColorAsState(
         targetValue = when {
-            focused -> colors.accent.copy(alpha = 0.78f)
+            focused -> colors.accent.copy(alpha = 0.92f)
+            insideGlass && isGlass -> colors.tone(0.32f)
             isGlass -> colors.tone(0.18f)
             else -> colors.tone(0.14f)
         },
@@ -796,7 +818,11 @@ fun LiquidGlassTextField(
         label = "glassFieldBorder",
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (focused) 1.35.dp else 0.9.dp,
+        targetValue = when {
+            focused -> 1.5.dp
+            insideGlass && isGlass -> 1.1.dp
+            else -> 0.9.dp
+        },
         animationSpec = MystifySprings.snap(),
         label = "glassFieldBorderW",
     )
@@ -813,10 +839,14 @@ fun LiquidGlassTextField(
             .then(
                 if (canRefract) Modifier
                 else Modifier.background(
-                    color = if (focused) {
-                        colors.tone(if (colors.isLight) 0.70f else 0.10f)
-                    } else {
-                        colors.tone(if (colors.isLight) 0.55f else 0.06f)
+                    color = when {
+                        insideGlass && isGlass && colors.isLight ->
+                            Color.Black.copy(alpha = if (focused) 0.10f else 0.06f)
+                        insideGlass && isGlass ->
+                            lerp(colors.popup, Color.White, if (focused) 0.14f else 0.08f)
+                                .copy(alpha = if (focused) 0.90f else 0.78f)
+                        focused -> colors.tone(if (colors.isLight) 0.70f else 0.10f)
+                        else -> colors.tone(if (colors.isLight) 0.55f else 0.06f)
                     },
                     shape = shape,
                 )
@@ -878,7 +908,7 @@ fun LiquidGlassTextField(
                             Text(
                                 text = placeholder,
                                 style = effectiveTextStyle,
-                                color = colors.faint,
+                                color = if (insideGlass && isGlass) colors.muted.copy(alpha = 0.85f) else colors.faint,
                                 maxLines = if (singleLine) 1 else 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -932,6 +962,7 @@ fun MystifyIconButton(
     val insideGlass = LocalInsideGlassSurface.current
     val quality = LocalGlassQuality.current
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val backdrop = resolveActiveLiquidBackdrop()
     val useRealBackdrop = floatingGlass &&
         isGlass &&

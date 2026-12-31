@@ -115,7 +115,10 @@ fun MystifyGlassButton(
         GlassButtonStyle.Tinted -> effectiveAccent.copy(alpha = if (enabled) 0.20f else 0.10f)
         GlassButtonStyle.Clear -> colors.tone(if (enabled) 0.05f else 0.02f)
         GlassButtonStyle.Plain -> Color.Transparent
-        GlassButtonStyle.Glass -> colors.tone(if (enabled) 0.10f else 0.05f)
+        GlassButtonStyle.Glass -> when {
+            insideGlass -> colors.tone(if (enabled) 0.18f else 0.08f)
+            else -> colors.tone(if (enabled) 0.10f else 0.05f)
+        }
     }
 
     val borderBrush = when {
@@ -125,6 +128,9 @@ fun MystifyGlassButton(
         )
         style == GlassButtonStyle.Tinted -> Brush.verticalGradient(
             listOf(effectiveAccent.copy(alpha = 0.48f), effectiveAccent.copy(alpha = 0.16f))
+        )
+        insideGlass && style == GlassButtonStyle.Glass -> Brush.verticalGradient(
+            listOf(colors.tone(0.42f), colors.tone(0.24f))
         )
         isGlass -> Brush.verticalGradient(
             listOf(colors.tone(0.32f), colors.tone(0.10f), effectiveAccent.copy(alpha = 0.14f))

@@ -2,12 +2,12 @@ package com.mystify.android.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -207,11 +207,15 @@ fun LiquidGlassModal(
             }
         }
 
-        val scrimAlpha by animateFloatAsState(
-            targetValue = if (visible) (if (isGlass) 0.26f else 0.48f) else 0f,
-            animationSpec = tween(180),
-            label = "modalScrimAlpha",
+        val openProgress by animateFloatAsState(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+            label = "modalOpenProgress",
         )
+        val scrimAlpha = openProgress * (if (isGlass) 0.44f else 0.52f)
+        val modalScale = 0.95f + 0.05f * openProgress
+        val modalAlpha = openProgress.coerceIn(0f, 1f)
+        val isModalAnimating = openProgress > 0.01f && openProgress < 0.99f
 
         BackHandler(enabled = dismissible) { triggerAnimatedDismiss() }
 
@@ -230,38 +234,48 @@ fun LiquidGlassModal(
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(170)) + scaleIn(initialScale = 1.06f, animationSpec = MystifySprings.bouncy()),
-                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150)),
+            LiquidGlassSurface(
+                modifier = modifier
+                    .widthIn(max = maxWidth)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = modalScale
+                        scaleY = modalScale
+                        alpha = modalAlpha
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                cornerRadius = if (isGlass) 30.dp else 14.dp,
+                padding = 0.dp,
+                material = GlassMaterialPreset.REGULAR,
+                useBackdrop = true,
+                explicitBackdrop = sceneBackdrop,
+                isAnimating = isModalAnimating,
             ) {
-                LiquidGlassSurface(
-                    modifier = modifier
-                        .widthIn(max = maxWidth)
+                // Translucent frosted backing keeps form inputs & option rows crisp over busy scenes.
+                Column(
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
-                    cornerRadius = if (isGlass) 30.dp else 14.dp,
-                    padding = 20.dp,
-                    material = GlassMaterialPreset.REGULAR,
-                    useBackdrop = true,
-                    explicitBackdrop = sceneBackdrop,
+                        .background(
+                            if (isGlass) {
+                                colors.popup.copy(alpha = if (colors.isLight) 0.56f else 0.52f)
+                            } else {
+                                Color.Transparent
+                            },
+                        )
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (title != null) {
-                            title()
-                        }
-                        content()
-                        if (buttons != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            buttons()
-                        }
+                    if (title != null) {
+                        title()
+                    }
+                    content()
+                    if (buttons != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        buttons()
                     }
                 }
             }
@@ -308,16 +322,20 @@ fun LiquidGlassSheet(
             }
         }
 
+        val dismissSlidePx = with(density) { 420.dp.toPx() }
+        val isDragging = dragOffsetPx != 0f
         val animDragY by animateFloatAsState(
-            targetValue = dragOffsetPx,
-            animationSpec = if (dragOffsetPx == 0f) MystifySprings.smooth() else MystifySprings.snap(),
+            targetValue = if (visible) dragOffsetPx else dismissSlidePx,
+            animationSpec = when {
+                isDragging -> MystifySprings.snap()
+                visible -> tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                else -> tween(durationMillis = 190, easing = FastOutSlowInEasing)
+            },
             label = "glassSheetDragY",
         )
-        val scrimAlpha by animateFloatAsState(
-            targetValue = if (visible) (if (isGlass) 0.22f else 0.46f) else 0f,
-            animationSpec = tween(200),
-            label = "sheetScrimAlpha",
-        )
+        val openProgress = (1f - (animDragY / dismissSlidePx).coerceIn(0f, 1f))
+        val scrimAlpha = openProgress * (if (isGlass) 0.30f else 0.48f)
+        val isSheetAnimating = isDragging || (openProgress > 0.01f && openProgress < 0.99f)
         val dismissThresholdPx = with(density) { 120.dp.toPx() }
         val pullLimitPx = with(density) { 26.dp.toPx() }
 
@@ -338,73 +356,71 @@ fun LiquidGlassSheet(
                 .padding(horizontal = 10.dp, vertical = 10.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = slideInVertically(initialOffsetY = { it }, animationSpec = MystifySprings.smooth()) + fadeIn(tween(170)),
-                exit = slideOutVertically(targetOffsetY = { it + 80 }, animationSpec = tween(210)) + fadeOut(tween(170)),
+            LiquidGlassSurface(
+                modifier = modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+                    .graphicsLayer {
+                        translationY = animDragY
+                        alpha = (openProgress * 1.45f).coerceIn(0f, 1f)
+                    }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
+                cornerRadius = if (isGlass) 34.dp else 16.dp,
+                padding = 0.dp,
+                material = GlassMaterialPreset.REGULAR,
+                useBackdrop = true,
+                explicitBackdrop = sceneBackdrop,
+                extraOffsetY = { animDragY },
+                isAnimating = isSheetAnimating,
             ) {
-                LiquidGlassSurface(
-                    modifier = modifier
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth()
-                        .heightIn(max = maxHeight)
-                        .graphicsLayer { translationY = animDragY }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
-                    cornerRadius = if (isGlass) 34.dp else 16.dp,
-                    padding = 0.dp,
-                    material = GlassMaterialPreset.REGULAR,
-                    useBackdrop = true,
-                    explicitBackdrop = sceneBackdrop,
-                    extraOffsetY = { animDragY },
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        // Swipeable grab handle area
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Swipeable grab handle area
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(dismissible) {
+                                if (!dismissible) return@pointerInput
+                                detectVerticalDragGestures(
+                                    onDragEnd = {
+                                        if (dragOffsetPx > dismissThresholdPx) {
+                                            triggerAnimatedDismiss()
+                                        }
+                                        dragOffsetPx = 0f
+                                    },
+                                    onDragCancel = { dragOffsetPx = 0f },
+                                    onVerticalDrag = { _, dragAmount ->
+                                        val next = dragOffsetPx + dragAmount
+                                        dragOffsetPx = if (next < 0f) {
+                                            rubberBandOffset(next, pullLimitPx)
+                                        } else {
+                                            next
+                                        }
+                                    },
+                                )
+                            }
+                            .padding(top = 12.dp, bottom = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .pointerInput(dismissible) {
-                                    if (!dismissible) return@pointerInput
-                                    detectVerticalDragGestures(
-                                        onDragEnd = {
-                                            if (dragOffsetPx > dismissThresholdPx) {
-                                                triggerAnimatedDismiss()
-                                            }
-                                            dragOffsetPx = 0f
-                                        },
-                                        onDragCancel = { dragOffsetPx = 0f },
-                                        onVerticalDrag = { _, dragAmount ->
-                                            val next = dragOffsetPx + dragAmount
-                                            dragOffsetPx = if (next < 0f) {
-                                                rubberBandOffset(next, pullLimitPx)
-                                            } else {
-                                                next
-                                            }
-                                        },
-                                    )
-                                }
-                                .padding(top = 12.dp, bottom = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(width = 40.dp, height = 4.5.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.tone(0.30f)),
-                            )
-                        }
+                                .size(width = 40.dp, height = 4.5.dp)
+                                .clip(CircleShape)
+                                .background(colors.tone(0.34f)),
+                        )
+                    }
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 18.dp),
-                        ) {
-                            content()
-                        }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 18.dp),
+                    ) {
+                        content()
                     }
                 }
             }

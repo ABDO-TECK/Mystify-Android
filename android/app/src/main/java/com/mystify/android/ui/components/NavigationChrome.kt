@@ -75,6 +75,14 @@ enum class MainTab(val icon: ImageVector, val labelRes: Int) {
     ACCOUNT(Icons.Rounded.Person, R.string.nav_account),
 }
 
+/**
+ * iOS 26-inspired split navigation bar layout:
+ * Primary tabs merged inside one unified Liquid Glass pill; Search separated as a circle.
+ */
+val PRIMARY_BOTTOM_TABS: List<MainTab> = listOf(MainTab.HOME, MainTab.LIBRARY, MainTab.ACCOUNT)
+
+fun resolvePrimaryBarSlot(activeTab: MainTab): Int = PRIMARY_BOTTOM_TABS.indexOf(activeTab)
+
 sealed class AppRoute {
     data class Album(val uri: String, val titleHint: String = "") : AppRoute()
     data class Playlist(val uri: String, val titleHint: String = "") : AppRoute()
@@ -207,6 +215,13 @@ fun MystifyBottomBar(
     var dragFraction by remember { mutableFloatStateOf(-1f) }
     var dragVelocityRatio by remember { mutableFloatStateOf(0f) }
     var glowPos by remember { mutableStateOf(Offset.Zero) }
+    var searchPressed by remember { mutableStateOf(false) }
+    var lastPrimarySlot by remember { mutableStateOf(0) }
+    val currentPrimarySlot = resolvePrimaryBarSlot(activeTab)
+    val isSearchActive = activeTab == MainTab.SEARCH
+    if (currentPrimarySlot >= 0) {
+        lastPrimarySlot = currentPrimarySlot
+    }
 
     val swell by animateFloatAsState(
         targetValue = if (held && isGlass) 1f else 0f,
@@ -223,245 +238,345 @@ fun MystifyBottomBar(
         animationSpec = MystifySprings.snap(),
         label = "navBarStretch",
     )
+    val activePillVisibility by animateFloatAsState(
+        targetValue = if (currentPrimarySlot >= 0 || held) 1f else 0f,
+        animationSpec = MystifySprings.smooth(),
+        label = "navActivePillVis",
+    )
+    val searchScale by animateFloatAsState(
+        targetValue = if (searchPressed) 0.92f else 1f,
+        animationSpec = MystifySprings.press(),
+        label = "navSearchScale",
+    )
 
-    // Keep outer container unscaled so window coordinates match backdrop sources sub-pixel accurately.
-    val outerModifier = modifier
-        .fillMaxWidth()
-        .height(64.dp)
-        .clip(barShape)
-        .then(
-            if (isGlass) {
-                val painted = if (useRealBackdrop) {
-                    Modifier
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Modifier.agslLiquidGlassSurface(
-                        cornerRadiusPx = with(density) { 30.dp.toPx() },
-                        panelColor = colors.popup.copy(alpha = 0.72f),
-                        accentColor = colors.accent,
-                        rimColor = colors.tone(0.95f),
-                        opacity = 0.74f,
-                        refractionStrength = 0.40f,
-                        rimIntensity = GlassMaterialPreset.REGULAR.rim,
-                        preset = GlassMaterialPreset.REGULAR,
-                        isCapsule = true,
-                        isLight = colors.isLight,
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(64.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val pillOuterModifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(barShape)
+            .then(
+                if (isGlass) {
+                    val painted = if (useRealBackdrop) {
+                        Modifier
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Modifier.agslLiquidGlassSurface(
+                            cornerRadiusPx = with(density) { 30.dp.toPx() },
+                            panelColor = colors.popup.copy(alpha = 0.72f),
+                            accentColor = colors.accent,
+                            rimColor = colors.tone(0.95f),
+                            opacity = 0.74f,
+                            refractionStrength = 0.40f,
+                            rimIntensity = GlassMaterialPreset.REGULAR.rim,
+                            preset = GlassMaterialPreset.REGULAR,
+                            isCapsule = true,
+                            isLight = colors.isLight,
+                        )
+                    } else {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    colors.popup.copy(alpha = 0.88f),
+                                    colors.bgBottom.copy(alpha = 0.94f),
+                                )
+                            ),
+                            barShape,
+                        )
+                    }
+                    painted.border(
+                        width = 0.9.dp,
+                        brush = Brush.verticalGradient(listOf(colors.tone(0.32f), colors.tone(0.10f), colors.accent.copy(alpha = 0.16f))),
+                        shape = barShape,
                     )
                 } else {
-                    Modifier.background(
-                        Brush.verticalGradient(
-                            listOf(
-                                colors.popup.copy(alpha = 0.88f),
-                                colors.bgBottom.copy(alpha = 0.94f),
-                            )
-                        ),
-                        barShape,
-                    )
+                    Modifier
+                        .background(colors.panel, barShape)
+                        .border(1.dp, colors.tone(0.08f), barShape)
                 }
-                painted.border(
-                    width = 0.9.dp,
-                    brush = Brush.verticalGradient(listOf(colors.tone(0.32f), colors.tone(0.10f), colors.accent.copy(alpha = 0.16f))),
-                    shape = barShape,
-                )
-            } else {
-                Modifier
-                    .background(colors.panel, barShape)
-                    .border(1.dp, colors.tone(0.08f), barShape)
-            }
-        )
+            )
 
-    BoxWithConstraints(modifier = outerModifier) {
-        val count = MainTab.entries.size
-        val padPx = with(density) { 6.dp.toPx() }
-        val innerWidth = (maxWidth - 12.dp).coerceAtLeast(1.dp)
-        val slotWidth = innerWidth / count
-        val slotWidthPx = with(density) { slotWidth.toPx() }
-        val barHeightPx = with(density) { maxHeight.toPx() }
-        val targetIndex = MainTab.entries.indexOf(activeTab).coerceAtLeast(0)
-        val rawTargetFraction = if (dragFraction >= 0f) dragFraction else targetIndex.toFloat()
-        val animSlot by animateFloatAsState(
-            targetValue = rawTargetFraction,
-            animationSpec = MystifySprings.smooth(),
-            label = "navBlobSlot",
-        )
-        val clampedSlot = animSlot.coerceIn(0f, (count - 1).toFloat())
-        val pillOffsetX = slotWidth * clampedSlot
+        BoxWithConstraints(modifier = pillOuterModifier) {
+            val tabs = PRIMARY_BOTTOM_TABS
+            val count = tabs.size
+            val padPx = with(density) { 6.dp.toPx() }
+            val innerWidth = (maxWidth - 12.dp).coerceAtLeast(1.dp)
+            val slotWidth = innerWidth / count
+            val slotWidthPx = with(density) { slotWidth.toPx() }
+            val barHeightPx = with(density) { maxHeight.toPx() }
+            val targetIndex = if (currentPrimarySlot >= 0) currentPrimarySlot else lastPrimarySlot
+            val rawTargetFraction = if (dragFraction >= 0f) dragFraction else targetIndex.toFloat()
+            val animSlot by animateFloatAsState(
+                targetValue = rawTargetFraction,
+                animationSpec = MystifySprings.smooth(),
+                label = "navBlobSlot",
+            )
+            val clampedSlot = animSlot.coerceIn(0f, (count - 1).toFloat())
+            val pillOffsetX = slotWidth * clampedSlot
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(count, isRtl) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        held = true
-                        dragVelocityRatio = 0f
-                        fun xToSlot(x: Float): Float =
-                            resolveTabSlotFromX(
-                                xPx = x,
-                                totalWidthPx = size.width.toFloat(),
-                                padPx = padPx,
-                                slotCount = count,
-                                isRtl = isRtl,
-                            )
-                        glowPos = down.position
-                        var lastX = down.position.x
-                        var moved = false
-                        val startX = down.position.x
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            glowPos = change.position
-                            if (!change.pressed) {
-                                val finalSlot = xToSlot(change.position.x).roundToInt().coerceIn(0, count - 1)
-                                onSelectTab(MainTab.entries[finalSlot])
-                                break
-                            }
-                            val stepDx = abs(change.position.x - lastX)
-                            lastX = change.position.x
-                            dragVelocityRatio = (stepDx / 28f).coerceIn(0f, 1f)
-                            if (abs(change.position.x - startX) > 10f || moved) {
-                                moved = true
-                                dragFraction = xToSlot(change.position.x)
-                                change.consume()
-                            }
-                        }
-                        dragVelocityRatio = 0f
-                        dragFraction = -1f
-                        held = false
-                    }
-                },
-        ) {
-            // Layer 1: Captured bar surface (frosted page backdrop + resting pill + crisp tab icons).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (useRealBackdrop) Modifier.liquidBackdropSource(barSurfaceBackdrop) else Modifier),
+                    .pointerInput(count, isRtl) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            held = true
+                            dragVelocityRatio = 0f
+                            fun xToSlot(x: Float): Float =
+                                resolveTabSlotFromX(
+                                    xPx = x,
+                                    totalWidthPx = size.width.toFloat(),
+                                    padPx = padPx,
+                                    slotCount = count,
+                                    isRtl = isRtl,
+                                )
+                            glowPos = down.position
+                            var lastX = down.position.x
+                            var moved = false
+                            val startX = down.position.x
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                glowPos = change.position
+                                if (!change.pressed) {
+                                    val finalSlot = xToSlot(change.position.x).roundToInt().coerceIn(0, count - 1)
+                                    onSelectTab(tabs[finalSlot])
+                                    break
+                                }
+                                val stepDx = abs(change.position.x - lastX)
+                                lastX = change.position.x
+                                dragVelocityRatio = (stepDx / 28f).coerceIn(0f, 1f)
+                                if (abs(change.position.x - startX) > 10f || moved) {
+                                    moved = true
+                                    dragFraction = xToSlot(change.position.x)
+                                    change.consume()
+                                }
+                            }
+                            dragVelocityRatio = 0f
+                            dragFraction = -1f
+                            held = false
+                        }
+                    },
             ) {
-                if (useRealBackdrop) {
-                    RealLiquidGlassBackdropLayer(
-                        modifier = Modifier.matchParentSize(),
-                        cornerRadiusPx = with(density) { 30.dp.toPx() },
-                        tintColor = colors.popup.copy(alpha = 0.34f),
-                        opacity = 0.86f,
-                        preset = GlassMaterialPreset.REGULAR,
-                        isCapsule = true,
-                        isLight = colors.isLight,
-                        glow = glowAlpha,
-                        glowPos = glowPos,
-                    )
-                }
-
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 6.dp, vertical = 5.dp),
-                ) {
-                    // Resting active-tab capsule pill behind icons; fades out smoothly as held droplet takes over.
-                    Box(
-                        modifier = Modifier
-                            .offset(x = pillOffsetX)
-                            .width(slotWidth)
-                            .fillMaxHeight()
-                            .padding(horizontal = 2.dp)
-                            .graphicsLayer {
-                                alpha = if (isGlass) (1f - swell).coerceIn(0f, 1f) else 1f
-                            }
-                            .clip(pillShape)
-                            .background(
-                                colors.accent.copy(alpha = if (isGlass) 0.20f else 0.14f),
-                                pillShape,
-                            )
-                            .border(
-                                width = if (isGlass) 0.8.dp else 0.dp,
-                                color = if (isGlass) colors.tone(0.24f) else Color.Transparent,
-                                shape = pillShape,
-                            ),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val visualIndex = clampedSlot.roundToInt().coerceIn(0, count - 1)
-                        MainTab.entries.forEachIndexed { idx, tab ->
-                            val selected = idx == visualIndex
-                            val tint = if (selected) colors.accent else colors.muted
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = stringResource(tab.labelRes),
-                                    tint = tint,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    text = stringResource(tab.labelRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tint,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Layer 2: Held Liquid Glass droplet ON TOP, refracting the captured bar icons & scrolling backdrop.
-            if (isGlass && swell > 0.01f) {
-                val geom = computeDropletGeometry(
-                    slotWidthPx = slotWidthPx,
-                    barHeightPx = barHeightPx,
-                    slotFraction = clampedSlot,
-                    slotCount = count,
-                    swell = swell,
-                    dragVelocityRatio = smoothVelocity,
-                    padPx = padPx,
-                    isRtl = isRtl,
-                )
-                Box(
-                    modifier = Modifier
-                        .absoluteOffset { IntOffset(geom.leftPx.roundToInt(), geom.topPx.roundToInt()) }
-                        .width(with(density) { geom.widthPx.toDp() })
-                        .height(with(density) { geom.heightPx.toDp() })
-                        .graphicsLayer { alpha = swell.coerceIn(0f, 1f) }
-                        .clip(dropletShape)
-                        .then(
-                            if (useRealBackdrop) {
-                                Modifier
-                            } else {
-                                Modifier.background(colors.tone(0.14f), dropletShape)
-                            }
-                        )
-                        .border(
-                            width = 0.9.dp,
-                            brush = Brush.verticalGradient(
-                                listOf(colors.tone(0.46f), colors.tone(0.14f), colors.accent.copy(alpha = 0.24f))
-                            ),
-                            shape = dropletShape,
-                        ),
+                        .then(if (useRealBackdrop) Modifier.liquidBackdropSource(barSurfaceBackdrop) else Modifier),
                 ) {
                     if (useRealBackdrop) {
                         RealLiquidGlassBackdropLayer(
                             modifier = Modifier.matchParentSize(),
-                            cornerRadiusPx = with(density) { 28.dp.toPx() },
-                            tintColor = colors.tone(0.06f),
-                            opacity = 0.88f,
-                            preset = GlassMaterialPreset.BLOB,
+                            cornerRadiusPx = with(density) { 30.dp.toPx() },
+                            tintColor = colors.popup.copy(alpha = 0.34f),
+                            opacity = 0.86f,
+                            preset = GlassMaterialPreset.REGULAR,
                             isCapsule = true,
                             isLight = colors.isLight,
-                            glow = glowAlpha * 0.55f,
-                            glowPos = Offset(glowPos.x - geom.leftPx, glowPos.y - geom.topPx),
-                            explicitBackdrop = barSurfaceBackdrop,
+                            glow = glowAlpha,
+                            glowPos = glowPos,
                         )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = pillOffsetX)
+                                .width(slotWidth)
+                                .fillMaxHeight()
+                                .padding(horizontal = 2.dp)
+                                .graphicsLayer {
+                                    alpha = activePillVisibility * (if (isGlass) (1f - swell).coerceIn(0f, 1f) else 1f)
+                                }
+                                .clip(pillShape)
+                                .background(
+                                    colors.accent.copy(alpha = if (isGlass) 0.20f else 0.14f),
+                                    pillShape,
+                                )
+                                .border(
+                                    width = if (isGlass) 0.8.dp else 0.dp,
+                                    color = if (isGlass) colors.tone(0.24f) else Color.Transparent,
+                                    shape = pillShape,
+                                ),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val visualIndex = clampedSlot.roundToInt().coerceIn(0, count - 1)
+                            tabs.forEachIndexed { idx, tab ->
+                                val selected = (currentPrimarySlot >= 0 || held) && idx == visualIndex
+                                val tint = if (selected) colors.accent else colors.muted
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.labelRes),
+                                        tint = tint,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tint,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (isGlass && swell > 0.01f) {
+                    val geom = computeDropletGeometry(
+                        slotWidthPx = slotWidthPx,
+                        barHeightPx = barHeightPx,
+                        slotFraction = clampedSlot,
+                        slotCount = count,
+                        swell = swell,
+                        dragVelocityRatio = smoothVelocity,
+                        padPx = padPx,
+                        isRtl = isRtl,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .absoluteOffset { IntOffset(geom.leftPx.roundToInt(), geom.topPx.roundToInt()) }
+                            .width(with(density) { geom.widthPx.toDp() })
+                            .height(with(density) { geom.heightPx.toDp() })
+                            .graphicsLayer { alpha = swell.coerceIn(0f, 1f) }
+                            .clip(dropletShape)
+                            .then(
+                                if (useRealBackdrop) {
+                                    Modifier
+                                } else {
+                                    Modifier.background(colors.tone(0.14f), dropletShape)
+                                }
+                            )
+                            .border(
+                                width = 0.9.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(colors.tone(0.46f), colors.tone(0.14f), colors.accent.copy(alpha = 0.24f))
+                                ),
+                                shape = dropletShape,
+                            ),
+                    ) {
+                        if (useRealBackdrop) {
+                            RealLiquidGlassBackdropLayer(
+                                modifier = Modifier.matchParentSize(),
+                                cornerRadiusPx = with(density) { 28.dp.toPx() },
+                                tintColor = colors.tone(0.06f),
+                                opacity = 0.88f,
+                                preset = GlassMaterialPreset.BLOB,
+                                isCapsule = true,
+                                isLight = colors.isLight,
+                                glow = glowAlpha * 0.55f,
+                                glowPos = Offset(glowPos.x - geom.leftPx, glowPos.y - geom.topPx),
+                                explicitBackdrop = barSurfaceBackdrop,
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Separated standalone circular Liquid Glass Search button (iOS 26 style).
+        val searchShape = CircleShape
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .graphicsLayer {
+                    scaleX = searchScale
+                    scaleY = searchScale
+                }
+                .clip(searchShape)
+                .then(
+                    if (isGlass && useRealBackdrop) {
+                        Modifier
+                    } else if (isGlass) {
+                        Modifier.background(
+                            colors.popup.copy(alpha = if (isSearchActive) 0.92f else 0.84f),
+                            searchShape,
+                        )
+                    } else {
+                        Modifier.background(
+                            if (isSearchActive) colors.accent.copy(alpha = 0.20f) else colors.panel,
+                            searchShape,
+                        )
+                    }
+                )
+                .border(
+                    width = if (isSearchActive) 1.35.dp else 0.9.dp,
+                    brush = if (isSearchActive) {
+                        Brush.verticalGradient(
+                            listOf(colors.accent.copy(alpha = 0.90f), colors.accent.copy(alpha = 0.48f)),
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(colors.tone(0.36f), colors.tone(0.12f), colors.accent.copy(alpha = 0.16f)),
+                        )
+                    },
+                    shape = searchShape,
+                )
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        searchPressed = true
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                onSelectTab(MainTab.SEARCH)
+                                break
+                            }
+                        }
+                        searchPressed = false
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isGlass && useRealBackdrop) {
+                RealLiquidGlassBackdropLayer(
+                    modifier = Modifier.matchParentSize(),
+                    cornerRadiusPx = with(density) { 32.dp.toPx() },
+                    tintColor = if (isSearchActive) {
+                        colors.accent.copy(alpha = 0.24f)
+                    } else {
+                        colors.popup.copy(alpha = 0.34f)
+                    },
+                    opacity = 0.88f,
+                    preset = GlassMaterialPreset.REGULAR,
+                    isCapsule = true,
+                    isLight = colors.isLight,
+                )
+            }
+            if (isSearchActive && isGlass) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(colors.accent.copy(alpha = 0.16f)),
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = stringResource(R.string.nav_search),
+                tint = if (isSearchActive) colors.accent else colors.text,
+                modifier = Modifier.size(25.dp),
+            )
         }
     }
 }

@@ -518,4 +518,15 @@
     <string name="wn_097_lyrics_desc">単語ごとの光のスイープと浮き上がり演出に加え、再生中の波形が止まらないよう改善しました。</string>
     <string name="wn_097_polish_title">再生不可トラックのグレー表示</string>
     <string name="wn_097_polish_desc">再生できない曲を分かりやすく薄く表示し、リストや検索を見やすくしました。</string>
+    <string name="search_browse_all">すべて表示</string>
+    <string name="search_discover_playlists">おすすめプレイリスト</string>
+    <string name="search_explore_for_you">あなたへの発見</string>
+    <string name="search_cat_music">ミュージック</string>
+    <string name="search_cat_podcasts">ポッドキャスト</string>
+    <string name="search_cat_arabic">アラビック</string>
+    <string name="search_cat_pop">ポップ</string>
+    <string name="search_cat_hiphop">ヒップホップ</string>
+    <string name="search_cat_chill">チル</string>
+    <string name="search_cat_workout">ワークアウト</string>
+    <string name="search_cat_focus">集中</string>
 </resources>

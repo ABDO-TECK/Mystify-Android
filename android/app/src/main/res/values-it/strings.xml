@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">Effetto luce parola per parola con rilievo e bagliore, più visualizzatore audio sempre attivo.</string>
     <string name="wn_097_polish_title">Brani non disponibili attenuati</string>
     <string name="wn_097_polish_desc">I brani non riproducibili sono attenuati chiaramente per mantenere ordinate le playlist.</string>
+    <string name="search_browse_all">Sfoglia tutto</string>
+    <string name="search_discover_playlists">Scopri playlist</string>
+    <string name="search_explore_for_you">Esplora per te</string>
+    <string name="search_cat_music">Musica</string>
+    <string name="search_cat_podcasts">Podcast</string>
+    <string name="search_cat_arabic">Hit arabe</string>
+    <string name="search_cat_pop">Pop</string>
+    <string name="search_cat_hiphop">Hip-hop</string>
+    <string name="search_cat_chill">Relax</string>
+    <string name="search_cat_workout">Allenamento</string>
+    <string name="search_cat_focus">Concentrazione</string>
 </resources>

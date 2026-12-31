@@ -91,6 +91,10 @@ class LiquidBackdropState internal constructor(
     var isRecording: Boolean = false
         internal set
 
+    fun invalidateCapture() {
+        hasRecorded = false
+    }
+
     val isReady: Boolean
         get() = canDrawBackdropLayer(
             width = rootSize.width,
@@ -134,18 +138,32 @@ fun rememberLiquidBackdropState(): LiquidBackdropState {
 /**
  * Captures the wrapped content subtree into [state.layer] before drawing it to screen.
  * When [enabled] is false, skips offscreen GPU recording and draws directly for maximum FPS.
+ * When [freezeWhenRecorded] is true, captures a crisp frame once when [enabled] turns true
+ * and avoids re-recording the full app on every animation frame while a modal slides over it.
  */
 fun Modifier.liquidBackdropSource(
     state: LiquidBackdropState,
     enabled: Boolean = true,
+    freezeWhenRecorded: Boolean = false,
 ): Modifier =
     this
         .onGloballyPositioned { coords ->
+            val prevSize = state.rootSize
             state.rootOffset = coords.positionInWindow()
             state.rootSize = coords.size
+            if (freezeWhenRecorded && prevSize != coords.size && state.hasRecorded) {
+                state.hasRecorded = false
+            }
         }
         .drawWithContent {
             if (!enabled || size.width <= 1f || size.height <= 1f || state.isRecording) {
+                if (!enabled && freezeWhenRecorded && state.hasRecorded) {
+                    state.hasRecorded = false
+                }
+                drawContent()
+                return@drawWithContent
+            }
+            if (freezeWhenRecorded && state.hasRecorded) {
                 drawContent()
                 return@drawWithContent
             }
@@ -189,12 +207,13 @@ fun computePreBlurRadiusPx(
         GlassMaterialPreset.REGULAR -> (preset.blur * safeDensity * 0.72f).coerceIn(0f, 16f)
         else -> 0f
     }
-    val scale = when (quality) {
-        GlassQuality.HIGH -> 1f
-        GlassQuality.REDUCED -> if (preset == GlassMaterialPreset.THICK) 0.62f else 0.60f
-        GlassQuality.LOW -> 0f
+    val (scale, cap) = when (quality) {
+        GlassQuality.HIGH -> 1f to if (preset == GlassMaterialPreset.THICK) 34f else 16f
+        GlassQuality.REDUCED -> (if (preset == GlassMaterialPreset.THICK) 0.60f else 0.56f) to
+            if (preset == GlassMaterialPreset.THICK) 18f else 10f
+        GlassQuality.LOW -> 0f to 0f
     }
-    return (base * scale).coerceAtLeast(0f)
+    return (base * scale).coerceIn(0f, cap)
 }
 
 /**
@@ -657,6 +676,7 @@ fun RealLiquidGlassBackdropLayer(
     glowPos: Offset? = null,
     explicitBackdrop: LiquidBackdropState? = null,
     extraOffsetY: () -> Float = { 0f },
+    isAnimating: Boolean = false,
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     val quality = LocalGlassQuality.current
@@ -699,11 +719,20 @@ fun RealLiquidGlassBackdropLayer(
                     density = density,
                     quality = quality,
                 )
-                val preBlurPx = computePreBlurRadiusPx(
-                    preset = preset,
-                    density = density,
-                    quality = quality,
-                )
+                val preBlurPx = if (isAnimating && quality != GlassQuality.HIGH) {
+                    0f
+                } else {
+                    computePreBlurRadiusPx(
+                        preset = preset,
+                        density = density,
+                        quality = quality,
+                    )
+                }
+                val effectiveShaderBlur = when {
+                    preBlurPx > 0.5f -> 0f
+                    isAnimating && quality != GlassQuality.HIGH -> cfg.blurPx * 0.45f
+                    else -> cfg.blurPx
+                }
                 val gx = glowPos?.x ?: (cfg.widthPx * 0.5f)
                 val gy = glowPos?.y ?: (cfg.heightPx * 0.5f)
                 val key = buildGlassEffectCacheKey(
@@ -732,7 +761,7 @@ fun RealLiquidGlassBackdropLayer(
                     shader.setFloatUniform("iPinch", cfg.pinchPx)
                     shader.setFloatUniform("iDispersion", preset.dispersion)
                     shader.setFloatUniform("iCornerDispersion", cfg.cornerDispersion)
-                    shader.setFloatUniform("iBlurPx", if (preBlurPx > 0.5f) 0f else cfg.blurPx)
+                    shader.setFloatUniform("iBlurPx", effectiveShaderBlur)
                     shader.setFloatUniform("iLightSpill", cfg.lightSpill)
                     shader.setFloatUniform("iMagnify", cfg.magnify)
                     shader.setFloatUniform("iSideways", cfg.sideways)

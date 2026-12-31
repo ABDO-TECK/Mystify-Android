@@ -207,6 +207,8 @@ data class MystifyPalette(
     val muted: Color,
     val faint: Color,
     val accent: Color,
+    val secondaryAccent: Color = accent,
+    val bgGlowSecondary: Color = Color.Transparent,
     val ink: Color,
     val playBg: Color,
     val playColor: Color,
@@ -233,8 +235,35 @@ data class MystifyPalette(
             skin: MystifySkin,
             preset: MystifyPreset?,
             dynamicAccentColor: Int? = null,
+            coverPalette: ExtractedCoverPalette? = null,
         ): MystifyPalette {
             val base = resolveBase(skin, preset)
+            if (coverPalette != null) {
+                val primary = deriveReadableAccent(coverPalette.primaryRgb, base.bgTop)
+                val secondary = deriveReadableAccent(coverPalette.secondaryRgb, base.bgTop)
+                val deepColor = Color(
+                    red = ((coverPalette.deepRgb ushr 16) and 0xFF) / 255f,
+                    green = ((coverPalette.deepRgb ushr 8) and 0xFF) / 255f,
+                    blue = (coverPalette.deepRgb and 0xFF) / 255f,
+                    alpha = 1f,
+                )
+                val ink = contrastingInk(primary, base.ink)
+                val isGlass = skin == MystifySkin.LIQUID_GLASS
+                val tintedBgTop = if (isGlass && base.bgTop.perceivedLuma() > 0.005f) {
+                    lerp(base.bgTop, deepColor, 0.30f)
+                } else {
+                    base.bgTop
+                }
+                return base.copy(
+                    bgTop = tintedBgTop,
+                    accent = primary,
+                    secondaryAccent = secondary,
+                    playBg = primary,
+                    playColor = ink,
+                    bgGlow = if (isGlass) primary.copy(alpha = if (preset == null) 0.44f else 0.34f) else Color.Transparent,
+                    bgGlowSecondary = if (isGlass) secondary.copy(alpha = if (preset == null) 0.34f else 0.26f) else Color.Transparent,
+                )
+            }
             if (dynamicAccentColor == null) return base
             val accent = deriveReadableAccent(dynamicAccentColor, base.bgTop)
             val ink = contrastingInk(accent, base.ink)
@@ -245,9 +274,11 @@ data class MystifyPalette(
             }
             return base.copy(
                 accent = accent,
+                secondaryAccent = accent,
                 playBg = accent,
                 playColor = ink,
                 bgGlow = glow,
+                bgGlowSecondary = if (skin == MystifySkin.LIQUID_GLASS) glow.copy(alpha = glow.alpha * 0.65f) else Color.Transparent,
             )
         }
 

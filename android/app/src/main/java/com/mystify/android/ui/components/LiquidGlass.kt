@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -90,13 +91,31 @@ fun MystifyBackground(
                 } else {
                     null
                 }
-                val secondaryGlow = if (colors.bgGlow.alpha > 0.001f) {
+                val secondaryBase = if (colors.bgGlowSecondary.alpha > 0.001f) {
+                    colors.bgGlowSecondary
+                } else {
+                    colors.accent.copy(alpha = colors.bgGlow.alpha * 0.24f)
+                }
+                val secondaryGlow = if (secondaryBase.alpha > 0.001f) {
                     Brush.radialGradient(
-                        0.0f to colors.accent.copy(alpha = colors.bgGlow.alpha * 0.18f),
-                        0.5f to colors.accent.copy(alpha = colors.bgGlow.alpha * 0.05f),
+                        0.0f to secondaryBase,
+                        0.45f to secondaryBase.copy(alpha = secondaryBase.alpha * 0.42f),
+                        0.78f to secondaryBase.copy(alpha = secondaryBase.alpha * 0.08f),
                         1.0f to Color.Transparent,
-                        center = Offset(w * 0.12f, h * 0.88f),
-                        radius = maxOf(w, h) * 0.85f,
+                        center = Offset(w * 0.14f, h * 0.86f),
+                        radius = maxOf(w, h) * 0.92f,
+                    )
+                } else {
+                    null
+                }
+                val centerMix = if (colors.bgGlow.alpha > 0.001f && secondaryBase.alpha > 0.001f) {
+                    val mixed = lerp(colors.bgGlow, secondaryBase, 0.5f)
+                    Brush.radialGradient(
+                        0.0f to mixed.copy(alpha = (mixed.alpha * 0.34f).coerceAtMost(0.24f)),
+                        0.55f to mixed.copy(alpha = (mixed.alpha * 0.10f).coerceAtMost(0.08f)),
+                        1.0f to Color.Transparent,
+                        center = Offset(w * 0.42f, h * 0.48f),
+                        radius = maxOf(w, h) * 0.76f,
                     )
                 } else {
                     null
@@ -105,6 +124,7 @@ fun MystifyBackground(
                     drawRect(brush = bgBrush)
                     if (glowBrush != null) drawRect(brush = glowBrush)
                     if (secondaryGlow != null) drawRect(brush = secondaryGlow)
+                    if (centerMix != null) drawRect(brush = centerMix)
                 }
             },
         content = content,
@@ -132,6 +152,7 @@ fun LiquidGlassSurface(
     useBackdrop: Boolean = true,
     explicitBackdrop: LiquidBackdropState? = null,
     extraOffsetY: () -> Float = { 0f },
+    isAnimating: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -237,6 +258,7 @@ fun LiquidGlassSurface(
                     isLight = colors.isLight,
                     explicitBackdrop = backdrop,
                     extraOffsetY = extraOffsetY,
+                    isAnimating = isAnimating,
                 )
             }
             Box(modifier = Modifier.padding(padding)) {

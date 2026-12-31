@@ -1794,10 +1794,10 @@ fun SettingsHubScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(SquircleShape(14.dp))
-                            .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.tone(0.05f))
+                            .background(if (selected) colors.accent.copy(alpha = 0.24f) else colors.tone(0.12f))
                             .border(
                                 width = 1.dp,
-                                color = if (selected) colors.accent else Color.Transparent,
+                                color = if (selected) colors.accent else colors.tone(0.20f),
                                 shape = SquircleShape(14.dp),
                             )
                             .clickable {

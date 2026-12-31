@@ -1,8 +1,8 @@
 package com.mystify.android.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,6 +12,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import com.mystify.android.ui.theme.ExtractedCoverPalette
+import androidx.activity.compose.BackHandler
 import android.os.PowerManager
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -159,9 +167,43 @@ data class StageCoverBackdropPalette(
     val secondaryOrb: Color,
 )
 
+data class StageSwipeDismissVisual(
+    val progress: Float,
+    val scale: Float,
+    val cornerRadiusDp: Float,
+    val glassRimAlpha: Float,
+    val glassVeilAlpha: Float,
+)
+
+fun computeStageSwipeDismissVisual(
+    dragOffsetPx: Float,
+    screenHeightPx: Float,
+): StageSwipeDismissVisual {
+    val safeDrag = if (dragOffsetPx.isFinite()) dragOffsetPx.coerceAtLeast(0f) else 0f
+    val safeH = if (screenHeightPx.isFinite()) screenHeightPx.coerceAtLeast(1f) else 1f
+    val progress = (safeDrag / (safeH * 0.48f)).coerceIn(0f, 1f)
+    return StageSwipeDismissVisual(
+        progress = progress,
+        scale = (1f - 0.055f * progress).coerceIn(0.92f, 1f),
+        cornerRadiusDp = (36f * (progress * 2.2f).coerceIn(0f, 1f)),
+        glassRimAlpha = (0.52f * progress).coerceIn(0f, 0.52f),
+        glassVeilAlpha = (0.16f * progress).coerceIn(0f, 0.16f),
+    )
+}
+
+fun shouldDismissStageSwipe(
+    dragOffsetPx: Float,
+    velocityYPxPerSec: Float,
+    screenHeightPx: Float,
+): Boolean {
+    if (!dragOffsetPx.isFinite() || !velocityYPxPerSec.isFinite() || !screenHeightPx.isFinite()) return false
+    val safeH = screenHeightPx.coerceAtLeast(1f)
+    return dragOffsetPx > safeH * 0.22f || (dragOffsetPx > 72f && velocityYPxPerSec > 850f)
+}
+
 /**
  * Pure helper deriving an elegant multi-stop gradient and two ambient orbs from the
- * active track's cover RGB (or fallback theme accent when absent).
+ * active track's extracted multi-color palette (or cover RGB / theme accent fallback).
  */
 fun deriveStageCoverPalette(
     coverRgb: Int?,
@@ -169,8 +211,9 @@ fun deriveStageCoverPalette(
     bgTop: Color,
     bgBottom: Color,
     isLight: Boolean,
+    extractedPalette: ExtractedCoverPalette? = null,
 ): StageCoverBackdropPalette {
-    val baseArgb = coverRgb ?: fallbackAccent.toArgb()
+    val baseArgb = extractedPalette?.primaryRgb ?: coverRgb ?: fallbackAccent.toArgb()
     val r = ((baseArgb ushr 16) and 0xFF) / 255f
     val g = ((baseArgb ushr 8) and 0xFF) / 255f
     val b = (baseArgb and 0xFF) / 255f
@@ -209,6 +252,50 @@ fun deriveStageCoverPalette(
             blue = (bb + m).coerceIn(0f, 1f),
             alpha = alpha.coerceIn(0f, 1f),
         )
+    }
+
+    if (extractedPalette != null) {
+        fun rgbToHsv(rgb: Int): FloatArray {
+            val rr = ((rgb ushr 16) and 0xFF) / 255f
+            val gg = ((rgb ushr 8) and 0xFF) / 255f
+            val bb = (rgb and 0xFF) / 255f
+            val mx = maxOf(rr, gg, bb)
+            val mn = minOf(rr, gg, bb)
+            val dl = mx - mn
+            val hh = when {
+                dl <= 1e-5f -> 220f
+                mx == rr -> 60f * (((gg - bb) / dl) % 6f)
+                mx == gg -> 60f * (((bb - rr) / dl) + 2f)
+                else -> 60f * (((rr - gg) / dl) + 4f)
+            }.let { if (it < 0f) it + 360f else it }
+            val ss = if (mx <= 1e-5f) 0f else dl / mx
+            return floatArrayOf(hh, ss, mx)
+        }
+        val pHsv = rgbToHsv(extractedPalette.primaryRgb)
+        val sHsv = rgbToHsv(extractedPalette.secondaryRgb)
+        val tHsv = rgbToHsv(extractedPalette.tertiaryRgb)
+        val dHsv = rgbToHsv(extractedPalette.deepRgb)
+        val pSat = pHsv[1].coerceIn(0.32f, 0.80f)
+        val sSat = sHsv[1].coerceIn(0.30f, 0.78f)
+        val tSat = tHsv[1].coerceIn(0.30f, 0.76f)
+        val dSat = dHsv[1].coerceIn(0.28f, 0.72f)
+        return if (isLight) {
+            StageCoverBackdropPalette(
+                top = lerp(bgTop, hsvToColor(pHsv[0], pSat * 0.42f, 0.94f), 0.62f),
+                mid = lerp(bgTop, hsvToColor(sHsv[0], sSat * 0.34f, 0.95f), 0.50f),
+                bottom = lerp(bgBottom, hsvToColor(tHsv[0], tSat * 0.24f, 0.94f), 0.32f),
+                primaryOrb = hsvToColor(pHsv[0], pSat * 0.68f, 0.92f, 0.38f),
+                secondaryOrb = hsvToColor(sHsv[0], sSat * 0.62f, 0.94f, 0.32f),
+            )
+        } else {
+            StageCoverBackdropPalette(
+                top = lerp(bgTop, hsvToColor(pHsv[0], pSat, 0.34f), 0.82f),
+                mid = lerp(bgTop, hsvToColor(sHsv[0], sSat * 0.90f, 0.22f), 0.68f),
+                bottom = lerp(bgBottom, hsvToColor(dHsv[0], dSat, 0.12f), 0.58f),
+                primaryOrb = hsvToColor(pHsv[0], pSat.coerceAtLeast(0.45f), 0.76f, 0.46f),
+                secondaryOrb = hsvToColor(tHsv[0], tSat.coerceAtLeast(0.42f), 0.68f, 0.34f),
+            )
+        }
     }
 
     return if (isLight) {
@@ -324,6 +411,7 @@ fun StageScreen(
     onSetSleepTimer: (SleepTimerMode) -> Unit,
     onToggleCanvas: () -> Unit = {},
     onExportTrack: () -> Unit = {},
+    extractedCoverPalette: ExtractedCoverPalette? = null,
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -709,23 +797,121 @@ fun StageScreen(
         }
 
         val showVideoBackdrop = canvasEnabled && canvas?.hasCanvas == true
-        val stageCoverPalette = remember(track?.color, colors.accent, colors.bgTop, colors.bgBottom, colors.isLight) {
+        val stageCoverPalette = remember(track?.color, extractedCoverPalette, colors.accent, colors.bgTop, colors.bgBottom, colors.isLight) {
             deriveStageCoverPalette(
                 coverRgb = track?.color,
                 fallbackAccent = colors.accent,
                 bgTop = colors.bgTop,
                 bgBottom = colors.bgBottom,
                 isLight = colors.isLight,
+                extractedPalette = extractedCoverPalette,
             )
         }
+        val coverScrollState = rememberScrollState()
+        val density = LocalDensity.current
+        var swipeDragPx by remember { mutableFloatStateOf(0f) }
+        var isSwipingDown by remember { mutableStateOf(false) }
+        var dismissingBySwipe by remember { mutableStateOf(false) }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        LaunchedEffect(dismissingBySwipe) {
+            if (dismissingBySwipe) {
+                delay(210L)
+                onDismiss()
+            }
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val screenHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+            val animSwipeY by animateFloatAsState(
+                targetValue = if (dismissingBySwipe) screenHeightPx else swipeDragPx,
+                animationSpec = when {
+                    isSwipingDown -> MystifySprings.snap()
+                    dismissingBySwipe -> tween(durationMillis = 210, easing = FastOutSlowInEasing)
+                    else -> MystifySprings.smooth()
+                },
+                label = "stageSwipeY",
+            )
+            val swipeVis = computeStageSwipeDismissVisual(animSwipeY, screenHeightPx)
+            val swipeShape = remember(swipeVis.cornerRadiusDp) {
+                SquircleShape(swipeVis.cornerRadiusDp.dp)
+            }
+            val allowBodySwipe = activeView == StageView.COVER && coverScrollState.value == 0
+
+            fun Modifier.stageSwipeGesture(alwaysAllow: Boolean): Modifier =
+                this.pointerInput(alwaysAllow, allowBodySwipe, screenHeightPx, dismissingBySwipe) {
+                    if (dismissingBySwipe || (!alwaysAllow && !allowBodySwipe)) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        var dragging = false
+                        var startY = down.position.y
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            if (!change.pressed) {
+                                if (dragging) {
+                                    val velY = tracker.calculateVelocity().y
+                                    isSwipingDown = false
+                                    if (shouldDismissStageSwipe(swipeDragPx, velY, screenHeightPx)) {
+                                        dismissingBySwipe = true
+                                    } else {
+                                        swipeDragPx = 0f
+                                    }
+                                }
+                                break
+                            }
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - startY
+                            if (!dragging) {
+                                if (dy > 14f && dy > kotlin.math.abs(dx) * 1.25f) {
+                                    dragging = true
+                                    isSwipingDown = true
+                                    startY = change.position.y - dy * 0.5f
+                                    swipeDragPx = (change.position.y - startY).coerceAtLeast(0f)
+                                    change.consume()
+                                } else if (kotlin.math.abs(dx) > 18f || dy < -18f) {
+                                    break
+                                }
+                            } else {
+                                swipeDragPx = (change.position.y - startY).coerceAtLeast(0f)
+                                change.consume()
+                            }
+                        }
+                    }
+                }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = animSwipeY
+                        scaleX = swipeVis.scale
+                        scaleY = swipeVis.scale
+                    }
+                    .then(if (animSwipeY > 1f) Modifier.clip(swipeShape) else Modifier)
+                    .then(
+                        if (animSwipeY > 1f) {
+                            Modifier.border(
+                                width = 1.2.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        colors.tone(swipeVis.glassRimAlpha),
+                                        colors.accent.copy(alpha = swipeVis.glassRimAlpha * 0.65f),
+                                        colors.tone(swipeVis.glassRimAlpha * 0.35f),
+                                    ),
+                                ),
+                                shape = swipeShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .liquidBackdropSource(
                         state = stageSceneBackdrop,
                         enabled = stageOverlayHost.hasActiveOverlay && useHardwareGlass,
+                        freezeWhenRecorded = true,
                     ),
             ) {
                 // Dedicated non-recursive background layer (cover-inspired gradient OR full-screen Canvas video)
@@ -751,6 +937,15 @@ fun StageScreen(
                     }
                 }
 
+                // Translucent Liquid Glass specular veil while gliding down over the app.
+                if (swipeVis.glassVeilAlpha > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = swipeVis.glassVeilAlpha * 0.42f)),
+                    )
+                }
+
                 CompositionLocalProvider(
                     LocalBackgroundBackdrop provides stageBgBackdrop,
                     LocalLiquidBackdrop provides stageBgBackdrop,
@@ -760,12 +955,30 @@ fun StageScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .safeDrawingPadding()
+                            .stageSwipeGesture(alwaysAllow = false)
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        // Sleek Liquid Glass grab handle for intuitive swipe-down dismissal.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .stageSwipeGesture(alwaysAllow = true)
+                                .padding(bottom = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 40.dp, height = 4.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.tone(0.32f)),
+                            )
+                        }
                         // Top bar
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .stageSwipeGesture(alwaysAllow = true),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -1043,7 +1256,7 @@ fun StageScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .then(if (!showVideoBackdrop) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        .then(if (!showVideoBackdrop) Modifier.verticalScroll(coverScrollState) else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = if (showVideoBackdrop) Arrangement.Bottom else Arrangement.Center,
                 ) {

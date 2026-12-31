@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">Плавный световой переход по словам с подсветкой и бесперебойная работа аудиополос.</string>
     <string name="wn_097_polish_title">Затемнение недоступных треков</string>
     <string name="wn_097_polish_desc">Песни, которые нельзя воспроизвести, теперь аккуратно затемнены в списках и поиске.</string>
+    <string name="search_browse_all">Обзор</string>
+    <string name="search_discover_playlists">Плейлисты для вас</string>
+    <string name="search_explore_for_you">Откройте для себя</string>
+    <string name="search_cat_music">Музыка</string>
+    <string name="search_cat_podcasts">Подкасты</string>
+    <string name="search_cat_arabic">Арабские хиты</string>
+    <string name="search_cat_pop">Поп</string>
+    <string name="search_cat_hiphop">Хип-хоп</string>
+    <string name="search_cat_chill">Спокойствие</string>
+    <string name="search_cat_workout">Тренировка</string>
+    <string name="search_cat_focus">Фокус</string>
 </resources>

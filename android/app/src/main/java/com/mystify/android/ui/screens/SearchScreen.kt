@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -26,9 +27,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -54,9 +69,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
+import com.mystify.android.core.HomePageData
 import com.mystify.android.core.JamLinkParser
+import com.mystify.android.core.LocalIsOnline
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlayerSnapshot
 import com.mystify.android.core.SearchPageData
@@ -111,6 +130,30 @@ fun visibleSearchSections(data: SearchPageData, filter: SearchFilter): List<Sear
     }
 }
 
+/**
+ * Vibrant Spotify-style browse categories shown on Search before the user types a query.
+ */
+data class SearchBrowseCategory(
+    val id: String,
+    val labelRes: Int,
+    val query: String,
+    val targetFilter: SearchFilter,
+    val colorStart: Long,
+    val colorEnd: Long,
+    val icon: ImageVector,
+)
+
+val SEARCH_BROWSE_CATEGORIES: List<SearchBrowseCategory> = listOf(
+    SearchBrowseCategory("music", R.string.search_cat_music, "Top Hits", SearchFilter.ALL, 0xFFE91E63L, 0xFFAD1457L, Icons.Rounded.MusicNote),
+    SearchBrowseCategory("podcasts", R.string.search_cat_podcasts, "Podcast", SearchFilter.SHOWS, 0xFF00897BL, 0xFF004D40L, Icons.Rounded.Podcasts),
+    SearchBrowseCategory("arabic", R.string.search_cat_arabic, "Arabic Hits", SearchFilter.ALL, 0xFF1E88E5L, 0xFF0D47A1L, Icons.Rounded.GraphicEq),
+    SearchBrowseCategory("pop", R.string.search_cat_pop, "Pop", SearchFilter.ALL, 0xFF8E24AAL, 0xFF4A148CL, Icons.Rounded.AutoAwesome),
+    SearchBrowseCategory("hiphop", R.string.search_cat_hiphop, "Hip Hop", SearchFilter.ALL, 0xFFF4511EL, 0xFFBF360CL, Icons.Rounded.Headphones),
+    SearchBrowseCategory("chill", R.string.search_cat_chill, "Chill", SearchFilter.ALL, 0xFF00ACC1L, 0xFF006064L, Icons.Rounded.Spa),
+    SearchBrowseCategory("workout", R.string.search_cat_workout, "Workout", SearchFilter.ALL, 0xFFD32F2FL, 0xFF8E0000L, Icons.Rounded.FitnessCenter),
+    SearchBrowseCategory("focus", R.string.search_cat_focus, "Focus", SearchFilter.ALL, 0xFF43A047L, 0xFF1B5E20L, Icons.Rounded.SelfImprovement),
+)
+
 @Composable
 fun SearchScreen(
     snapshot: PlayerSnapshot,
@@ -121,6 +164,8 @@ fun SearchScreen(
     onOpenJamLink: (String) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
+    val isOnline = LocalIsOnline.current
+    val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
@@ -132,8 +177,31 @@ fun SearchScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var submitNonce by remember { mutableIntStateOf(0) }
     var lastSubmittedNonce by remember { mutableIntStateOf(0) }
+    var discoverData by remember { mutableStateOf<HomePageData?>(null) }
 
     val detectedJamLink = remember(query) { JamLinkParser.extract(query) }
+
+    LaunchedEffect(isOnline) {
+        if (!isOnline) return@LaunchedEffect
+        val cached = MystifyNative.loadHome(facet = "", useCache = true)
+        if (cached.ok && cached.sections.isNotEmpty()) {
+            discoverData = cached
+        } else {
+            val fresh = MystifyNative.loadHome(facet = "", useCache = false)
+            if (fresh.ok && fresh.sections.isNotEmpty()) {
+                discoverData = fresh
+            }
+        }
+    }
+
+    val discoverCards = remember(discoverData) {
+        discoverData?.sections.orEmpty()
+            .flatMap { it.cards }
+            .filter { !it.artUrl.isNullOrEmpty() }
+            .distinctBy { it.uri }
+    }
+    val featuredPortraitCards = remember(discoverCards) { discoverCards.take(10) }
+    val exploreShelfCards = remember(discoverCards) { discoverCards.drop(10).take(12).ifEmpty { discoverCards.take(8) } }
 
     fun dismissKeyboard() {
         keyboardController?.hide()
@@ -201,22 +269,24 @@ fun SearchScreen(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SearchFilter.entries.forEach { f ->
-                        FacetPill(
-                            label = stringResource(f.labelRes),
-                            selected = filter == f,
-                            onClick = {
-                                dismissKeyboard()
-                                filter = f
-                            },
-                        )
+                if (query.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SearchFilter.entries.forEach { f ->
+                            FacetPill(
+                                label = stringResource(f.labelRes),
+                                selected = filter == f,
+                                onClick = {
+                                    dismissKeyboard()
+                                    filter = f
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -275,13 +345,97 @@ fun SearchScreen(
                 }
             }
         } else if (query.isBlank()) {
-            item(key = "search_prompt") {
-                Text(
-                    text = stringResource(R.string.search_empty_prompt),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.muted,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
-                )
+            item(key = "search_browse_categories") {
+                val categoryRows = remember { SEARCH_BROWSE_CATEGORIES.chunked(2) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    categoryRows.forEachIndexed { rowIdx, pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            pair.forEachIndexed { colIdx, cat ->
+                                val previewArt = discoverCards.getOrNull((rowIdx * 2 + colIdx) % maxOf(1, discoverCards.size))?.artUrl
+                                SearchCategoryTile(
+                                    category = cat,
+                                    artUrl = previewArt,
+                                    onClick = {
+                                        dismissKeyboard()
+                                        filter = cat.targetFilter
+                                        query = cat.query
+                                        submitNonce++
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (featuredPortraitCards.isNotEmpty()) {
+                item(key = "search_discover_playlists") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.search_discover_playlists),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.text,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(featuredPortraitCards, key = { "dp_${it.uri}" }) { card ->
+                                val accentHex = SEARCH_BROWSE_CATEGORIES[
+                                    kotlin.math.abs(card.uri.hashCode()) % SEARCH_BROWSE_CATEGORIES.size
+                                ].colorStart
+                                SearchPortraitDiscoveryCard(
+                                    card = card,
+                                    edgeColor = Color(accentHex),
+                                    onClick = {
+                                        dismissKeyboard()
+                                        onOpenCard(card)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (exploreShelfCards.isNotEmpty()) {
+                item(key = "search_explore_shelf") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.search_explore_for_you),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.text,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(exploreShelfCards, key = { "ex_${it.uri}" }) { card ->
+                                CatalogCardTile(
+                                    card = card,
+                                    onClick = {
+                                        dismissKeyboard()
+                                        onOpenCard(card)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         } else if (loading && results == null) {
             item(key = "search_glass_skeleton") {
@@ -685,6 +839,170 @@ private fun SearchGridCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun SearchCategoryTile(
+    category: SearchBrowseCategory,
+    artUrl: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val shape = remember { SquircleShape(14.dp) }
+    val bgBrush = remember(category.colorStart, category.colorEnd) {
+        Brush.linearGradient(listOf(Color(category.colorStart), Color(category.colorEnd)))
+    }
+    val previewRequest = remember(artUrl, context) {
+        artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(160, 160)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .build()
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .height(92.dp)
+            .clip(shape)
+            .background(bgBrush, shape)
+            .border(0.8.dp, Color.White.copy(alpha = 0.16f), shape)
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = stringResource(category.labelRes),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(start = 12.dp, top = 12.dp, end = 64.dp),
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 4.dp, bottom = 2.dp)
+                .size(58.dp)
+                .graphicsLayer {
+                    rotationZ = 20f
+                    translationX = 10f
+                    translationY = 12f
+                }
+                .shadow(8.dp, SquircleShape(10.dp))
+                .clip(SquircleShape(10.dp))
+                .background(Color.White.copy(alpha = 0.22f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (previewRequest != null) {
+                AsyncImage(
+                    model = previewRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = category.icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.90f),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchPortraitDiscoveryCard(
+    card: CatalogCard,
+    edgeColor: Color,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val shape = remember { SquircleShape(16.dp) }
+    val imgRequest = remember(card.artUrl, context) {
+        card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(320, 420)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .build()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .width(156.dp)
+            .height(210.dp)
+            .clickable(onClick = onClick),
+    ) {
+        // Signature tilted colored backing card peeking from the end side (Spotify-style).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 8.dp, bottom = 8.dp, start = 10.dp)
+                .graphicsLayer { rotationZ = 2.5f }
+                .clip(shape)
+                .background(edgeColor.copy(alpha = 0.85f)),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(end = 8.dp)
+                .clip(shape)
+                .background(Color(0xFF14141C))
+                .border(0.75.dp, Color.White.copy(alpha = 0.14f), shape),
+        ) {
+            if (imgRequest != null) {
+                AsyncImage(
+                    model = imgRequest,
+                    contentDescription = card.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            0.48f to Color.Black.copy(alpha = 0.10f),
+                            1.0f to Color.Black.copy(alpha = 0.86f),
+                        ),
+                    ),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = card.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (card.subtitle.isNotEmpty()) {
+                    Text(
+                        text = card.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">إضاءة متدرجة كلمة بكلمة مع ارتفاع وتوهج انسيابي مع الحفاظ على ترابط الحروف العربية، وأعمدة صوت ثابتة لا تتوقف.</string>
     <string name="wn_097_polish_title">تعتيم الأغاني غير المتاحة</string>
     <string name="wn_097_polish_desc">تظهر الأغاني غير القابلة للتشغيل معتمة بوضوح لتسهيل التصفح داخل القوائم والبحث.</string>
+    <string name="search_browse_all">تصفّح الكل</string>
+    <string name="search_discover_playlists">اكتشف قوائم التشغيل</string>
+    <string name="search_explore_for_you">مقترحات لك</string>
+    <string name="search_cat_music">موسيقى</string>
+    <string name="search_cat_podcasts">بودكاست</string>
+    <string name="search_cat_arabic">أغانٍ عربية</string>
+    <string name="search_cat_pop">بوب</string>
+    <string name="search_cat_hiphop">هيب هوب</string>
+    <string name="search_cat_chill">استرخاء</string>
+    <string name="search_cat_workout">تمارين</string>
+    <string name="search_cat_focus">تركيز</string>
 </resources>

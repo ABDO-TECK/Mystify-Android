@@ -516,4 +516,15 @@
     <string name="wn_097_lyrics_desc">Barrido luminoso palabra por palabra con elevación y brillo, además de un visualizador de audio sin interrupciones.</string>
     <string name="wn_097_polish_title">Pistas no disponibles atenuadas</string>
     <string name="wn_097_polish_desc">Las canciones que no se pueden reproducir aparecen atenuadas para facilitar la lectura de tus listas.</string>
+    <string name="search_browse_all">Explorar todo</string>
+    <string name="search_discover_playlists">Descubre playlists</string>
+    <string name="search_explore_for_you">Explora para ti</string>
+    <string name="search_cat_music">Música</string>
+    <string name="search_cat_podcasts">Pódcasts</string>
+    <string name="search_cat_arabic">Éxitos árabes</string>
+    <string name="search_cat_pop">Pop</string>
+    <string name="search_cat_hiphop">Hip-hop</string>
+    <string name="search_cat_chill">Relax</string>
+    <string name="search_cat_workout">Entrenamiento</string>
+    <string name="search_cat_focus">Concentración</string>
 </resources>

@@ -518,4 +518,15 @@
     <string name="wn_097_lyrics_desc">단어별 빛 스윕과 발광 효과, 그리고 재생 중 멈추지 않는 오디오 막대 효과를 제공합니다.</string>
     <string name="wn_097_polish_title">재생 불가 트랙 흐리게 표시</string>
     <string name="wn_097_polish_desc">재생할 수 없는 곡을 흐리게 표시해 재생목록과 검색 결과를 쉽게 구분할 수 있습니다.</string>
+    <string name="search_browse_all">모두 둘러보기</string>
+    <string name="search_discover_playlists">추천 플레이리스트</string>
+    <string name="search_explore_for_you">나를 위한 탐색</string>
+    <string name="search_cat_music">음악</string>
+    <string name="search_cat_podcasts">팟캐스트</string>
+    <string name="search_cat_arabic">아랍 히트곡</string>
+    <string name="search_cat_pop">팝</string>
+    <string name="search_cat_hiphop">힙합</string>
+    <string name="search_cat_chill">휴식</string>
+    <string name="search_cat_workout">운동</string>
+    <string name="search_cat_focus">집중</string>
 </resources>

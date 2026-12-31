@@ -24,6 +24,7 @@ fun MystifyTheme(
     skin: MystifySkin = MystifySkin.LIQUID_GLASS,
     preset: MystifyPreset? = null,
     dynamicAccentColor: Int? = null,
+    dynamicCoverPalette: ExtractedCoverPalette? = null,
     galleryTheme: MystifyGalleryTheme? = null,
     cssOverrides: CssThemeOverrides? = null,
     glassOpacityScale: Float = 1f,
@@ -32,21 +33,36 @@ fun MystifyTheme(
 ) {
     val effectiveSkin = cssOverrides?.skin ?: galleryTheme?.skin ?: skin
     val basePalette = if (galleryTheme != null) {
-        if (dynamicAccentColor != null) {
-            val accent = deriveReadableAccent(dynamicAccentColor, galleryTheme.palette.bgTop)
+        if (dynamicCoverPalette != null) {
+            val accent = deriveReadableAccent(dynamicCoverPalette.primaryRgb, galleryTheme.palette.bgTop)
+            val secondary = deriveReadableAccent(dynamicCoverPalette.secondaryRgb, galleryTheme.palette.bgTop)
             val ink = contrastingInk(accent, galleryTheme.palette.ink)
             galleryTheme.palette.copy(
                 accent = accent,
+                secondaryAccent = secondary,
                 playBg = accent,
                 playColor = ink,
                 ink = ink,
                 bgGlow = if (effectiveSkin == MystifySkin.LIQUID_GLASS) accent.copy(alpha = 0.36f) else androidx.compose.ui.graphics.Color.Transparent,
+                bgGlowSecondary = if (effectiveSkin == MystifySkin.LIQUID_GLASS) secondary.copy(alpha = 0.28f) else androidx.compose.ui.graphics.Color.Transparent,
+            )
+        } else if (dynamicAccentColor != null) {
+            val accent = deriveReadableAccent(dynamicAccentColor, galleryTheme.palette.bgTop)
+            val ink = contrastingInk(accent, galleryTheme.palette.ink)
+            galleryTheme.palette.copy(
+                accent = accent,
+                secondaryAccent = accent,
+                playBg = accent,
+                playColor = ink,
+                ink = ink,
+                bgGlow = if (effectiveSkin == MystifySkin.LIQUID_GLASS) accent.copy(alpha = 0.36f) else androidx.compose.ui.graphics.Color.Transparent,
+                bgGlowSecondary = if (effectiveSkin == MystifySkin.LIQUID_GLASS) accent.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color.Transparent,
             )
         } else {
             galleryTheme.palette
         }
     } else {
-        MystifyPalette.resolve(effectiveSkin, preset, dynamicAccentColor)
+        MystifyPalette.resolve(effectiveSkin, preset, dynamicAccentColor, dynamicCoverPalette)
     }
     val overridden = applyCssOverrides(basePalette, cssOverrides)
     val opacityFactor = (cssOverrides?.glassOpacity ?: glassOpacityScale).coerceIn(0.3f, 1.5f)
@@ -68,6 +84,7 @@ fun MystifyTheme(
         bgTop = animateColorAsState(target.bgTop, snap, label = "bgTop").value,
         bgBottom = animateColorAsState(target.bgBottom, snap, label = "bgBottom").value,
         bgGlow = animateColorAsState(target.bgGlow, snap, label = "bgGlow").value,
+        bgGlowSecondary = animateColorAsState(target.bgGlowSecondary, snap, label = "bgGlowSecondary").value,
         panel = animateColorAsState(target.panel, snap, label = "panel").value,
         raised = animateColorAsState(target.raised, snap, label = "raised").value,
         hover = animateColorAsState(target.hover, snap, label = "hover").value,
@@ -75,6 +92,7 @@ fun MystifyTheme(
         muted = animateColorAsState(target.muted, snap, label = "muted").value,
         faint = animateColorAsState(target.faint, snap, label = "faint").value,
         accent = animateColorAsState(target.accent, snap, label = "accent").value,
+        secondaryAccent = animateColorAsState(target.secondaryAccent, snap, label = "secondaryAccent").value,
         ink = animateColorAsState(target.ink, snap, label = "ink").value,
         playBg = animateColorAsState(target.playBg, snap, label = "playBg").value,
         playColor = animateColorAsState(target.playColor, snap, label = "playColor").value,
