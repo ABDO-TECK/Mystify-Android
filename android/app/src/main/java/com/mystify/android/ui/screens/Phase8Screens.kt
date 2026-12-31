@@ -118,6 +118,7 @@ import com.mystify.android.core.StorageCacheManager
 import com.mystify.android.core.UpnpDeviceInfo
 import com.mystify.android.core.fetchRemoteStyleFromUrl
 import com.mystify.android.core.formatBytesReadable
+import com.mystify.android.ui.components.CompactRowsGlassSkeleton
 import com.mystify.android.core.mergeActivePluginCss
 import com.mystify.android.core.parseRemoteCssMetadata
 import com.mystify.android.playback.StatsCardRenderer
@@ -2307,15 +2308,8 @@ private fun StorageCacheRow(
 
 @Composable
 private fun LoadingRow(label: String) {
-    val colors = LocalMystifyColors.current
     LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CircularProgressIndicator(color = colors.accent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
-        }
+        CompactRowsGlassSkeleton(rows = 2, label = label)
     }
 }
 

@@ -506,6 +506,54 @@ pub async fn connect_remote_command(
                 )
                 .await
             }
+            "seek" => {
+                spclient_connect_request(
+                    api,
+                    Method::POST,
+                    &format!("player/command/from/{from_id}/to/{target_id}"),
+                    Some(json!({
+                        "command": { "endpoint": "seek_to", "value": value.max(0) },
+                        "connection_type": "CONNECT"
+                    })),
+                    conn_override,
+                )
+                .await
+            }
+            "shuffle" => {
+                spclient_connect_request(
+                    api,
+                    Method::POST,
+                    &format!("player/command/from/{from_id}/to/{target_id}"),
+                    Some(json!({
+                        "command": { "endpoint": "set_shuffling_context", "value": value != 0 },
+                        "connection_type": "CONNECT"
+                    })),
+                    conn_override,
+                )
+                .await
+            }
+            "repeat_off" | "repeat_context" | "repeat_track" => {
+                let (rep_ctx, rep_trk) = match command {
+                    "repeat_context" => (true, false),
+                    "repeat_track" => (false, true),
+                    _ => (false, false),
+                };
+                spclient_connect_request(
+                    api,
+                    Method::POST,
+                    &format!("player/command/from/{from_id}/to/{target_id}"),
+                    Some(json!({
+                        "command": {
+                            "endpoint": "set_options",
+                            "repeating_context": rep_ctx,
+                            "repeating_track": rep_trk
+                        },
+                        "connection_type": "CONNECT"
+                    })),
+                    conn_override,
+                )
+                .await
+            }
             _ => Err(SpotifyError::Status {
                 status: 0,
                 body: "Unknown command".into(),
@@ -546,6 +594,34 @@ pub async fn connect_remote_command(
             let pct = value.clamp(0, 100);
             api.put_json_empty(
                 &with_query("volume", Some(format!("volume_percent={pct}"))),
+                None,
+            )
+            .await
+        }
+        "seek" => {
+            let pos_ms = value.max(0);
+            api.put_json_empty(
+                &with_query("seek", Some(format!("position_ms={pos_ms}"))),
+                None,
+            )
+            .await
+        }
+        "shuffle" => {
+            let state = if value != 0 { "true" } else { "false" };
+            api.put_json_empty(
+                &with_query("shuffle", Some(format!("state={state}"))),
+                None,
+            )
+            .await
+        }
+        "repeat_off" | "repeat_context" | "repeat_track" => {
+            let state = match command {
+                "repeat_context" => "context",
+                "repeat_track" => "track",
+                _ => "off",
+            };
+            api.put_json_empty(
+                &with_query("repeat", Some(format!("state={state}"))),
                 None,
             )
             .await

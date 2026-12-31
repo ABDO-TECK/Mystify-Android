@@ -44,7 +44,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -366,9 +365,7 @@ fun LyricsPanel(
             Column(modifier = Modifier.fillMaxSize()) {
                 when {
                     loading && lyrics == null -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = colors.accent)
-                        }
+                        LyricsGlassSkeleton()
                     }
                     lyrics == null || !lyrics.ok || lyrics.lines.isEmpty() -> {
                         Column(

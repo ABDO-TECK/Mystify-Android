@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -51,6 +53,7 @@ import coil.request.ImageRequest
 import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.HomePageData
+import com.mystify.android.core.HomeSection
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
@@ -73,6 +76,30 @@ import kotlinx.coroutines.launch
  */
 fun shouldRenderAsQuickAccessGrid(sectionIndex: Int, cardCount: Int): Boolean =
     sectionIndex == 0 && cardCount >= 4
+
+/**
+ * Prevents lonely single-card horizontal shelves while scrolling Home:
+ * - `EMPTY` (0 cards): skipped completely
+ * - `QUICK_ACCESS_GRID` (section 0, 4+ cards): signature 2-column compact grid
+ * - `FEATURED_BANNER` (1 card): full-width Liquid Glass horizontal hero banner
+ * - `TWO_COLUMN_PAIR` (2 cards): balanced 2-column card row spanning full width
+ * - `HORIZONTAL_SHELF` (3+ cards): smooth scrollable horizontal shelf
+ */
+enum class HomeSectionLayout {
+    EMPTY,
+    QUICK_ACCESS_GRID,
+    FEATURED_BANNER,
+    TWO_COLUMN_PAIR,
+    HORIZONTAL_SHELF,
+}
+
+fun classifyHomeSectionLayout(sectionIndex: Int, cardCount: Int): HomeSectionLayout = when {
+    cardCount <= 0 -> HomeSectionLayout.EMPTY
+    shouldRenderAsQuickAccessGrid(sectionIndex, cardCount) -> HomeSectionLayout.QUICK_ACCESS_GRID
+    cardCount == 1 -> HomeSectionLayout.FEATURED_BANNER
+    cardCount == 2 -> HomeSectionLayout.TWO_COLUMN_PAIR
+    else -> HomeSectionLayout.HORIZONTAL_SHELF
+}
 
 @Composable
 fun HomeScreen(
@@ -266,45 +293,71 @@ fun HomeScreen(
                 )
             }
         } else if (data != null) {
-            itemsIndexed(
-                items = data.sections,
-                key = { idx, s -> "${s.uri.ifEmpty { s.title }}:$idx" },
-                contentType = { idx, s -> if (shouldRenderAsQuickAccessGrid(idx, s.cards.size)) "quick_grid" else "shelf" },
-            ) { sectionIndex, section ->
-                if (shouldRenderAsQuickAccessGrid(sectionIndex, section.cards.size)) {
-                    QuickAccessGrid(
-                        cards = section.cards.take(6),
-                        onOpenCard = onOpenCard,
+            val visibleSections = remember(data.sections) {
+                data.sections.filter { it.cards.isNotEmpty() }
+            }
+            if (visibleSections.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.home_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.muted,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 32.dp),
                     )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            if (section.subtitle.isNotEmpty()) {
+                }
+            } else {
+                itemsIndexed(
+                    items = visibleSections,
+                    key = { idx, s -> "${s.uri.ifEmpty { s.title }}:$idx" },
+                    contentType = { idx, s -> classifyHomeSectionLayout(idx, s.cards.size).name },
+                ) { sectionIndex, section ->
+                    when (classifyHomeSectionLayout(sectionIndex, section.cards.size)) {
+                        HomeSectionLayout.EMPTY -> Unit
+                        HomeSectionLayout.QUICK_ACCESS_GRID -> QuickAccessGrid(
+                            cards = section.cards.take(6),
+                            onOpenCard = onOpenCard,
+                        )
+                        HomeSectionLayout.FEATURED_BANNER -> HomeFeaturedBannerCard(
+                            section = section,
+                            card = section.cards.first(),
+                            onOpenCard = onOpenCard,
+                        )
+                        HomeSectionLayout.TWO_COLUMN_PAIR -> HomeTwoColumnSection(
+                            section = section,
+                            cards = section.cards.take(2),
+                            onOpenCard = onOpenCard,
+                        )
+                        HomeSectionLayout.HORIZONTAL_SHELF -> Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                if (section.subtitle.isNotEmpty()) {
+                                    Text(
+                                        text = section.subtitle,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.faint,
+                                    )
+                                }
                                 Text(
-                                    text = section.subtitle,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = colors.faint,
+                                    text = section.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.text,
                                 )
                             }
-                            Text(
-                                text = section.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.text,
-                            )
-                        }
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            items(
-                                items = section.cards,
-                                key = { "${section.uri}:${it.uri}:${it.title}" },
-                                contentType = { "card" },
-                            ) { card ->
-                                CatalogCardTile(
-                                    card = card,
-                                    onClick = { onOpenCard(card) },
-                                )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                items(
+                                    items = section.cards,
+                                    key = { "${section.uri}:${it.uri}:${it.title}" },
+                                    contentType = { "card" },
+                                ) { card ->
+                                    CatalogCardTile(
+                                        card = card,
+                                        onClick = { onOpenCard(card) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -318,6 +371,223 @@ fun HomeScreen(
  * Mystify's signature 2-column compact Quick Access grid matching upstream `home.rs`.
  * Uses crisp translucent squircle pills with zero inner shadow bleed-through for 60/120fps scrolling.
  */
+@Composable
+private fun HomeFeaturedBannerCard(
+    section: HomeSection,
+    card: CatalogCard,
+    onOpenCard: (CatalogCard) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val isRound = card.round || card.kind == "artist"
+    val artShape = remember(isRound) { if (isRound) CircleShape else SquircleShape(14.dp) }
+    val imageRequest = remember(card.artUrl, context) {
+        card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(264, 264)
+                .crossfade(120)
+                .build()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (section.title.isNotEmpty()) {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                if (section.subtitle.isNotEmpty()) {
+                    Text(
+                        text = section.subtitle,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.faint,
+                    )
+                }
+                Text(
+                    text = section.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+            }
+        }
+        LiquidGlassSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenCard(card) },
+            padding = 12.dp,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(artShape)
+                        .background(colors.raised),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (imageRequest != null) {
+                        AsyncImage(
+                            model = imageRequest,
+                            contentDescription = card.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(84.dp),
+                        )
+                    } else {
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(R.drawable.mystify_logo),
+                            contentDescription = null,
+                            modifier = Modifier.size(38.dp),
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = card.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (card.subtitle.isNotEmpty()) {
+                        Text(
+                            text = card.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(colors.playBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.action_play),
+                        tint = colors.playColor,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTwoColumnSection(
+    section: HomeSection,
+    cards: List<CatalogCard>,
+    onOpenCard: (CatalogCard) -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val cardShape = remember { SquircleShape(18.dp) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (section.title.isNotEmpty()) {
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                if (section.subtitle.isNotEmpty()) {
+                    Text(
+                        text = section.subtitle,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.faint,
+                    )
+                }
+                Text(
+                    text = section.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.text,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            cards.forEach { card ->
+                val isRound = card.round || card.kind == "artist"
+                val artShape = remember(isRound) { if (isRound) CircleShape else SquircleShape(13.dp) }
+                val imageRequest = remember(card.artUrl, context) {
+                    card.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .size(360, 360)
+                            .crossfade(120)
+                            .build()
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(cardShape)
+                        .background(colors.tone(if (colors.isLight) 0.55f else 0.06f))
+                        .border(0.8.dp, colors.tone(0.14f), cardShape)
+                        .clickable { onOpenCard(card) }
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(artShape)
+                            .background(colors.raised),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (imageRequest != null) {
+                            AsyncImage(
+                                model = imageRequest,
+                                contentDescription = card.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(R.drawable.mystify_logo),
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = card.title,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (card.subtitle.isNotEmpty()) {
+                        Text(
+                            text = card.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun QuickAccessGrid(
     cards: List<CatalogCard>,

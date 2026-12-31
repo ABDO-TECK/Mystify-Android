@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.mystify.android.R
 import com.mystify.android.core.AlbumPageData
+import com.mystify.android.ui.components.DetailPageGlassSkeleton
 import com.mystify.android.core.ArtistPageData
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.MystifyNative
@@ -1312,15 +1313,7 @@ private fun PlayShuffleButtons(
 
 @Composable
 private fun LoadingSpinner() {
-    val colors = LocalMystifyColors.current
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 72.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        CircularProgressIndicator(color = colors.accent)
-    }
+    DetailPageGlassSkeleton()
 }
 
 @Composable

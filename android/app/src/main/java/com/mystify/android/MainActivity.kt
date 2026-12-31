@@ -578,9 +578,41 @@ class MainActivity : ComponentActivity() {
             }
 
             fun dispatchPlayerCommand(action: String, value: Long = 0L) {
-                val prevPlaying = snapshot.playing
-                snapshot = applyOptimisticPlayerCommand(snapshot, action, value)
-                latestSnapshotForSave = snapshot
+                val current = snapshot
+                val prevPlaying = current.playing
+                val prevShuffle = current.shuffle
+                val prevRepeat = current.repeat
+                snapshot = applyOptimisticPlayerCommand(current, action, value)
+                if (!current.remoteActive) {
+                    latestSnapshotForSave = snapshot
+                }
+
+                if (current.remoteActive && current.remoteDeviceId.isNotEmpty()) {
+                    val deviceId = current.remoteDeviceId
+                    scope.launch {
+                        val (remoteCmd, remoteVal) = when (action) {
+                            "toggle" -> (if (prevPlaying) "pause" else "play") to 0L
+                            "play", "pause", "next", "previous" -> action to 0L
+                            "seek" -> "seek" to value.coerceAtLeast(0L)
+                            "volume" -> "volume" to (value / 10L).coerceIn(0L, 100L)
+                            "toggle_shuffle" -> "shuffle" to (if (!prevShuffle) 1L else 0L)
+                            "cycle_repeat" -> when (prevRepeat) {
+                                "off" -> "repeat_context" to 0L
+                                "context" -> "repeat_track" to 0L
+                                else -> "repeat_off" to 0L
+                            }
+                            else -> return@launch
+                        }
+                        MystifyNative.connectCommand(remoteCmd, remoteVal, deviceId)
+                        delay(180L)
+                        val refreshed = MystifyNative.playerSnapshot()
+                        if (refreshed.hasTrack && refreshed != snapshot) {
+                            snapshot = refreshed
+                        }
+                    }
+                    return
+                }
+
                 if (NotificationLifecyclePolicy.shouldEnsureServiceOnCommand(action, prevPlaying)) {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                 }
@@ -782,11 +814,18 @@ class MainActivity : ComponentActivity() {
                         if (next.hasTrack) {
                             if (next != snapshot) {
                                 snapshot = next
-                                latestSnapshotForSave = next
+                                if (!next.remoteActive) {
+                                    latestSnapshotForSave = next
+                                }
                             }
-                            PlaybackStateStore.save(applicationContext, next)
+                            if (!next.remoteActive) {
+                                PlaybackStateStore.save(applicationContext, next)
+                            }
+                        } else if (snapshot.remoteActive) {
+                            val restored = PlaybackStateStore.load(applicationContext)?.toPausedSnapshot() ?: PlayerSnapshot()
+                            snapshot = restored
                         }
-                        if (NotificationLifecyclePolicy.shouldStartService(
+                        if (!next.remoteActive && NotificationLifecyclePolicy.shouldStartService(
                                 isPlaying = next.playing,
                                 isLoading = next.audioLoading,
                                 hasTrack = next.hasTrack,

@@ -215,6 +215,22 @@ object NotificationLifecyclePolicy {
 }
 
 /**
+ * Pure policy governing swipe-dismiss of the media notification:
+ * dismissing MUST NEVER call native `"stop"` or reset playback position to `0:00`.
+ */
+object NotificationDismissPolicy {
+    fun nativeCommandForDismiss(isCurrentlyPlaying: Boolean): String? =
+        if (isCurrentlyPlaying) "pause" else null
+
+    fun preservedSnapshotAfterDismiss(current: PlayerSnapshot): PlayerSnapshot =
+        current.copy(
+            playing = false,
+            paused = current.hasTrack,
+            audioLoading = false,
+        )
+}
+
+/**
  * Foreground playback service connecting the Rust `mystify-player` engine to:
  * - Android `MediaSessionCompat` (lock screen, Bluetooth controls, Wear/Auto)
  * - Persistent `MediaStyle` notification using broadcast actions (`MystifyMediaActionReceiver`)
@@ -232,6 +248,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         const val ACTION_TOGGLE = "com.mystify.android.action.TOGGLE"
         const val ACTION_NEXT = "com.mystify.android.action.NEXT"
         const val ACTION_STOP = "com.mystify.android.action.STOP"
+        const val ACTION_DISMISS = "com.mystify.android.action.DISMISS"
 
         @Volatile
         var activeInstance: MystifyPlaybackService? = null
@@ -400,8 +417,18 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
     }
 
     fun stopPlaybackAndDismiss() {
+        dismissNotificationPreservingPosition()
+    }
+
+    /**
+     * Cleanly pauses playback (if playing) and removes the notification while strictly preserving
+     * the exact playback position (`positionMs`) — NEVER sends `"stop"` to the native engine.
+     */
+    fun dismissNotificationPreservingPosition() {
         serviceScope.launch {
-            PlaybackStateStore.save(applicationContext, lastSnapshot, force = true)
+            val live = MystifyNative.playerSnapshot()
+            val current = if (live.hasTrack) live else lastSnapshot
+            val cmd = NotificationDismissPolicy.nativeCommandForDismiss(current.playing)
             volumeRampJob?.cancel()
             volumeRampJob = null
             val restoreVol = focusMachine.onRelease()
@@ -410,11 +437,15 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
             if (restoreVol != null) {
                 MystifyNative.playerCommand("volume", (restoreVol * 1000f).toLong().coerceIn(0L, 1000L))
             }
-            MystifyNative.playerCommand("stop")
+            if (cmd != null) {
+                MystifyNative.playerCommand(cmd)
+            }
+            val preserved = NotificationDismissPolicy.preservedSnapshotAfterDismiss(current)
+            PlaybackStateStore.save(applicationContext, preserved, force = true)
             abandonFocus()
-            val stopped = lastSnapshot.copy(playing = false, paused = true, audioLoading = false)
-            lastSnapshot = stopped
-            MystifyPlayerWidgetProvider.updateAllWidgets(applicationContext, stopped, force = true)
+            lastSnapshot = preserved
+            updatePlaybackState(preserved)
+            MystifyPlayerWidgetProvider.updateAllWidgets(applicationContext, preserved, force = true)
             dismissNotificationAndStop()
         }
     }
@@ -540,7 +571,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                     scheduleFollowUpSync()
                 }
             }
-            ACTION_STOP -> stopPlaybackAndDismiss()
+            ACTION_DISMISS, ACTION_STOP -> dismissNotificationPreservingPosition()
             else -> {
                 if (intent?.action == null) {
                     lastNotificationKey = ""
@@ -747,7 +778,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         val prevPi = actionBroadcastIntent(1, ACTION_PREV)
         val togglePi = actionBroadcastIntent(2, ACTION_TOGGLE)
         val nextPi = actionBroadcastIntent(3, ACTION_NEXT)
-        val deletePi = actionBroadcastIntent(4, ACTION_STOP)
+        val deletePi = actionBroadcastIntent(4, ACTION_DISMISS)
 
         val title = snap.nowPlaying?.title?.ifEmpty { getString(R.string.app_name) }
             ?: getString(R.string.app_name)

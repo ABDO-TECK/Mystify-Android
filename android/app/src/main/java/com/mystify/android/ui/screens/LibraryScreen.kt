@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.LaunchedEffect
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.GlassMaterialPreset
+import com.mystify.android.ui.components.LibraryGlassSkeleton
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
@@ -192,14 +193,7 @@ fun LibraryScreen(
         }
 
         if (loading && library == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 64.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = colors.accent)
-            }
+            LibraryGlassSkeleton(gridMode = gridMode)
         } else if (filteredItems.isEmpty() && !showQuickLiked) {
             Text(
                 text = library?.error ?: stringResource(R.string.library_empty),

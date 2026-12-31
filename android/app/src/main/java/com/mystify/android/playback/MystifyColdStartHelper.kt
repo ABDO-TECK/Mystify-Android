@@ -99,15 +99,20 @@ object MystifyColdStartHelper {
                     MystifyNative.playerCommand("next")
                     svc.scheduleFollowUpSync()
                 }
-                MystifyPlaybackService.ACTION_STOP -> svc.stopPlaybackAndDismiss()
+                MystifyPlaybackService.ACTION_DISMISS,
+                MystifyPlaybackService.ACTION_STOP -> svc.dismissNotificationPreservingPosition()
             }
             return
         }
 
         // Cold path: app was completely closed — boot session & resume last saved track.
-        if (action == MystifyPlaybackService.ACTION_STOP) {
+        if (action == MystifyPlaybackService.ACTION_STOP || action == MystifyPlaybackService.ACTION_DISMISS) {
             if (MystifyNative.isLoaded && nativeInitialized) {
-                MystifyNative.playerCommand("stop")
+                val live = MystifyNative.playerSnapshot()
+                val cmd = NotificationDismissPolicy.nativeCommandForDismiss(live.playing)
+                if (cmd != null) {
+                    MystifyNative.playerCommand(cmd)
+                }
             }
             val saved = PlaybackStateStore.load(appContext)?.toPausedSnapshot()
             if (saved != null) {

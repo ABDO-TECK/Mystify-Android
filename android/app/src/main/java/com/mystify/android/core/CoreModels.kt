@@ -281,6 +281,9 @@ data class PlayerSnapshot(
     val canUndo: Boolean = false,
     val playbackGeneration: Long = 0L,
     val upcoming: List<UpcomingTrack> = emptyList(),
+    val remoteActive: Boolean = false,
+    val remoteDeviceId: String = "",
+    val remoteDeviceName: String = "",
 ) {
     val progressFraction: Float
         get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -325,6 +328,9 @@ data class PlayerSnapshot(
                 canUndo = obj.optBoolean("can_undo", false),
                 playbackGeneration = obj.optLong("playback_generation", 0L),
                 upcoming = upcoming,
+                remoteActive = obj.optBoolean("remote_active", false),
+                remoteDeviceId = obj.optString("remote_device_id", ""),
+                remoteDeviceName = obj.optString("remote_device_name", ""),
             )
         }.getOrDefault(PlayerSnapshot())
     }

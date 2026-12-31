@@ -400,4 +400,6 @@
     <string name="p97_console_hooks">%1$d active</string>
     <string name="p97_console_empty">No logs yet.</string>
     <string name="p97_reload">Reload</string>
+    <string name="playing_on_device">Listening on %1$s</string>
+    <string name="search_see_all">See all</string>
 </resources>

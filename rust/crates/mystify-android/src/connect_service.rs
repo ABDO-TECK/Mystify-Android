@@ -7,9 +7,10 @@
 
 use crate::cast_connect_bridge::ConnectDeviceJson;
 use crate::connect_wire::{
-    decode_dealer_payload, from_gid, random_hex, random_uuid_v4, Capabilities, Cluster,
-    ClusterUpdate, ContextPlayerOptions, DeviceInfo, DeviceType, PlaybackQuality, ProvidedTrack,
-    PutStateReason, PutStateRequest, RemoteState, SetVolumeCommand, TransferState,
+    decode_dealer_payload, from_gid, random_hex, random_uuid_v4, spotify_image_uri_to_https,
+    Capabilities, Cluster, ClusterUpdate, ContextPlayerOptions, DeviceInfo, DeviceType,
+    PlaybackQuality, ProvidedTrack, PutStateReason, PutStateRequest, RemoteState,
+    SetVolumeCommand, TransferState,
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use mystify_core::{
@@ -21,7 +22,7 @@ use mystify_player::{Player, PlayerCommand, PlayerState, RepeatMode, UpcomingSou
 use ring::digest;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -414,11 +415,171 @@ impl ConnectPublisher {
 // --- Live shared snapshot exposed to JNI / CastConnectBridge ---
 
 #[derive(Clone, Debug, Default)]
+pub struct RemotePlaybackSnapshot {
+    pub active_device_id: String,
+    pub active_device_name: String,
+    pub active_device_kind: String,
+    pub volume_percent: u32,
+    pub track_uri: String,
+    pub title: String,
+    pub artists: String,
+    pub album: String,
+    pub album_uri: String,
+    pub artist_uri: String,
+    pub art_url: Option<String>,
+    pub context_uri: String,
+    pub context_label: String,
+    pub is_playing: bool,
+    pub is_paused: bool,
+    pub is_buffering: bool,
+    pub position_as_of_timestamp_ms: u64,
+    pub timestamp_ms: u64,
+    pub playback_speed: f64,
+    pub duration_ms: u64,
+    pub shuffle: bool,
+    pub repeat: RepeatMode,
+}
+
+impl RemotePlaybackSnapshot {
+    pub fn interpolated_position_ms(&self, now_epoch_ms: u64) -> u64 {
+        if self.is_paused || !self.is_playing || self.is_buffering || self.timestamp_ms == 0 {
+            return if self.duration_ms > 0 {
+                self.position_as_of_timestamp_ms.min(self.duration_ms)
+            } else {
+                self.position_as_of_timestamp_ms
+            };
+        }
+        let speed = if self.playback_speed > 0.0 { self.playback_speed } else { 1.0 };
+        let elapsed = now_epoch_ms.saturating_sub(self.timestamp_ms).min(600_000);
+        let pos = self
+            .position_as_of_timestamp_ms
+            .saturating_add((elapsed as f64 * speed) as u64);
+        if self.duration_ms > 0 {
+            pos.min(self.duration_ms)
+        } else {
+            pos
+        }
+    }
+}
+
+pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<RemotePlaybackSnapshot> {
+    if cluster.active_device_id.is_empty() || cluster.active_device_id == local_id {
+        return None;
+    }
+    let ps = cluster.player_state.as_ref()?;
+    let tr = ps.track.as_ref()?;
+    let track_uri = tr.uri.trim().to_string();
+    if track_uri.is_empty() {
+        return None;
+    }
+
+    let title = tr.metadata.get("title").cloned().unwrap_or_default();
+    let mut artist_list = Vec::new();
+    if let Some(a) = tr.metadata.get("artist_name").filter(|s| !s.trim().is_empty()) {
+        artist_list.push(a.trim().to_string());
+    }
+    for idx in 1..=6 {
+        let key = format!("artist_name:{idx}");
+        if let Some(a) = tr.metadata.get(&key).filter(|s| !s.trim().is_empty()) {
+            let trimmed = a.trim();
+            if !artist_list.iter().any(|x| x == trimmed) {
+                artist_list.push(trimmed.to_string());
+            }
+        }
+    }
+    let artists = artist_list.join(", ");
+    let album = tr.metadata.get("album_title").cloned().unwrap_or_default();
+    let album_uri = if !tr.album_uri.is_empty() {
+        tr.album_uri.clone()
+    } else {
+        tr.metadata.get("album_uri").cloned().unwrap_or_default()
+    };
+    let artist_uri = if !tr.artist_uri.is_empty() {
+        tr.artist_uri.clone()
+    } else {
+        tr.metadata.get("artist_uri").cloned().unwrap_or_default()
+    };
+    let art_url = ["image_xlarge_url", "image_large_url", "image_url", "image_small_url"]
+        .iter()
+        .find_map(|k| tr.metadata.get(*k).and_then(|v| spotify_image_uri_to_https(v)));
+    let duration_ms = if ps.duration > 0 {
+        ps.duration as u64
+    } else {
+        tr.metadata
+            .get("duration")
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let position_as_of_timestamp_ms = if ps.position_as_of_timestamp > 0 {
+        ps.position_as_of_timestamp as u64
+    } else {
+        ps.position.max(0) as u64
+    };
+    let timestamp_ms = if ps.timestamp > 0 {
+        ps.timestamp as u64
+    } else {
+        now_ms()
+    };
+    let context_label = ps
+        .context_metadata
+        .get("context_description")
+        .cloned()
+        .unwrap_or_default();
+    let dev = cluster.devices.get(&cluster.active_device_id);
+    let active_device_name = dev
+        .map(|d| d.name.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Spotify device")
+        .to_string();
+    let active_device_kind = dev
+        .map(|d| d.device_type.label())
+        .unwrap_or("Device")
+        .to_string();
+    let volume_percent = dev
+        .map(|d| ((d.volume.min(65_535) as f64 / 65_535.0) * 100.0).round() as u32)
+        .unwrap_or(80)
+        .min(100);
+    let repeat = if ps.options.repeating_track {
+        RepeatMode::Track
+    } else if ps.options.repeating_context {
+        RepeatMode::Context
+    } else {
+        RepeatMode::Off
+    };
+
+    Some(RemotePlaybackSnapshot {
+        active_device_id: cluster.active_device_id.clone(),
+        active_device_name,
+        active_device_kind,
+        volume_percent,
+        track_uri,
+        title,
+        artists,
+        album,
+        album_uri,
+        artist_uri,
+        art_url,
+        context_uri: ps.context_uri.clone(),
+        context_label,
+        is_playing: ps.is_playing,
+        is_paused: ps.is_paused,
+        is_buffering: ps.is_buffering,
+        position_as_of_timestamp_ms,
+        timestamp_ms,
+        playback_speed: if ps.playback_speed > 0.0 { ps.playback_speed } else { 1.0 },
+        duration_ms,
+        shuffle: ps.options.shuffling_context,
+        repeat,
+    })
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct LiveConnectSnapshot {
     pub local_id: String,
     pub connection_id: String,
     pub connected: bool,
     pub devices: Vec<ConnectDeviceJson>,
+    pub remote_playback: Option<RemotePlaybackSnapshot>,
 }
 
 fn cluster_to_devices(cluster: &Cluster, local_id: &str) -> Vec<ConnectDeviceJson> {
@@ -846,6 +1007,20 @@ impl DealerLink {
             player.send(PlayerCommand::SetPaused(true));
         }
         let mut remote_active = publish_live(snap_ref, &cluster, &id, &conn_id);
+        let mut track_meta_cache: HashMap<String, Track> = HashMap::new();
+        if remote_active {
+            let needs_cluster = snap_ref
+                .read()
+                .ok()
+                .and_then(|g| g.remote_playback.as_ref().map(|r| r.track_uri.clone()))
+                .is_none();
+            if needs_cluster {
+                if let Ok(full_cluster) = self.client.get_cluster().await {
+                    remote_active = publish_live(snap_ref, &full_cluster, &id, &conn_id);
+                }
+            }
+            enrich_remote_metadata(api, snap_ref, &mut track_meta_cache).await;
+        }
 
         let mut tick = tokio::time::interval(Duration::from_millis(250));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -898,6 +1073,9 @@ impl DealerLink {
                             last_refresh = Instant::now();
                             if let Ok(c) = self.client.get_cluster().await {
                                 remote_active = publish_live(snap_ref, &c, &id, &conn_id);
+                                if remote_active {
+                                    enrich_remote_metadata(api, snap_ref, &mut track_meta_cache).await;
+                                }
                                 if publisher.observe(&c) {
                                     player.send(PlayerCommand::SetPaused(true));
                                 }
@@ -937,6 +1115,9 @@ impl DealerLink {
                             if uri == "cluster" {
                                 if let Ok(update) = ClusterUpdate::decode(&bytes) {
                                     remote_active = publish_live(snap_ref, &update.cluster, &id, &conn_id);
+                                    if remote_active {
+                                        enrich_remote_metadata(api, snap_ref, &mut track_meta_cache).await;
+                                    }
                                     if publisher.observe(&update.cluster) {
                                         player.send(PlayerCommand::SetPaused(true));
                                     }
@@ -993,13 +1174,118 @@ fn publish_live(
     conn_id: &str,
 ) -> bool {
     let devices = cluster_to_devices(cluster, local_id);
+    let remote_active = !cluster.active_device_id.is_empty() && cluster.active_device_id != local_id;
+    let extracted = if remote_active {
+        extract_remote_playback(cluster, local_id)
+    } else {
+        None
+    };
     if let Ok(mut guard) = snap_ref.write() {
         guard.local_id = local_id.to_string();
         guard.connection_id = conn_id.to_string();
         guard.connected = true;
         guard.devices = devices;
+        if !remote_active {
+            guard.remote_playback = None;
+        } else if let Some(mut rp) = extracted {
+            if let Some(prev) = guard.remote_playback.as_ref().filter(|p| p.track_uri == rp.track_uri) {
+                if rp.title.is_empty() {
+                    rp.title = prev.title.clone();
+                }
+                if rp.artists.is_empty() {
+                    rp.artists = prev.artists.clone();
+                }
+                if rp.album.is_empty() {
+                    rp.album = prev.album.clone();
+                }
+                if rp.art_url.is_none() {
+                    rp.art_url = prev.art_url.clone();
+                }
+                if rp.album_uri.is_empty() {
+                    rp.album_uri = prev.album_uri.clone();
+                }
+                if rp.artist_uri.is_empty() {
+                    rp.artist_uri = prev.artist_uri.clone();
+                }
+                if rp.duration_ms == 0 {
+                    rp.duration_ms = prev.duration_ms;
+                }
+            }
+            guard.remote_playback = Some(rp);
+        } else if guard
+            .remote_playback
+            .as_ref()
+            .is_some_and(|r| r.active_device_id != cluster.active_device_id)
+        {
+            guard.remote_playback = None;
+        }
     }
-    !cluster.active_device_id.is_empty() && cluster.active_device_id != local_id
+    remote_active
+}
+
+async fn enrich_remote_metadata(
+    api: &ApiClient,
+    snap_ref: &Arc<RwLock<LiveConnectSnapshot>>,
+    cache: &mut HashMap<String, Track>,
+) {
+    let target_uri = match snap_ref.read() {
+        Ok(guard) => guard
+            .remote_playback
+            .as_ref()
+            .filter(|r| is_connect_item(&r.track_uri) && (r.title.is_empty() || r.art_url.is_none()))
+            .map(|r| r.track_uri.clone()),
+        Err(_) => None,
+    };
+    let Some(uri) = target_uri else {
+        return;
+    };
+    let track = if let Some(cached) = cache.get(&uri) {
+        Some(cached.clone())
+    } else {
+        let pf = Pathfinder::new(api.clone());
+        match timeout(Duration::from_secs(5), catalog::load_track(&pf, &uri)).await {
+            Ok(Ok(t)) => {
+                if cache.len() >= 64 {
+                    cache.clear();
+                }
+                cache.insert(uri.clone(), t.clone());
+                Some(t)
+            }
+            _ => None,
+        }
+    };
+    let Some(t) = track else {
+        return;
+    };
+    if let Ok(mut guard) = snap_ref.write() {
+        if let Some(rp) = guard.remote_playback.as_mut().filter(|r| r.track_uri == uri) {
+            if rp.title.is_empty() {
+                rp.title = t.title.clone();
+            }
+            if rp.artists.is_empty() {
+                rp.artists = t.artist_names.clone();
+            }
+            if rp.album.is_empty() {
+                rp.album = t.album.as_ref().map(|a| a.name.clone()).unwrap_or_default();
+            }
+            if rp.album_uri.is_empty() {
+                rp.album_uri = t.album.as_ref().map(|a| a.uri.clone()).unwrap_or_default();
+            }
+            if rp.artist_uri.is_empty() {
+                rp.artist_uri = t.artists.first().map(|a| a.uri.clone()).unwrap_or_default();
+            }
+            if rp.art_url.is_none() {
+                rp.art_url = t
+                    .art
+                    .best_for(640)
+                    .or_else(|| t.art.sources.first().map(|s| s.url.as_str()))
+                    .and_then(spotify_image_uri_to_https);
+            }
+            if rp.duration_ms == 0 {
+                rp.duration_ms = t.duration_ms;
+            }
+        }
+    }
 }
 
 fn extract_command(v: &Value) -> Option<Value> {
@@ -1304,5 +1590,86 @@ mod tests {
             Some(WsFrame::Text(t)) => assert_eq!(t, r#"{"type":"ping"}"#),
             _ => panic!("expected text frame"),
         }
+    }
+
+    #[test]
+    fn extracts_remote_playback_when_desktop_is_active_and_interpolates_position() {
+        let mut meta = BTreeMap::new();
+        meta.insert("title".into(), "Starlight".into());
+        meta.insert("artist_name".into(), "Muse".into());
+        meta.insert("album_title".into(), "Black Holes".into());
+        meta.insert("image_large_url".into(), "spotify:image:ab67616d0000b273cafe".into());
+
+        let mut devices = BTreeMap::new();
+        devices.insert(
+            "desktop-pc".into(),
+            DeviceInfo {
+                name: "Mystify Desktop".into(),
+                device_id: "desktop-pc".into(),
+                device_type: DeviceType::Computer,
+                volume: 32_768,
+                ..Default::default()
+            },
+        );
+
+        let cluster = Cluster {
+            active_device_id: "desktop-pc".into(),
+            devices,
+            player_state: Some(RemoteState {
+                timestamp: 100_000,
+                context_uri: "spotify:album:abc".into(),
+                track: Some(ProvidedTrack {
+                    uri: "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T".into(),
+                    metadata: meta,
+                    ..Default::default()
+                }),
+                playback_speed: 1.0,
+                position_as_of_timestamp: 30_000,
+                duration: 240_000,
+                is_playing: true,
+                is_paused: false,
+                options: ContextPlayerOptions {
+                    shuffling_context: true,
+                    repeating_context: false,
+                    repeating_track: true,
+                },
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        let rp = extract_remote_playback(&cluster, "android-1").expect("desktop playback extracted");
+        assert_eq!(rp.active_device_name, "Mystify Desktop");
+        assert_eq!(rp.title, "Starlight");
+        assert_eq!(rp.artists, "Muse");
+        assert_eq!(rp.art_url.as_deref(), Some("https://i.scdn.co/image/ab67616d0000b273cafe"));
+        assert_eq!(rp.volume_percent, 50);
+        assert!(rp.shuffle);
+        assert_eq!(rp.repeat, RepeatMode::Track);
+        assert_eq!(rp.interpolated_position_ms(115_000), 45_000);
+        assert_eq!(rp.interpolated_position_ms(9_999_999), 240_000);
+
+        let mut paused_rp = rp.clone();
+        paused_rp.is_paused = true;
+        assert_eq!(paused_rp.interpolated_position_ms(150_000), 30_000);
+    }
+
+    #[test]
+    fn clears_remote_playback_when_local_device_becomes_active() {
+        let snap_ref = Arc::new(RwLock::new(LiveConnectSnapshot {
+            remote_playback: Some(RemotePlaybackSnapshot {
+                active_device_id: "desktop-pc".into(),
+                track_uri: "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T".into(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }));
+        let local_cluster = Cluster {
+            active_device_id: "android-1".into(),
+            ..Default::default()
+        };
+        let remote_active = publish_live(&snap_ref, &local_cluster, "android-1", "conn-1");
+        assert!(!remote_active);
+        assert!(snap_ref.read().unwrap().remote_playback.is_none());
     }
 }

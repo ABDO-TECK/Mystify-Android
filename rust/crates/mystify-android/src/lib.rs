@@ -257,6 +257,12 @@ struct PlayerSnapshotJson {
     can_undo: bool,
     playback_generation: u64,
     upcoming: Vec<UpcomingJson>,
+    #[serde(default)]
+    remote_active: bool,
+    #[serde(default)]
+    remote_device_id: String,
+    #[serde(default)]
+    remote_device_name: String,
 }
 
 fn repeat_label(mode: RepeatMode) -> &'static str {
@@ -309,8 +315,69 @@ impl From<&PlayerState> for PlayerSnapshotJson {
             can_undo: s.can_undo,
             playback_generation: s.playback_generation,
             upcoming,
+            remote_active: false,
+            remote_device_id: String::new(),
+            remote_device_name: String::new(),
         }
     }
+}
+
+fn snapshot_with_remote_overlay(
+    local: &PlayerState,
+    live: Option<&connect_service::LiveConnectSnapshot>,
+    now_epoch_ms: u64,
+) -> PlayerSnapshotJson {
+    if !local.is_playing() && !local.audio_loading {
+        if let Some(remote) = live
+            .filter(|l| l.connected)
+            .and_then(|l| l.remote_playback.as_ref())
+        {
+            return PlayerSnapshotJson {
+                has_track: true,
+                now_playing: Some(TrackJson {
+                    uri: remote.track_uri.clone(),
+                    title: if remote.title.is_empty() {
+                        "Spotify track".to_string()
+                    } else {
+                        remote.title.clone()
+                    },
+                    artists: remote.artists.clone(),
+                    artist_uri: remote.artist_uri.clone(),
+                    album: remote.album.clone(),
+                    album_uri: remote.album_uri.clone(),
+                    duration_ms: remote.duration_ms,
+                    art_url: remote.art_url.clone(),
+                    color: None,
+                    playable: true,
+                    explicit: false,
+                    uid: None,
+                    added_at: None,
+                    has_video: false,
+                }),
+                context_uri: remote.context_uri.clone(),
+                context_label: remote.context_label.clone(),
+                playing: remote.is_playing && !remote.is_paused,
+                paused: remote.is_paused || !remote.is_playing,
+                audio_loading: remote.is_buffering,
+                position_ms: remote.interpolated_position_ms(now_epoch_ms),
+                duration_ms: remote.duration_ms,
+                volume: (remote.volume_percent as f32 / 100.0).clamp(0.0, 1.0),
+                shuffle: remote.shuffle,
+                repeat: repeat_label(remote.repeat).to_string(),
+                format_label: String::new(),
+                sample_rate: 0,
+                audio_backend: "connect".to_string(),
+                error: None,
+                can_undo: false,
+                playback_generation: 0,
+                upcoming: Vec::new(),
+                remote_active: true,
+                remote_device_id: remote.active_device_id.clone(),
+                remote_device_name: remote.active_device_name.clone(),
+            };
+        }
+    }
+    PlayerSnapshotJson::from(local)
 }
 
 struct ActiveAuth {
@@ -995,7 +1062,12 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerS
         .ok()
         .and_then(|slot| slot.as_ref().map(|a| a.player.snapshot()))
         .unwrap_or_default();
-    let json = PlayerSnapshotJson::from(&*snapshot);
+    let live = live_connect_snapshot();
+    let now_epoch_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let json = snapshot_with_remote_overlay(&snapshot, live.as_ref(), now_epoch_ms);
     let out = serde_json::to_string(&json).unwrap_or_else(|_| "{}".to_string());
     to_jstring(&env, &out)
 }
@@ -3171,5 +3243,49 @@ mod tests {
         };
         let session = AuthSession::from_stored_offline(stored);
         assert_eq!(session.username().as_deref(), Some("offline-user"));
+    }
+
+    #[test]
+    fn remote_desktop_playback_overlays_idle_local_snapshot_but_yields_when_local_plays() {
+        let live = connect_service::LiveConnectSnapshot {
+            connected: true,
+            remote_playback: Some(connect_service::RemotePlaybackSnapshot {
+                active_device_id: "desktop-1".into(),
+                active_device_name: "Mystify Desktop".into(),
+                volume_percent: 70,
+                track_uri: "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T".into(),
+                title: "Remote Song".into(),
+                artists: "Artist".into(),
+                duration_ms: 200_000,
+                position_as_of_timestamp_ms: 50_000,
+                timestamp_ms: 10_000,
+                playback_speed: 1.0,
+                is_playing: true,
+                is_paused: false,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        let idle_local = PlayerState::default();
+        let overlaid = snapshot_with_remote_overlay(&idle_local, Some(&live), 15_000);
+        assert!(overlaid.has_track);
+        assert!(overlaid.remote_active);
+        assert_eq!(overlaid.remote_device_id, "desktop-1");
+        assert_eq!(overlaid.remote_device_name, "Mystify Desktop");
+        assert_eq!(overlaid.position_ms, 55_000);
+        assert!(overlaid.playing);
+
+        let mut playing_local = PlayerState::default();
+        playing_local.playing = true;
+        playing_local.paused = false;
+        playing_local.now_playing = Some(Track {
+            uri: "spotify:track:local123".into(),
+            title: "Local Song".into(),
+            ..Default::default()
+        });
+        let local_wins = snapshot_with_remote_overlay(&playing_local, Some(&live), 15_000);
+        assert!(!local_wins.remote_active);
+        assert_eq!(local_wins.now_playing.unwrap().title, "Local Song");
     }
 }

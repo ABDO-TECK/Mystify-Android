@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -463,14 +462,10 @@ fun SaveToPlaylistSheet(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (loading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(28.dp))
-                }
+                CompactRowsGlassSkeleton(
+                    rows = 4,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
             } else if (playlists.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_playlists_found),

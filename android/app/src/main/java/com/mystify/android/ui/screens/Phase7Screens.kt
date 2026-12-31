@@ -57,6 +57,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.mystify.android.ui.components.DiscoverDeckGlassSkeleton
+import com.mystify.android.ui.components.FriendsGlassSkeleton
+import com.mystify.android.ui.components.MediaListGlassSkeleton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -221,7 +224,7 @@ fun OfflineDownloadsScreen(
         }
 
         if (loading && data == null) {
-            item { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) } }
+            item { MediaListGlassSkeleton(rows = 5, showHeaderCard = true) }
         } else if (data == null || data.playlists.isEmpty()) {
             item {
                 Text(
@@ -525,9 +528,7 @@ fun LocalFilesScreen(
         }
 
         if (scanning && tracks.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colors.accent)
-            }
+            MediaListGlassSkeleton(rows = 6, showHeaderCard = false)
         } else if (selectedAlbum != null) {
             val album = selectedAlbum!!
             LazyColumn(
@@ -904,7 +905,9 @@ fun QuickDiscoverScreen(
 
         val current = deck.firstOrNull()
         if (loading && current == null) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                DiscoverDeckGlassSkeleton()
+            }
         } else if (current == null) {
             Box(Modifier.weight(1f).padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(error ?: stringResource(R.string.p7_discover_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, textAlign = TextAlign.Center)
@@ -1188,7 +1191,7 @@ fun FriendsActivityScreen(
             )
         }
         if (loading && items.isEmpty()) {
-            item { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) } }
+            item { FriendsGlassSkeleton(rows = 5) }
         } else if (items.isEmpty()) {
             item {
                 Text(
@@ -1296,7 +1299,7 @@ fun WhatsNewScreen(
             }
         }
         if (loading && cards.isEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = colors.accent) }
+            MediaListGlassSkeleton(rows = 6, showHeaderCard = false)
         } else if (cards.isEmpty()) {
             Text(error ?: stringResource(R.string.p7_whats_new_empty), style = MaterialTheme.typography.bodyLarge, color = colors.muted, modifier = Modifier.padding(20.dp))
         } else {

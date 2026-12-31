@@ -1,79 +1,37 @@
 package com.mystify.android.ui.components
 
-import android.os.PowerManager
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.mystify.android.ui.theme.LocalMystifyColors
 
 /**
  * Silky 120fps shimmering Liquid Glass skeleton mirroring `HomeScreen`'s exact layout
  * (chips row, 2-column Quick Access grid, and horizontal album/playlist shelves).
- * Uses a single shared shimmer phase with lightweight translucent gradients — zero heavy
- * per-tile RenderEffects.
+ * Uses the shared [rememberGlassSkeletonPalette] for zero duplicate transitions.
  */
 @Composable
 fun HomeGlassSkeleton(
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalMystifyColors.current
-    val context = LocalContext.current
-    val reduceMotion = remember(context) {
-        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
-    }
-
-    val phase = if (!reduceMotion) {
-        val transition = rememberInfiniteTransition(label = "homeGlassShimmer")
-        val value by transition.animateFloat(
-            initialValue = -0.6f,
-            targetValue = 1.6f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1250, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "shimmerOffset",
-        )
-        value
-    } else {
-        0.5f
-    }
-
-    val base = colors.tone(0.06f)
-    val peak = colors.tone(if (colors.isLight) 0.24f else 0.16f)
-    val shimmerBrush = Brush.linearGradient(
-        colors = listOf(base, peak, base),
-        start = Offset(phase * 420f - 160f, 0f),
-        end = Offset(phase * 420f + 160f, 180f),
-    )
-    val rimColor = colors.tone(0.14f)
+    val palette = rememberGlassSkeletonPalette("homeGlassShimmer")
+    val shimmerBrush = palette.brush
+    val rimColor = palette.rimColor
 
     Column(
         modifier = modifier

@@ -459,7 +459,16 @@ fun StageScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (canvasEnabled && canvas?.hasCanvas == true) {
+                                if (snapshot.remoteActive && snapshot.remoteDeviceName.isNotEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.playing_on_device, snapshot.remoteDeviceName),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.accent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.clickable(onClick = onOpenCast),
+                                    )
+                                } else if (canvasEnabled && canvas?.hasCanvas == true) {
                                     Text(
                                         text = "Canvas",
                                         style = MaterialTheme.typography.labelSmall,
@@ -497,6 +506,8 @@ fun StageScreen(
                                     onClick = onOpenCast,
                                     size = 36.dp,
                                     iconSize = 18.dp,
+                                    active = snapshot.remoteActive,
+                                    badgeDot = snapshot.remoteActive,
                                     floatingGlass = true,
                                 )
                                 MystifyIconButton(

@@ -197,6 +197,24 @@ pub fn from_gid(bytes: &[u8]) -> Option<String> {
     ))
 }
 
+/// Converts a Spotify image URI (`spotify:image:<id>`) or HTTPS URL into an HTTPS image URL.
+pub fn spotify_image_uri_to_https(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with("https://") {
+        return Some(trimmed.to_string());
+    }
+    if let Some(id) = trimmed.strip_prefix("spotify:image:") {
+        let id = id.trim();
+        if !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+            return Some(format!("https://i.scdn.co/image/{id}"));
+        }
+    }
+    None
+}
+
 /// Decodes a Dealer base64 payload (with optional gzip inflation capped at 2 MiB).
 pub fn decode_dealer_payload(value: &Value) -> Option<Vec<u8>> {
     let encoded = value.as_str()?;
@@ -457,6 +475,35 @@ impl ProvidedTrack {
         field_string(&mut out, 10, &self.artist_uri);
         out
     }
+
+    pub fn decode(buf: &[u8]) -> Result<Self, &'static str> {
+        let mut t = Self::default();
+        for f in parse_fields(buf)? {
+            match (f.num, f.wire) {
+                (1, 2) => t.uri = read_str(f.bytes),
+                (2, 2) => t.uid = read_str(f.bytes),
+                (3, 2) => {
+                    let mut key = String::new();
+                    let mut val = String::new();
+                    for ef in parse_fields(f.bytes)? {
+                        match (ef.num, ef.wire) {
+                            (1, 2) => key = read_str(ef.bytes),
+                            (2, 2) => val = read_str(ef.bytes),
+                            _ => {}
+                        }
+                    }
+                    if !key.is_empty() {
+                        t.metadata.insert(key, val);
+                    }
+                }
+                (6, 2) => t.provider = read_str(f.bytes),
+                (8, 2) => t.album_uri = read_str(f.bytes),
+                (10, 2) => t.artist_uri = read_str(f.bytes),
+                _ => {}
+            }
+        }
+        Ok(t)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -584,6 +631,51 @@ impl RemoteState {
         }
         field_string(&mut out, 39, &self.logical_playback_identifier);
         out
+    }
+
+    pub fn decode(buf: &[u8]) -> Result<Self, &'static str> {
+        let mut r = Self::default();
+        for f in parse_fields(buf)? {
+            match (f.num, f.wire) {
+                (1, 0) => r.timestamp = f.varint as i64,
+                (2, 2) => r.context_uri = read_str(f.bytes),
+                (3, 2) => r.context_url = read_str(f.bytes),
+                (7, 2) => r.track = ProvidedTrack::decode(f.bytes).ok(),
+                (8, 2) => r.playback_id = read_str(f.bytes),
+                (9, 1) => r.playback_speed = read_f64(f.bytes),
+                (10, 0) => r.position_as_of_timestamp = f.varint as i64,
+                (11, 0) => r.duration = f.varint as i64,
+                (12, 0) => r.is_playing = f.varint != 0,
+                (13, 0) => r.is_paused = f.varint != 0,
+                (14, 0) => r.is_buffering = f.varint != 0,
+                (16, 2) => r.options = ContextPlayerOptions::decode(f.bytes).unwrap_or_default(),
+                (20, 2) => {
+                    if let Ok(nt) = ProvidedTrack::decode(f.bytes) {
+                        r.next_tracks.push(nt);
+                    }
+                }
+                (21, 2) => {
+                    let mut key = String::new();
+                    let mut val = String::new();
+                    for ef in parse_fields(f.bytes)? {
+                        match (ef.num, ef.wire) {
+                            (1, 2) => key = read_str(ef.bytes),
+                            (2, 2) => val = read_str(ef.bytes),
+                            _ => {}
+                        }
+                    }
+                    if !key.is_empty() {
+                        r.context_metadata.insert(key, val);
+                    }
+                }
+                (25, 0) => r.position = f.varint as i64,
+                _ => {}
+            }
+        }
+        if r.playback_speed == 0.0 && r.is_playing && !r.is_paused {
+            r.playback_speed = 1.0;
+        }
+        Ok(r)
     }
 }
 
@@ -834,6 +926,7 @@ impl PutStateRequest {
 pub struct Cluster {
     pub changed_timestamp_ms: i64,
     pub active_device_id: String,
+    pub player_state: Option<RemoteState>,
     pub devices: BTreeMap<String, DeviceInfo>,
     pub needs_state_updates: bool,
 }
@@ -845,6 +938,7 @@ impl Cluster {
             match (f.num, f.wire) {
                 (1, 0) => c.changed_timestamp_ms = f.varint as i64,
                 (2, 2) => c.active_device_id = read_str(f.bytes),
+                (3, 2) => c.player_state = RemoteState::decode(f.bytes).ok(),
                 (4, 2) => {
                     let mut key = String::new();
                     let mut val = DeviceInfo::default();
@@ -1033,5 +1127,73 @@ mod tests {
         gz_big.write_all(&big).unwrap();
         let bomb = Value::String(STANDARD.encode(gz_big.finish().unwrap()));
         assert!(decode_dealer_payload(&bomb).is_none());
+    }
+
+    #[test]
+    fn remote_state_and_cluster_player_state_round_trip() {
+        let mut meta = BTreeMap::new();
+        meta.insert("title".into(), "Midnight".into());
+        meta.insert("artist_name".into(), "Luna".into());
+        meta.insert("album_title".into(), "Skies".into());
+        meta.insert("image_large_url".into(), "spotify:image:ab67616d0000b2731234".into());
+
+        let mut ctx_meta = BTreeMap::new();
+        ctx_meta.insert("context_description".into(), "Night Mix".into());
+
+        let rs = RemoteState {
+            timestamp: 1_700_000_000_000,
+            context_uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M".into(),
+            track: Some(ProvidedTrack {
+                uri: "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T".into(),
+                uid: "uid1".into(),
+                metadata: meta,
+                provider: "context".into(),
+                album_uri: "spotify:album:123".into(),
+                artist_uri: "spotify:artist:456".into(),
+            }),
+            playback_speed: 1.0,
+            position_as_of_timestamp: 45_000,
+            duration: 210_000,
+            is_playing: true,
+            is_paused: false,
+            is_buffering: false,
+            options: ContextPlayerOptions {
+                shuffling_context: true,
+                repeating_context: true,
+                repeating_track: false,
+            },
+            context_metadata: ctx_meta,
+            position: 45_000,
+            ..Default::default()
+        };
+
+        let rs_bytes = rs.encode();
+        let mut cluster_bytes = Vec::new();
+        field_varint(&mut cluster_bytes, 1, 1_700_000_000_100);
+        field_string(&mut cluster_bytes, 2, "desktop-pc");
+        field_bytes(&mut cluster_bytes, 3, &rs_bytes);
+
+        let cluster = Cluster::decode(&cluster_bytes).unwrap();
+        assert_eq!(cluster.active_device_id, "desktop-pc");
+        let ps = cluster.player_state.expect("player_state must decode");
+        assert_eq!(ps.timestamp, 1_700_000_000_000);
+        assert_eq!(ps.position_as_of_timestamp, 45_000);
+        assert_eq!(ps.duration, 210_000);
+        assert!(ps.is_playing && !ps.is_paused);
+        assert!(ps.options.shuffling_context && ps.options.repeating_context);
+        assert_eq!(ps.context_metadata.get("context_description").map(String::as_str), Some("Night Mix"));
+        let tr = ps.track.expect("track must decode");
+        assert_eq!(tr.uri, "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T");
+        assert_eq!(tr.metadata.get("title").map(String::as_str), Some("Midnight"));
+        assert_eq!(
+            spotify_image_uri_to_https("spotify:image:ab67616d0000b2731234").as_deref(),
+            Some("https://i.scdn.co/image/ab67616d0000b2731234")
+        );
+        assert_eq!(
+            spotify_image_uri_to_https("https://i.scdn.co/image/xyz").as_deref(),
+            Some("https://i.scdn.co/image/xyz")
+        );
+        assert!(spotify_image_uri_to_https("http://insecure.example/x.jpg").is_none());
+        assert!(spotify_image_uri_to_https("javascript:alert(1)").is_none());
     }
 }
