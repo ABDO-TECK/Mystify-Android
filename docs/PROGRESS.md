@@ -2,11 +2,14 @@
 
 ## الحالة الحالية
 - **آخر إصدار منشور:** المرحلة 9.5 (`v0.9.5-beta.1` / `versionCode = 14`, `Pre-release`) — تحسين أداء Liquid Glass لـ 120fps، حفظ واستئناف آخر أغنية وقائمة، خفض الصوت بنعومة عند الإشعارات، Widget زجاجي مع Cold-Start، تسجيل دخول وتشغيل أوفلاين كامل، وSkeleton Loading زجاجي للـ Home ✅
-- **تغييرات مُتحقَّق منها على `main` (غير منشورة بعد):** المرحلة 9.6 (توافق Mystify الأصلية `v0.9.10`–`v0.9.12` مكيّفاً للهاتف) — Issues `#29`–`#32` مغلقة، CI أخضر 100% (Run `52870549632`، Commit `1025a4e`)، **بدون إصدار GitHub Release جديد أو Tag أو رفع `versionCode`** بناءً على طلب المستخدم.
+- **تغييرات مُتحقَّق منها على `main` (غير منشورة بعد):**
+  - **المرحلة 9.6** (توافق `v0.9.10`–`v0.9.12`) — Issues `#29`–`#32` مغلقة، CI أخضر 100% (Run `52870549632`، Commit `1025a4e`) ✅
+  - **المرحلة 9.7** (توافق `v0.10.0`) — Issues `#33`–`#35` مغلقة، CI أخضر 100% (Run `52872758145`، Commit `65b0258`) ✅
+  - **بدون إصدار GitHub Release جديد أو Tag أو رفع `versionCode`** بناءً على طلب المستخدم.
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52870549632`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52872758145`)
 - **حالة Release (آخر إصدار منشور `v0.9.5-beta.1`):** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
   - `Mystify-Android-0.9.5-beta.1-release.apk` (**موقَّعة رسمياً** — `79.10 MiB`)
   - `Mystify-Android-0.9.5-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.45 MiB`)
@@ -14,6 +17,25 @@
   - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-debug.delta` (`2.82 MiB` — **توفير 96.7%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.7 — Staged on `main` (Unpublished — Upstream `v0.10.0` Parity)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issues `#33`, `#34`, `#35` مغلقة) — **بانتظار الإصدار القادم** (لم يُنشأ Release أو Tag؛ النسخة ما زالت `0.9.5-beta.1` / `versionCode = 14`)
+- **CI:** Run `52872758145` ✅ (أخضر 100% من المحاولة الأولى عبر جميع الوظائف الثلاث!)
+- **Commit:** `65b0258`
+- **ما تم نقله وتكييفه للهاتف من `v0.10.0`:**
+  - **نواة Rust والتخزين والذاكرة المؤقتة (`#33`):**
+    - `proxy.rs`: إضافة `pub fn init_tls()` عبر `std::sync::Once` لضمان تهيئة `rustls::crypto::ring` قبل أي اتصال HTTP، مع اختبار `init_tls_is_idempotent`.
+    - `StorageCacheManager.kt`: تفصيل **التخزين والذاكرة المؤقتة** (`audioBytes`, `coverBytes`, `pageBytes`, بالإضافة إلى `downloadsBytes` و`historyBytes` للقراءة فقط)، وحذف آمن محمي بفحص المسار القانوني يحفظ التنزيلات داخل `pinned/` دائماً، وحدّ أقصى لذاكرة الأغلفة (`50 / 100 / 250 / 500 MB`) مربوط مباشرةً بـ `MystifyApplication.kt`.
+  - **جودة Liquid Glass وشكل الغلاف المربّع والإعدادات القابلة للطي (`#34`):**
+    - `LiquidBackdrop.kt`: إضافة `GlassQuality` (`HIGH` / `REDUCED` / `LOW`) و`LocalGlassQuality` لتقليل التضبيب والانكسار وتخطّي الظلال في الأوضاع المنخفضة مع تمييز مفتاح كاش التأثيرات GPU.
+    - `AudioStudioModels.kt`, `StageScreen.kt`, `MiniPlayerBar.kt`: إضافة شكل الغلاف **`SQUARE` (مربّع)** بجانب الدائري والحواف المستديرة.
+    - `Phase8Screens.kt` & `MainActivity.kt`: إضافة `CollapsibleSettingsSection` (تفتح تلقائياً عند البحث)، وتبويب **التخزين (`STORAGE`)** مع أزرار مسح منفصلة وحدّ ذاكرة الأغلفة، ومحدّد جودة المؤثرات البصرية.
+  - **استوديو المظهر والإضافات (`#35`):**
+    - `CssThemeEngine.kt`: حساب تباين **WCAG 2.1** (`wcagRelativeLuminance`, `wcagContrastRatio`, `wcagContrastGrade`)، ودعم مخططات الألوان `/* @scheme Name */` وعناصر التحكم التصريحية `/* @setting ... */` (`slider`, `toggle`, `color`).
+    - `Phase8Models.kt` & `Phase8Screens.kt`: مثبّت الثيمات والإضافات عبر رابط HTTPS آمن (حظر HTTP وuserInfo وlocalhost وعناوين IP الخاصة، مهلة `10s`، حد `512 KiB`، رفض HTML)، وشارة تباين حيّة في **Theme Studio**، ووحدة **Console & Inspector** في شاشة الإضافات مع أزرار **Reload** و**Clear** وسجلّات ملوّنة.
+    - اختبارات الوحدة والضغط الجديدة (`10,000` دورة) في `Phase9_7Upstream0100ParityTest.kt` ونصوص EN/AR نظيفة في `values/strings.xml` و`values-ar/strings.xml`.
 
 ---
 
