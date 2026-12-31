@@ -169,6 +169,31 @@ internal class OffsetRef(
 )
 
 /**
+ * Computes the separable hardware Gaussian pre-blur radius (in pixels) chained BEFORE the AGSL
+ * optical shader so `THICK`/`REGULAR` frosted glass stays silky smooth without undersampled
+ * disk-blur ghosting artifacts. `CLEAR`, `LENS`, `BLOB`, and `LOW` quality return `0f`.
+ */
+fun computePreBlurRadiusPx(
+    preset: GlassMaterialPreset,
+    density: Float,
+    quality: GlassQuality,
+): Float {
+    if (quality == GlassQuality.LOW || preset.blur <= 1f) return 0f
+    val safeDensity = if (density.isFinite()) density.coerceIn(0.75f, 4.5f) else 1f
+    val base = when (preset) {
+        GlassMaterialPreset.THICK -> (preset.blur * safeDensity * 1.15f).coerceIn(0f, 34f)
+        GlassMaterialPreset.REGULAR -> (preset.blur * safeDensity * 0.72f).coerceIn(0f, 16f)
+        else -> 0f
+    }
+    val scale = when (quality) {
+        GlassQuality.HIGH -> 1f
+        GlassQuality.REDUCED -> if (preset == GlassMaterialPreset.THICK) 0.62f else 0.60f
+        GlassQuality.LOW -> 0f
+    }
+    return (base * scale).coerceAtLeast(0f)
+}
+
+/**
  * Quantized cache key for hardware AGSL `RenderEffect` instances so static or settled
  * glass panels reuse their compiled GPU effect at 120fps instead of rebuilding every frame.
  */
@@ -185,6 +210,7 @@ data class GlassEffectCacheKey(
     val isCapsule: Boolean,
     val isLight: Boolean,
     val qualityOrdinal: Int = 0,
+    val preBlurHalfPx: Int = 0,
 )
 
 fun buildGlassEffectCacheKey(
@@ -200,6 +226,7 @@ fun buildGlassEffectCacheKey(
     isCapsule: Boolean,
     isLight: Boolean,
     qualityOrdinal: Int = 0,
+    preBlurHalfPx: Int = 0,
 ): GlassEffectCacheKey = GlassEffectCacheKey(
     width = width,
     height = height,
@@ -213,6 +240,7 @@ fun buildGlassEffectCacheKey(
     isCapsule = isCapsule,
     isLight = isLight,
     qualityOrdinal = qualityOrdinal,
+    preBlurHalfPx = preBlurHalfPx,
 )
 
 internal class GlassEffectCacheHolder(
@@ -624,6 +652,7 @@ fun RealLiquidGlassBackdropLayer(
     glow: Float = 0f,
     glowPos: Offset? = null,
     explicitBackdrop: LiquidBackdropState? = null,
+    extraOffsetY: () -> Float = { 0f },
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     val quality = LocalGlassQuality.current
@@ -666,6 +695,11 @@ fun RealLiquidGlassBackdropLayer(
                     density = density,
                     quality = quality,
                 )
+                val preBlurPx = computePreBlurRadiusPx(
+                    preset = preset,
+                    density = density,
+                    quality = quality,
+                )
                 val gx = glowPos?.x ?: (cfg.widthPx * 0.5f)
                 val gy = glowPos?.y ?: (cfg.heightPx * 0.5f)
                 val key = buildGlassEffectCacheKey(
@@ -681,6 +715,7 @@ fun RealLiquidGlassBackdropLayer(
                     isCapsule = isCapsule,
                     isLight = isLight,
                     qualityOrdinal = quality.ordinal,
+                    preBlurHalfPx = (preBlurPx * 2f).toInt(),
                 )
                 if (key != effectCache.key || effectCache.effect == null) {
                     shader.setFloatUniform("iResolution", cfg.widthPx, cfg.heightPx)
@@ -693,7 +728,7 @@ fun RealLiquidGlassBackdropLayer(
                     shader.setFloatUniform("iPinch", cfg.pinchPx)
                     shader.setFloatUniform("iDispersion", preset.dispersion)
                     shader.setFloatUniform("iCornerDispersion", cfg.cornerDispersion)
-                    shader.setFloatUniform("iBlurPx", cfg.blurPx)
+                    shader.setFloatUniform("iBlurPx", if (preBlurPx > 0.5f) 0f else cfg.blurPx)
                     shader.setFloatUniform("iLightSpill", cfg.lightSpill)
                     shader.setFloatUniform("iMagnify", cfg.magnify)
                     shader.setFloatUniform("iSideways", cfg.sideways)
@@ -712,19 +747,32 @@ fun RealLiquidGlassBackdropLayer(
                     shader.setFloatUniform("iIsLight", if (isLight) 1f else 0f)
                     shader.setColorUniform("iTintColor", tintArgb)
 
-                    effectCache.key = key
-                    effectCache.effect = AndroidRenderEffect
+                    val shaderEffect = AndroidRenderEffect
                         .createRuntimeShaderEffect(shader, "backdrop")
-                        .asComposeRenderEffect()
+                    effectCache.key = key
+                    effectCache.effect = if (preBlurPx > 0.5f) {
+                        val blurEffect = AndroidRenderEffect.createBlurEffect(
+                            preBlurPx,
+                            preBlurPx,
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                        AndroidRenderEffect
+                            .createChainEffect(shaderEffect, blurEffect)
+                            .asComposeRenderEffect()
+                    } else {
+                        shaderEffect.asComposeRenderEffect()
+                    }
                 }
                 renderEffect = effectCache.effect
                 clip = true
             }
             .drawWithContent {
                 if (backdrop.isReady) {
-                    val livePos = coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: localOffset.value
+                    val trackedOffset = localOffset.value
+                    val livePos = coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: trackedOffset
+                    val dragY = extraOffsetY()
                     val dx = backdrop.rootOffset.x - livePos.x
-                    val dy = backdrop.rootOffset.y - livePos.y
+                    val dy = backdrop.rootOffset.y - (livePos.y + dragY)
                     translate(left = dx, top = dy) {
                         drawLayer(backdrop.layer)
                     }

@@ -6,7 +6,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.os.ConfigurationCompat
 
 val LocalMystifyColors = staticCompositionLocalOf {
     MystifyPalette.resolve(MystifySkin.LIQUID_GLASS, null)
@@ -101,6 +104,11 @@ fun MystifyTheme(
         )
     }
 
+    val configuration = LocalConfiguration.current
+    val activeLocaleTag = ConfigurationCompat.getLocales(configuration).get(0)?.toLanguageTag()
+    val isArabic = shouldUseArabicTypography(activeLocaleTag)
+    val typography = remember(isArabic) { mystifyTypography(isArabic) }
+
     CompositionLocalProvider(
         LocalMystifyColors provides animated,
         LocalMystifyLook provides look,
@@ -108,7 +116,7 @@ fun MystifyTheme(
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = MystifyTypography,
+            typography = typography,
             content = content,
         )
     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,9 +54,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -112,6 +115,28 @@ data class DropletGeometry(
     val heightPx: Float,
 )
 
+/**
+ * Maps a physical touch X coordinate (always left-to-right in Compose `pointerInput`)
+ * to the logical tab index, mirroring cleanly when [isRtl] is true (Arabic).
+ */
+fun resolveTabSlotFromX(
+    xPx: Float,
+    totalWidthPx: Float,
+    padPx: Float,
+    slotCount: Int,
+    isRtl: Boolean,
+): Float {
+    val safeCount = slotCount.coerceAtLeast(1)
+    if (safeCount == 1) return 0f
+    val safeX = if (xPx.isFinite()) xPx else 0f
+    val safeW = if (totalWidthPx.isFinite()) totalWidthPx.coerceAtLeast(1f) else 1f
+    val safePad = if (padPx.isFinite()) padPx.coerceIn(0f, safeW * 0.45f) else 0f
+    val usable = (safeW - safePad * 2f).coerceAtLeast(1f)
+    val visual = (((safeX - safePad) / usable) * safeCount - 0.5f)
+        .coerceIn(0f, (safeCount - 1).toFloat())
+    return if (isRtl) (safeCount - 1).toFloat() - visual else visual
+}
+
 fun computeDropletGeometry(
     slotWidthPx: Float,
     barHeightPx: Float,
@@ -120,6 +145,7 @@ fun computeDropletGeometry(
     swell: Float,
     dragVelocityRatio: Float,
     padPx: Float,
+    isRtl: Boolean = false,
 ): DropletGeometry {
     val safeCount = slotCount.coerceAtLeast(1)
     val safeSlotW = if (slotWidthPx.isFinite()) slotWidthPx.coerceAtLeast(1f) else 1f
@@ -128,6 +154,7 @@ fun computeDropletGeometry(
     val safeSwell = if (swell.isFinite()) swell.coerceIn(0f, 1f) else 0f
     val safeVel = if (dragVelocityRatio.isFinite()) dragVelocityRatio.coerceIn(0f, 1f) else 0f
     val safeSlot = if (slotFraction.isFinite()) slotFraction.coerceIn(0f, (safeCount - 1).toFloat()) else 0f
+    val visualSlot = if (isRtl) (safeCount - 1).toFloat() - safeSlot else safeSlot
 
     val totalW = safePad * 2f + safeSlotW * safeCount
     val edgePad = safePad * 0.4f
@@ -135,7 +162,7 @@ fun computeDropletGeometry(
 
     val extraW = (safeSlotW * (0.14f * safeSwell + 0.16f * safeVel)).coerceAtMost(safeSlotW * 0.34f)
     val width = (safeSlotW + extraW).coerceAtMost(maxAvailW)
-    val centerX = safePad + safeSlotW * (safeSlot + 0.5f)
+    val centerX = safePad + safeSlotW * (visualSlot + 0.5f)
     val left = (centerX - width * 0.5f).coerceIn(edgePad, (totalW - edgePad - width).coerceAtLeast(edgePad))
 
     val basePadY = (safeBarH * 0.085f).coerceAtLeast(2f)
@@ -169,6 +196,7 @@ fun MystifyBottomBar(
         SquircleShape(28.dp, isCapsule = true)
     }
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val backdrop = LocalLiquidBackdrop.current
     val barSurfaceBackdrop = rememberLiquidBackdropState()
     val quality = LocalGlassQuality.current
@@ -261,14 +289,19 @@ fun MystifyBottomBar(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(count) {
+                .pointerInput(count, isRtl) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         held = true
                         dragVelocityRatio = 0f
-                        val usable = (size.width - padPx * 2f).coerceAtLeast(1f)
                         fun xToSlot(x: Float): Float =
-                            (((x - padPx) / usable) * count - 0.5f).coerceIn(0f, (count - 1).toFloat())
+                            resolveTabSlotFromX(
+                                xPx = x,
+                                totalWidthPx = size.width.toFloat(),
+                                padPx = padPx,
+                                slotCount = count,
+                                isRtl = isRtl,
+                            )
                         glowPos = down.position
                         var lastX = down.position.x
                         var moved = false
@@ -389,10 +422,11 @@ fun MystifyBottomBar(
                     swell = swell,
                     dragVelocityRatio = smoothVelocity,
                     padPx = padPx,
+                    isRtl = isRtl,
                 )
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(geom.leftPx.roundToInt(), geom.topPx.roundToInt()) }
+                        .absoluteOffset { IntOffset(geom.leftPx.roundToInt(), geom.topPx.roundToInt()) }
                         .width(with(density) { geom.widthPx.toDp() })
                         .height(with(density) { geom.heightPx.toDp() })
                         .graphicsLayer { alpha = swell.coerceIn(0f, 1f) }

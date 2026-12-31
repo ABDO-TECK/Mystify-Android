@@ -245,7 +245,7 @@ fun AlbumDetailScreen(
             if (loading && data == null) {
                 item { LoadingSpinner() }
             } else if (data == null || !data.ok) {
-                item { ErrorMessage(data?.error ?: "Failed loading album") }
+                item { ErrorMessage(data?.error ?: stringResource(R.string.error_load_album)) }
             } else {
                 item {
                     Column(
@@ -622,7 +622,7 @@ fun PlaylistDetailScreen(
             if (loading && data == null) {
                 item { LoadingSpinner() }
             } else if (data == null || !data.ok) {
-                item { ErrorMessage(data?.error ?: "Failed loading playlist") }
+                item { ErrorMessage(data?.error ?: stringResource(R.string.error_load_playlist)) }
             } else {
                 item {
                     Column(
@@ -848,13 +848,22 @@ fun PlaylistDetailScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(stringResource(R.string.p91_show_stats), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                     Text(
-                                        text = "${stats.uniqueArtists} artists · ${stats.duplicates} duplicates · avg ${formatDurationMs(stats.avgDurationMs)}",
+                                        text = stringResource(
+                                            R.string.playlist_stats_summary,
+                                            stats.uniqueArtists,
+                                            stats.duplicates,
+                                            formatDurationMs(stats.avgDurationMs),
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.text,
                                     )
                                     if (stats.topArtistName.isNotEmpty()) {
                                         Text(
-                                            text = "Top artist: ${stats.topArtistName} (${stats.topArtistCount})",
+                                            text = stringResource(
+                                                R.string.playlist_top_artist,
+                                                stats.topArtistName,
+                                                stats.topArtistCount,
+                                            ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.muted,
                                         )

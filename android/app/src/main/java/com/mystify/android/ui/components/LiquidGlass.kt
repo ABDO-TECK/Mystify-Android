@@ -131,6 +131,7 @@ fun LiquidGlassSurface(
     isCapsule: Boolean = false,
     useBackdrop: Boolean = true,
     explicitBackdrop: LiquidBackdropState? = null,
+    extraOffsetY: () -> Float = { 0f },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -211,11 +212,11 @@ fun LiquidGlassSurface(
                         Modifier.background(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    colors.tone(if (colors.isLight) 0.65f else 0.12f).copy(
-                                        alpha = (effectiveOpacity + 0.06f).coerceAtMost(0.86f)
+                                    colors.tone(if (colors.isLight) 0.72f else 0.16f).copy(
+                                        alpha = (effectiveOpacity + 0.12f).coerceIn(0.32f, 0.78f)
                                     ),
-                                    colors.panel.copy(alpha = effectiveOpacity),
-                                    colors.accent.copy(alpha = (effectiveOpacity * 0.18f).coerceAtMost(0.12f)),
+                                    colors.popup.copy(alpha = (effectiveOpacity + 0.24f).coerceIn(0.46f, 0.80f)),
+                                    colors.panel.copy(alpha = (effectiveOpacity + 0.14f).coerceIn(0.38f, 0.74f)),
                                 )
                             ),
                             shape = shape,
@@ -234,6 +235,7 @@ fun LiquidGlassSurface(
                     isCapsule = isCapsule,
                     isLight = colors.isLight,
                     explicitBackdrop = backdrop,
+                    extraOffsetY = extraOffsetY,
                 )
             }
             Box(modifier = Modifier.padding(padding)) {

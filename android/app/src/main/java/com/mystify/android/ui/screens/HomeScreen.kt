@@ -1,5 +1,11 @@
 package com.mystify.android.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,10 +31,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,8 +48,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,10 +70,10 @@ import com.mystify.android.core.OfflinePlaylistSummary
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.GlassButtonStyle
+import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.HomeGlassSkeleton
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.MystifyGlassButton
-import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.liquidPressFeedback
 import com.mystify.android.ui.theme.LocalMystifyColors
@@ -103,6 +113,56 @@ fun classifyHomeSectionLayout(sectionIndex: Int, cardCount: Int): HomeSectionLay
     else -> HomeSectionLayout.HORIZONTAL_SHELF
 }
 
+/**
+ * Pure visual model for Home's floating Liquid Glass pull-to-refresh arrow indicator.
+ */
+data class PullRefreshVisual(
+    val visible: Boolean,
+    val progress: Float,
+    val offsetFraction: Float,
+    val alpha: Float,
+    val scale: Float,
+    val rotationDegrees: Float,
+)
+
+fun computePullRefreshVisual(
+    distanceFraction: Float,
+    isRefreshing: Boolean,
+): PullRefreshVisual {
+    val safeDist = if (distanceFraction.isFinite()) distanceFraction else 0f
+    val progress = safeDist.coerceIn(0f, 1.4f)
+    if (isRefreshing) {
+        return PullRefreshVisual(
+            visible = true,
+            progress = 1f,
+            offsetFraction = 1f,
+            alpha = 1f,
+            scale = 1f,
+            rotationDegrees = 0f,
+        )
+    }
+    if (progress <= 0.02f) {
+        return PullRefreshVisual(
+            visible = false,
+            progress = 0f,
+            offsetFraction = 0f,
+            alpha = 0f,
+            scale = 0.65f,
+            rotationDegrees = 0f,
+        )
+    }
+    val norm = progress.coerceIn(0f, 1f)
+    return PullRefreshVisual(
+        visible = true,
+        progress = progress,
+        offsetFraction = progress.coerceIn(0f, 1.2f),
+        alpha = (norm * 1.25f).coerceIn(0f, 1f),
+        scale = (0.65f + 0.35f * norm).coerceIn(0.65f, 1f),
+        rotationDegrees = (norm * 270f).coerceIn(0f, 270f),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     bottomPadding: Dp,
@@ -112,39 +172,47 @@ fun HomeScreen(
 ) {
     val colors = LocalMystifyColors.current
     val isOnline = LocalIsOnline.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val pullState = rememberPullToRefreshState()
 
     var selectedFacet by remember { mutableStateOf("") }
     var homeData by remember { mutableStateOf<HomePageData?>(null) }
     var offlinePlaylists by remember { mutableStateOf<List<OfflinePlaylistSummary>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var isUserRefreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var wasOffline by remember { mutableStateOf(!isOnline) }
 
-    fun load(facet: String, allowCache: Boolean) {
+    fun load(facet: String, allowCache: Boolean, fromPull: Boolean = false) {
+        if (fromPull) isUserRefreshing = true
         scope.launch {
-            if (!isOnline) {
-                val dl = MystifyNative.listOfflineDownloads()
-                offlinePlaylists = if (dl.ok) dl.playlists.filter { it.isComplete || it.pinnedTracks > 0 } else emptyList()
-                loading = false
-                error = null
-                return@launch
-            }
-            if (allowCache) {
-                val cached = MystifyNative.loadHome(facet = facet, useCache = true)
-                if (cached.ok) {
-                    homeData = cached
+            try {
+                if (!isOnline) {
+                    val dl = MystifyNative.listOfflineDownloads()
+                    offlinePlaylists = if (dl.ok) dl.playlists.filter { it.isComplete || it.pinnedTracks > 0 } else emptyList()
+                    loading = false
+                    error = null
+                    return@launch
                 }
+                if (allowCache) {
+                    val cached = MystifyNative.loadHome(facet = facet, useCache = true)
+                    if (cached.ok) {
+                        homeData = cached
+                    }
+                }
+                loading = true
+                error = null
+                val fresh = MystifyNative.loadHome(facet = facet, useCache = false)
+                if (fresh.ok) {
+                    homeData = fresh
+                } else if (homeData == null) {
+                    error = fresh.error
+                }
+                loading = false
+            } finally {
+                if (fromPull) isUserRefreshing = false
             }
-            loading = true
-            error = null
-            val fresh = MystifyNative.loadHome(facet = facet, useCache = false)
-            if (fresh.ok) {
-                homeData = fresh
-            } else if (homeData == null) {
-                error = fresh.error
-            }
-            loading = false
         }
     }
 
@@ -166,7 +234,72 @@ fun HomeScreen(
     }
 
     val data = homeData
+    val spinDeg = if (isUserRefreshing) {
+        val tr = rememberInfiniteTransition(label = "homePullSpin")
+        tr.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 750, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "homePullSpinDeg",
+        ).value
+    } else {
+        0f
+    }
 
+    PullToRefreshBox(
+        isRefreshing = isUserRefreshing,
+        onRefresh = { load(selectedFacet, allowCache = false, fromPull = true) },
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            val visual = computePullRefreshVisual(
+                distanceFraction = pullState.distanceFraction,
+                isRefreshing = isUserRefreshing,
+            )
+            if (visual.visible) {
+                val maxDropPx = with(density) { 64.dp.toPx() }
+                val baseHidePx = with(density) { -52.dp.toPx() }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .graphicsLayer {
+                            translationY = baseHidePx + maxDropPx * visual.offsetFraction
+                            alpha = visual.alpha
+                            scaleX = visual.scale
+                            scaleY = visual.scale
+                        },
+                ) {
+                    LiquidGlassSurface(
+                        modifier = Modifier.size(46.dp),
+                        cornerRadius = 999.dp,
+                        isCapsule = true,
+                        padding = 0.dp,
+                        material = GlassMaterialPreset.REGULAR,
+                        useBackdrop = true,
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.refresh),
+                                tint = colors.accent,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .graphicsLayer {
+                                        rotationZ = if (isUserRefreshing) spinDeg else visual.rotationDegrees
+                                    },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 14.dp, bottom = bottomPadding),
@@ -174,40 +307,13 @@ fun HomeScreen(
     ) {
         item {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                Row(
+                Text(
+                    text = data?.greeting?.takeIf { it.isNotEmpty() }
+                        ?: stringResource(R.string.nav_home),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = colors.text,
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = data?.greeting?.takeIf { it.isNotEmpty() }
-                            ?: stringResource(R.string.nav_home),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.text,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (loading && data != null) {
-                        Box(
-                            modifier = Modifier.size(38.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                color = colors.accent,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    } else {
-                        MystifyIconButton(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.refresh),
-                            onClick = { load(selectedFacet, allowCache = false) },
-                            size = 38.dp,
-                            iconSize = 18.dp,
-                            enabled = !loading,
-                        )
-                    }
-                }
+                )
 
                 if (!data?.chips.isNullOrEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
@@ -232,22 +338,6 @@ fun HomeScreen(
                             )
                         }
                     }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FacetPill(label = stringResource(R.string.p7_quick_discover), selected = false) { onOpenRoute(AppRoute.QuickDiscover()) }
-                    FacetPill(label = stringResource(R.string.p7_ai_dj), selected = false) { onOpenRoute(AppRoute.AiDj) }
-                    FacetPill(label = stringResource(R.string.p7_whats_new), selected = false) { onOpenRoute(AppRoute.WhatsNew) }
-                    FacetPill(label = stringResource(R.string.p7_friends), selected = false) { onOpenRoute(AppRoute.Friends) }
-                    FacetPill(label = stringResource(R.string.p7_downloads), selected = false) { onOpenRoute(AppRoute.Downloads) }
-                    FacetPill(label = stringResource(R.string.p7_local_files), selected = false) { onOpenRoute(AppRoute.LocalFiles) }
-                    FacetPill(label = stringResource(R.string.p7_stats), selected = false) { onOpenRoute(AppRoute.ListeningStats) }
                 }
             }
         }
@@ -300,7 +390,7 @@ fun HomeScreen(
                             uri = pl.uri,
                             kind = if (pl.uri.startsWith("spotify:album:")) "album" else "playlist",
                             title = pl.title,
-                            subtitle = "${pl.pinnedTracks}/${pl.totalTracks} tracks",
+                            subtitle = stringResource(R.string.tracks_fraction_count, pl.pinnedTracks, pl.totalTracks),
                             artUrl = pl.artUrl,
                             color = pl.color,
                         )
@@ -447,6 +537,7 @@ fun HomeScreen(
                 }
             }
         }
+    }
     }
 }
 

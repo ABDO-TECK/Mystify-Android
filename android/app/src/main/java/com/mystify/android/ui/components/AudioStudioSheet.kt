@@ -215,7 +215,7 @@ private fun EqualizerTabContent(
         ) {
             Icon(deviceIcon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
             Column {
-                Text(activeDevice.label, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(activeDevice.localizedLabel(LocalContext.current), style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.eq_per_device_hint), style = MaterialTheme.typography.labelSmall, color = colors.muted)
             }
         }
@@ -393,7 +393,7 @@ private fun EffectsPitchTabContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = opt.label,
+                        text = stringResource(opt.labelRes),
                         style = MaterialTheme.typography.bodyLarge,
                         color = if (selected) colors.accent else colors.text,
                         maxLines = 1,
@@ -764,11 +764,11 @@ private fun MixTransitionsTabContent(
         }
     }
 
-    MixOptionRow(label = "Vol", options = MIX_VOLUME_OPTIONS, selected = pair.volume) { pair = pair.copy(volume = it) }
-    MixOptionRow(label = "EQ", options = MIX_EQ_OPTIONS, selected = pair.eq) { pair = pair.copy(eq = it) }
-    MixOptionRow(label = "Filter", options = MIX_FILTER_OPTIONS, selected = pair.filter) { pair = pair.copy(filter = it) }
-    MixOptionRow(label = "FX", options = MIX_FX_OPTIONS, selected = pair.effect) { pair = pair.copy(effect = it) }
-    MixOptionRow(label = "Loop", options = MIX_LOOP_OPTIONS, selected = pair.looping) { pair = pair.copy(looping = it) }
+    MixOptionRow(label = stringResource(R.string.mix_lbl_vol), options = MIX_VOLUME_OPTIONS, selected = pair.volume) { pair = pair.copy(volume = it) }
+    MixOptionRow(label = stringResource(R.string.mix_lbl_eq), options = MIX_EQ_OPTIONS, selected = pair.eq) { pair = pair.copy(eq = it) }
+    MixOptionRow(label = stringResource(R.string.mix_lbl_filter), options = MIX_FILTER_OPTIONS, selected = pair.filter) { pair = pair.copy(filter = it) }
+    MixOptionRow(label = stringResource(R.string.mix_lbl_fx), options = MIX_FX_OPTIONS, selected = pair.effect) { pair = pair.copy(effect = it) }
+    MixOptionRow(label = stringResource(R.string.mix_lbl_loop), options = MIX_LOOP_OPTIONS, selected = pair.looping) { pair = pair.copy(looping = it) }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(

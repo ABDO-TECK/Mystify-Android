@@ -1,6 +1,7 @@
 package com.mystify.android.core
 
 import androidx.compose.runtime.Immutable
+import com.mystify.android.R
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -207,13 +208,19 @@ data class SimpleResult(
     }
 }
 
-enum class AudioQualityOption(val index: Int, val label: String, val detail: String) {
-    AUTO(0, "Automatic", "Adapts quality to your connection"),
-    LOW(1, "Low", "24 kbps"),
-    NORMAL(2, "Normal", "96 kbps"),
-    HIGH(3, "High", "160 kbps"),
-    VERY_HIGH(4, "Very High", "320 kbps"),
-    LOSSLESS(5, "Lossless", "Up to 24-bit FLAC");
+enum class AudioQualityOption(
+    val index: Int,
+    val label: String,
+    val detail: String,
+    val labelRes: Int,
+    val detailRes: Int,
+) {
+    AUTO(0, "Automatic", "Adapts quality to your connection", R.string.quality_auto, R.string.quality_auto_detail),
+    LOW(1, "Low", "24 kbps", R.string.quality_low, R.string.quality_low_detail),
+    NORMAL(2, "Normal", "96 kbps", R.string.quality_normal, R.string.quality_normal_detail),
+    HIGH(3, "High", "160 kbps", R.string.quality_high, R.string.quality_high_detail),
+    VERY_HIGH(4, "Very High", "320 kbps", R.string.quality_very_high, R.string.quality_very_high_detail),
+    LOSSLESS(5, "Lossless", "Up to 24-bit FLAC", R.string.quality_lossless, R.string.quality_lossless_detail);
 
     companion object {
         fun fromIndex(index: Int): AudioQualityOption =

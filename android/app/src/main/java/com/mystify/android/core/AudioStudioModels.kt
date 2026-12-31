@@ -1,5 +1,6 @@
 package com.mystify.android.core
 
+import com.mystify.android.R
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -57,15 +58,15 @@ fun expandBasicTo12(basic: List<Float>): List<Float> {
     return out
 }
 
-enum class AudioEffectOption(val index: Int, val label: String) {
-    NONE(0, "None"),
-    UNDERWATER(1, "Underwater"),
-    UNDERWATER_WAVE(2, "Underwater Wave"),
-    LOFI(3, "Lo-Fi"),
-    TELEPHONE(4, "Telephone"),
-    ECHO(5, "Echo"),
-    CHORUS(6, "Chorus"),
-    REVERB(7, "Reverb");
+enum class AudioEffectOption(val index: Int, val label: String, val labelRes: Int) {
+    NONE(0, "None", R.string.fx_none),
+    UNDERWATER(1, "Underwater", R.string.fx_underwater),
+    UNDERWATER_WAVE(2, "Underwater Wave", R.string.fx_underwater_wave),
+    LOFI(3, "Lo-Fi", R.string.fx_lofi),
+    TELEPHONE(4, "Telephone", R.string.fx_telephone),
+    ECHO(5, "Echo", R.string.fx_echo),
+    CHORUS(6, "Chorus", R.string.fx_chorus),
+    REVERB(7, "Reverb", R.string.fx_reverb);
 
     companion object {
         fun fromIndex(index: Int): AudioEffectOption =

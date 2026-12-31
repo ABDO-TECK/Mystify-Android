@@ -48,7 +48,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.mystify.android.core.AppUpdater
@@ -74,6 +80,8 @@ import com.mystify.android.ui.components.GlassQuality
 import com.mystify.android.ui.components.LocalGlassQuality
 import com.mystify.android.core.HistoryStore
 import com.mystify.android.core.KeystoreManager
+import com.mystify.android.core.LocaleHelper
+import com.mystify.android.core.clearPageDiskCache
 import com.mystify.android.core.LibraryItemData
 import com.mystify.android.core.LibraryPageData
 import com.mystify.android.core.MystifyNative
@@ -179,18 +187,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        val prefs = newBase.getSharedPreferences("mystify_ui_prefs", Context.MODE_PRIVATE)
-        val tag = prefs.getString("app_language", "").orEmpty()
-        if (tag.isNotEmpty()) {
-            val locale = Locale.forLanguageTag(tag)
-            Locale.setDefault(locale)
-            val config = Configuration(newBase.resources.configuration)
-            config.setLocale(locale)
-            config.setLayoutDirection(locale)
-            super.attachBaseContext(newBase.createConfigurationContext(config))
-        } else {
-            super.attachBaseContext(newBase)
-        }
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -905,7 +902,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val masterKey = KeystoreManager.getOrCreateMasterKey(applicationContext)
                 val tz = TimeZone.getDefault().id ?: "UTC"
-                val lang = Locale.getDefault().toLanguageTag()
+                val lang = LocaleHelper.currentLanguageTag(applicationContext)
                 val initRes = MystifyNative.init(
                     dataDir = applicationContext.filesDir.absolutePath,
                     storageKey = masterKey,
@@ -972,8 +969,10 @@ class MainActivity : ComponentActivity() {
                 if (profile != null) {
                     val bgBackdropState = rememberLiquidBackdropState()
                     val backdropState = rememberLiquidBackdropState()
+                    val rootSceneBackdrop = rememberLiquidBackdropState()
                     val anyModalOpen = rootOverlayHost.hasActiveOverlay ||
                         (showUpdateSheet && updateOffer != null) ||
+                        showWhatsNewModal ||
                         activeMenu != null ||
                         trackForPlaylistSheet != null ||
                         showCreatePlaylistDialog
@@ -987,7 +986,8 @@ class MainActivity : ComponentActivity() {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier),
+                            .then(if (modalBlur > 0.dp) Modifier.mystifyBackdropBlur(modalBlur) else Modifier)
+                            .liquidBackdropSource(rootSceneBackdrop),
                     ) {
                         // Dedicated empty sibling backdrop layer so in-content glass cards
                         // NEVER record their own ancestor GraphicsLayer (prevents Account crash).
@@ -1030,7 +1030,25 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val currentRoute = navStack.lastOrNull()
                             val navKey: Any = currentRoute ?: activeTab
-                            Box(modifier = Modifier.fillMaxSize().liquidBackdropSource(backdropState)) {
+                            val contentLayerOffset = remember { mutableStateOf(Offset.Zero) }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .onGloballyPositioned { coords ->
+                                        contentLayerOffset.value = coords.positionInWindow()
+                                    }
+                                    .liquidBackdropSource(backdropState)
+                                    .drawBehind {
+                                        if (bgBackdropState.isReady) {
+                                            val pos = contentLayerOffset.value
+                                            val dx = bgBackdropState.rootOffset.x - pos.x
+                                            val dy = bgBackdropState.rootOffset.y - pos.y
+                                            translate(left = dx, top = dy) {
+                                                drawLayer(bgBackdropState.layer)
+                                            }
+                                        }
+                                    },
+                            ) {
                             CompositionLocalProvider(LocalInsideContentBackdrop provides true) {
                             AnimatedContent(
                                 targetState = navKey,
@@ -1257,8 +1275,14 @@ class MainActivity : ComponentActivity() {
                                         visualizerEnabled = visualizerEnabled,
                                         visualizerStyle = visualizerStyle,
                                         visualizerPalette = visualizerPalette,
-                                        activeDeviceLabel = activeDevice.label,
-                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else getString(R.string.p94_eq_off),
+                                        activeDeviceLabel = activeDevice.localizedLabel(applicationContext),
+                                        eqSummary = if (eqSettings.enabled) {
+                                            when (eqSettings.presetName) {
+                                                "Flat" -> getString(R.string.eq_preset_flat)
+                                                "Custom" -> getString(R.string.eq_preset_custom)
+                                                else -> eqSettings.presetName
+                                            }
+                                        } else getString(R.string.p94_eq_off),
                                         activeLanguageTag = activeLanguageTag,
                                         enabledPluginsCount = plugins.count { it.enabled },
                                         bottomPadding = bottomSpace,
@@ -1316,7 +1340,8 @@ class MainActivity : ComponentActivity() {
                                         onSelectLanguage = { tag ->
                                             if (tag != activeLanguageTag) {
                                                 activeLanguageTag = tag
-                                                prefs.edit().putString("app_language", tag).apply()
+                                                prefs.edit().putString("app_language", tag).commit()
+                                                clearPageDiskCache(applicationContext.filesDir)
                                                 recreate()
                                             }
                                         },
@@ -1394,8 +1419,14 @@ class MainActivity : ComponentActivity() {
                                     )
                                     MainTab.ACCOUNT -> AccountHubScreen(
                                         profile = profile,
-                                        activeDeviceLabel = activeDevice.label,
-                                        eqSummary = if (eqSettings.enabled) eqSettings.presetName else getString(R.string.p94_eq_off),
+                                        activeDeviceLabel = activeDevice.localizedLabel(applicationContext),
+                                        eqSummary = if (eqSettings.enabled) {
+                                            when (eqSettings.presetName) {
+                                                "Flat" -> getString(R.string.eq_preset_flat)
+                                                "Custom" -> getString(R.string.eq_preset_custom)
+                                                else -> eqSettings.presetName
+                                            }
+                                        } else getString(R.string.p94_eq_off),
                                         updateChecking = updateChecking,
                                         bottomPadding = bottomSpace,
                                         onOpenLikedSongs = {
@@ -1484,8 +1515,15 @@ class MainActivity : ComponentActivity() {
                             } // end adaptive Row
                         }
                     }
-                    // In-window overlays refract the real captured backdrop pixels.
-                    LiquidOverlayLayer(state = rootOverlayHost)
+                    // In-window overlays refract the real captured full-scene backdrop pixels
+                    // (matching StageScreen's proven Artwork Lightbox architecture).
+                    CompositionLocalProvider(
+                        LocalLiquidBackdrop provides rootSceneBackdrop,
+                        LocalBackgroundBackdrop provides bgBackdropState,
+                        LocalInsideContentBackdrop provides false,
+                    ) {
+                        LiquidOverlayLayer(state = rootOverlayHost)
+                    }
                     }
                     }
 

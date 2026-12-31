@@ -487,6 +487,18 @@ fn is_track_like_uri(uri: &str) -> bool {
 static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static ACTIVE_AUTH: LazyLock<RwLock<Option<ActiveAuth>>> = LazyLock::new(|| RwLock::new(None));
 static ANDROID_TZ: LazyLock<RwLock<Option<String>>> = LazyLock::new(|| RwLock::new(None));
+static LAST_ACCEPT_LANGUAGE: LazyLock<RwLock<Option<String>>> = LazyLock::new(|| RwLock::new(None));
+
+fn should_clear_page_cache_on_language_change(prev: Option<&str>, next: &str) -> bool {
+    let norm_next = next.trim().to_ascii_lowercase();
+    if norm_next.is_empty() {
+        return false;
+    }
+    match prev.map(|p| p.trim().to_ascii_lowercase()).filter(|p| !p.is_empty()) {
+        Some(norm_prev) => norm_prev != norm_next,
+        None => false,
+    }
+}
 
 fn runtime() -> &'static tokio::runtime::Runtime {
     RUNTIME.get_or_init(|| {
@@ -774,45 +786,61 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeInit(
     time_zone_name: JString,
     accept_language: JString,
 ) -> jstring {
-    let result = (|| -> Result<String, String> {
-        let dir = get_string(&mut env, &data_dir)?;
-        let key_bytes = env
-            .convert_byte_array(&storage_key)
-            .map_err(|e| format!("invalid storage key bytes: {e}"))?;
-        let key: [u8; 32] = key_bytes
-            .try_into()
-            .map_err(|_| "storage key must be exactly 32 bytes".to_string())?;
-        let tz = get_string(&mut env, &time_zone_name).unwrap_or_default();
-        let lang = get_string(&mut env, &accept_language).unwrap_or_default();
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let result = (|| -> Result<String, String> {
+            let dir = get_string(&mut env, &data_dir)?;
+            let key_bytes = env
+                .convert_byte_array(&storage_key)
+                .map_err(|e| format!("invalid storage key bytes: {e}"))?;
+            let key: [u8; 32] = key_bytes
+                .try_into()
+                .map_err(|_| "storage key must be exactly 32 bytes".to_string())?;
+            let tz = get_string(&mut env, &time_zone_name).unwrap_or_default();
+            let lang = get_string(&mut env, &accept_language).unwrap_or_default();
 
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        user_data::set_data_dir(PathBuf::from(dir));
-        login::android_crypto::set_storage_key(key);
+            #[allow(deprecated)]
+            let _ = rustls::crypto::ring::default_provider().install_default();
+            user_data::set_data_dir(PathBuf::from(dir));
+            login::android_crypto::set_storage_key(key);
 
-        if !tz.trim().is_empty() {
-            if let Ok(mut slot) = ANDROID_TZ.write() {
-                *slot = Some(tz.trim().to_string());
+            if !tz.trim().is_empty() {
+                if let Ok(mut slot) = ANDROID_TZ.write() {
+                    *slot = Some(tz.trim().to_string());
+                }
+                time_zone::set_platform_lookup(lookup_android_tz);
             }
-            time_zone::set_platform_lookup(lookup_android_tz);
-        }
-        if !lang.trim().is_empty() {
-            client::set_accept_language(Some(lang.trim().to_string()));
-        }
+            let trimmed_lang = lang.trim();
+            if !trimmed_lang.is_empty() {
+                let mut should_clear = false;
+                if let Ok(mut slot) = LAST_ACCEPT_LANGUAGE.write() {
+                    should_clear = should_clear_page_cache_on_language_change(
+                        slot.as_deref(),
+                        trimmed_lang,
+                    );
+                    *slot = Some(trimmed_lang.to_string());
+                }
+                if should_clear {
+                    page_cache::clear_all();
+                }
+                client::set_accept_language(Some(trimmed_lang.to_string()));
+            }
 
-        // Touch runtime and warm PlayPlay tables off the caller's thread.
-        let _ = runtime();
-        std::thread::spawn(mystify_core::playplay::preload);
+            // Touch runtime and warm PlayPlay tables off the caller's thread.
+            let _ = runtime();
+            std::thread::spawn(mystify_core::playplay::preload);
 
-        let has_saved = login::load_stored_session().is_some();
-        Ok(serde_json::json!({
-            "ok": true,
-            "has_saved_session": has_saved,
-        })
-        .to_string())
-    })();
+            let has_saved = login::load_stored_session().is_some();
+            Ok(serde_json::json!({
+                "ok": true,
+                "has_saved_session": has_saved,
+            })
+            .to_string())
+        })();
 
-    let out = result.unwrap_or_else(json_err);
+        result.unwrap_or_else(json_err)
+    }))
+    .unwrap_or_else(|_| json_err("Internal panic during nativeInit"));
+
     to_jstring(&env, &out)
 }
 
@@ -3285,5 +3313,15 @@ mod tests {
         let local_wins = snapshot_with_remote_overlay(&playing_local, Some(&live), 15_000);
         assert!(!local_wins.remote_active);
         assert_eq!(local_wins.now_playing.unwrap().title, "Local Song");
+    }
+
+    #[test]
+    fn language_change_invalidates_page_cache_only_when_changed() {
+        assert!(!should_clear_page_cache_on_language_change(None, "ar"));
+        assert!(!should_clear_page_cache_on_language_change(Some("ar"), "ar"));
+        assert!(!should_clear_page_cache_on_language_change(Some("AR-EG"), "ar-eg"));
+        assert!(!should_clear_page_cache_on_language_change(Some("en"), ""));
+        assert!(should_clear_page_cache_on_language_change(Some("en"), "ar"));
+        assert!(should_clear_page_cache_on_language_change(Some("ar"), "en-US"));
     }
 }

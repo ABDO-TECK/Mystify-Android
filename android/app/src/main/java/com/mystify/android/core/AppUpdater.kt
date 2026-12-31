@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.mystify.android.BuildConfig
+import com.mystify.android.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -502,19 +503,19 @@ object AppUpdater {
             val deltaRes = runCatching {
                 val deltaFile = File(dir, sanitizeOrFail(delta.assetName).getOrElse { throw it })
                 try {
-                    onProgress(UpdateProgress("Downloading Binary Delta…", 0L, delta.patchSize, true))
+                    onProgress(UpdateProgress(context.getString(R.string.p9_update_stage_download), 0L, delta.patchSize, true))
                     val downloadedSha = downloadFileWithRedirectGuard(
                         initialUrl = delta.url,
                         destination = deltaFile,
                         expectedSize = delta.patchSize,
                         maxBytes = UpdatePolicy.MAX_PATCH_BYTES,
                     ) { done, total ->
-                        onProgress(UpdateProgress("Downloading Binary Delta…", done, total, true))
+                        onProgress(UpdateProgress(context.getString(R.string.p9_update_stage_download), done, total, true))
                     }
                     if (!UpdatePolicy.constantTimeEqualsHex(downloadedSha, delta.patchSha256)) {
                         error("Delta patch SHA-256 mismatch")
                     }
-                    onProgress(UpdateProgress("Applying Binary Delta patch…", delta.patchSize, delta.patchSize, true))
+                    onProgress(UpdateProgress(context.getString(R.string.p9_update_stage_apply), delta.patchSize, delta.patchSize, true))
                     val applied = MystifyNative.applyDeltaPatch(
                         basePath = baseApkPath,
                         patchPath = deltaFile.absolutePath,
@@ -546,14 +547,14 @@ object AppUpdater {
             val partFile = File(dir, "${outApk.name}.part")
             partFile.delete()
             try {
-                onProgress(UpdateProgress("Downloading full APK…", 0L, offer.fullSize, false))
+                onProgress(UpdateProgress(context.getString(R.string.p9_update_stage_full), 0L, offer.fullSize, false))
                 val sha = downloadFileWithRedirectGuard(
                     initialUrl = offer.fullUrl,
                     destination = partFile,
                     expectedSize = offer.fullSize,
                     maxBytes = UpdatePolicy.MAX_APK_BYTES,
                 ) { done, total ->
-                    onProgress(UpdateProgress("Downloading full APK…", done, total, false))
+                    onProgress(UpdateProgress(context.getString(R.string.p9_update_stage_full), done, total, false))
                 }
                 if (!UpdatePolicy.constantTimeEqualsHex(sha, offer.targetSha256)) {
                     error("APK SHA-256 mismatch")

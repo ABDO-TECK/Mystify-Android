@@ -1,5 +1,6 @@
 package com.mystify.android.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -32,7 +33,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.Lyrics
@@ -48,6 +51,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,6 +99,7 @@ import com.mystify.android.ui.components.AudioStudioSheet
 import com.mystify.android.ui.components.CanvasBackdrop
 import com.mystify.android.ui.components.GlassButtonStyle
 import com.mystify.android.ui.components.LiquidGlassModal
+import com.mystify.android.ui.components.LiquidGlassSheet
 import com.mystify.android.ui.components.LiquidGlassSlider
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.LiquidOverlayLayer
@@ -179,6 +184,7 @@ fun StageScreen(
     val stageModalBlur = if (stageOverlayHost.hasActiveOverlay && !reduceMotion) 10.dp else 0.dp
 
     var activeView by remember { mutableStateOf(StageView.COVER) }
+    var showStageMenu by remember { mutableStateOf(false) }
     var showQualityDialog by remember { mutableStateOf(false) }
     var showAudioStudio by remember { mutableStateOf(false) }
     var showPitchPopup by remember { mutableStateOf(false) }
@@ -259,7 +265,140 @@ fun StageScreen(
         label = "artScale",
     )
 
+    BackHandler(enabled = activeView != StageView.COVER) {
+        activeView = StageView.COVER
+    }
+
+    val pitchActive = kotlin.math.abs(eqSettings.pitchSemitones) >= 0.05f
+    val studioActive = eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off
+    val hasActiveStageTool = pitchActive || studioActive || snapshot.remoteActive
+
     CompositionLocalProvider(LocalLiquidOverlayHost provides stageOverlayHost) {
+        if (showStageMenu) {
+            LiquidGlassSheet(onDismissRequest = { showStageMenu = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                        Text(
+                            text = track?.title ?: stringResource(R.string.now_playing),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!track?.artists.isNullOrEmpty()) {
+                            Text(
+                                text = track!!.artists,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = colors.tone(0.10f), modifier = Modifier.padding(vertical = 6.dp))
+
+                    StageMenuRow(
+                        icon = Icons.Rounded.Lyrics,
+                        label = stringResource(R.string.lyrics_title),
+                        active = activeView == StageView.LYRICS,
+                        onClick = {
+                            showStageMenu = false
+                            activeView = if (activeView == StageView.LYRICS) StageView.COVER else StageView.LYRICS
+                        },
+                    )
+                    StageMenuRow(
+                        icon = Icons.Rounded.QueueMusic,
+                        label = stringResource(R.string.queue_title),
+                        active = activeView == StageView.QUEUE,
+                        onClick = {
+                            showStageMenu = false
+                            activeView = if (activeView == StageView.QUEUE) StageView.COVER else StageView.QUEUE
+                        },
+                    )
+                    StageMenuRow(
+                        icon = Icons.Rounded.Cast,
+                        label = stringResource(R.string.p8_cast_title),
+                        trailingText = if (snapshot.remoteActive) snapshot.remoteDeviceName.ifEmpty { null } else null,
+                        active = snapshot.remoteActive,
+                        onClick = {
+                            showStageMenu = false
+                            onOpenCast()
+                        },
+                    )
+
+                    HorizontalDivider(color = colors.tone(0.10f), modifier = Modifier.padding(vertical = 6.dp))
+
+                    StageMenuRow(
+                        icon = Icons.Rounded.Tune,
+                        label = stringResource(R.string.audio_studio_title),
+                        trailingText = if (studioActive) eqSettings.localizedPresetName(context) else null,
+                        active = studioActive,
+                        onClick = {
+                            showStageMenu = false
+                            showAudioStudio = true
+                        },
+                    )
+                    StageMenuRow(
+                        icon = Icons.Rounded.Piano,
+                        label = stringResource(R.string.p91_pitch_title),
+                        trailingText = if (pitchActive) {
+                            val v = eqSettings.pitchSemitones
+                            if (v > 0f) "+${v.toInt()}" else "${v.toInt()}"
+                        } else null,
+                        active = pitchActive,
+                        onClick = {
+                            showStageMenu = false
+                            showPitchPopup = true
+                        },
+                    )
+                    StageMenuRow(
+                        icon = if (canvasEnabled) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
+                        label = stringResource(
+                            if (canvasEnabled) R.string.stage_hide_video else R.string.stage_show_video
+                        ),
+                        active = canvasEnabled,
+                        onClick = {
+                            showStageMenu = false
+                            onToggleCanvas()
+                        },
+                    )
+                    StageMenuRow(
+                        icon = Icons.Rounded.Download,
+                        label = stringResource(R.string.p7_export_audio),
+                        onClick = {
+                            showStageMenu = false
+                            onExportTrack()
+                        },
+                    )
+                    StageMenuRow(
+                        icon = Icons.Rounded.GraphicEq,
+                        label = stringResource(R.string.audio_quality_title),
+                        trailingText = stringResource(audioQuality.labelRes),
+                        onClick = {
+                            showStageMenu = false
+                            showQualityDialog = true
+                        },
+                    )
+                    if (!track?.artUrl.isNullOrEmpty()) {
+                        StageMenuRow(
+                            icon = Icons.Rounded.Image,
+                            label = stringResource(R.string.stage_view_artwork),
+                            onClick = {
+                                showStageMenu = false
+                                showArtworkLightbox = true
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+        }
+
         if (showPitchPopup) {
             PitchKeyPopup(
                 eqSettings = eqSettings,
@@ -390,8 +529,8 @@ fun StageScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(opt.label, style = MaterialTheme.typography.bodyLarge, color = colors.text)
-                                Text(opt.detail, style = MaterialTheme.typography.bodyMedium, color = colors.muted)
+                                Text(stringResource(opt.labelRes), style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                                Text(stringResource(opt.detailRes), style = MaterialTheme.typography.bodyMedium, color = colors.muted)
                             }
                             if (selected) {
                                 Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.accent)
@@ -475,7 +614,7 @@ fun StageScreen(
                                     )
                                 } else if (canvasEnabled && canvas?.hasCanvas == true) {
                                     Text(
-                                        text = "Canvas",
+                                        text = stringResource(R.string.stage_video_badge),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.accent,
                                         maxLines = 1,
@@ -483,80 +622,16 @@ fun StageScreen(
                                 }
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val pitchActive = kotlin.math.abs(eqSettings.pitchSemitones) >= 0.05f
-                                MystifyIconButton(
-                                    icon = Icons.Rounded.Piano,
-                                    contentDescription = stringResource(R.string.p91_pitch_title),
-                                    onClick = { showPitchPopup = true },
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    active = showPitchPopup || pitchActive,
-                                    badgeDot = pitchActive,
-                                    floatingGlass = true,
-                                )
-                                val studioActive = showAudioStudio || eqSettings.enabled || eqSettings.effectIndex != 0 || sleepTimer !is SleepTimerMode.Off
-                                MystifyIconButton(
-                                    icon = Icons.Rounded.Tune,
-                                    contentDescription = stringResource(R.string.audio_studio_title),
-                                    onClick = { showAudioStudio = true },
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    active = studioActive,
-                                    floatingGlass = true,
-                                )
-                                MystifyIconButton(
-                                    icon = if (canvasEnabled) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
-                                    contentDescription = stringResource(R.string.p910_toggle_video),
-                                    onClick = onToggleCanvas,
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    active = canvasEnabled,
-                                    floatingGlass = true,
-                                )
-                                MystifyIconButton(
-                                    icon = Icons.Rounded.Download,
-                                    contentDescription = stringResource(R.string.p7_export_audio),
-                                    onClick = onExportTrack,
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    floatingGlass = true,
-                                )
-                                MystifyIconButton(
-                                    icon = Icons.Rounded.Cast,
-                                    contentDescription = stringResource(R.string.p8_cast_title),
-                                    onClick = onOpenCast,
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    active = snapshot.remoteActive,
-                                    badgeDot = snapshot.remoteActive,
-                                    floatingGlass = true,
-                                )
-                                MystifyIconButton(
-                                    icon = Icons.Rounded.Lyrics,
-                                    contentDescription = stringResource(R.string.lyrics_title),
-                                    onClick = {
-                                        activeView = if (activeView == StageView.LYRICS) StageView.COVER else StageView.LYRICS
-                                    },
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    active = activeView == StageView.LYRICS,
-                                    prominent = activeView == StageView.LYRICS,
-                                    floatingGlass = true,
-                                )
-                                MystifyIconButton(
-                                    icon = Icons.Rounded.QueueMusic,
-                                    contentDescription = stringResource(R.string.queue_title),
-                                    onClick = {
-                                        activeView = if (activeView == StageView.QUEUE) StageView.COVER else StageView.QUEUE
-                                    },
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    active = activeView == StageView.QUEUE,
-                                    prominent = activeView == StageView.QUEUE,
-                                    floatingGlass = true,
-                                )
-                            }
+                            MystifyIconButton(
+                                icon = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.action_more),
+                                onClick = { showStageMenu = true },
+                                size = 40.dp,
+                                iconSize = 22.dp,
+                                active = showStageMenu || activeView != StageView.COVER,
+                                badgeDot = hasActiveStageTool,
+                                floatingGlass = true,
+                            )
                         }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -990,7 +1065,7 @@ fun StageScreen(
                                     Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
                                     Text(stringResource(R.string.audio_quality_title), style = MaterialTheme.typography.bodyMedium, color = colors.text)
                                 }
-                                Text(audioQuality.label, style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                Text(stringResource(audioQuality.labelRes), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                             }
                         }
                     }
@@ -1010,4 +1085,51 @@ fun StageScreen(
             }
         }
     }
+}
+
+@Composable
+private fun StageMenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    trailingText: String? = null,
+    active: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = LocalMystifyColors.current
+    val tint = if (active) colors.accent else colors.text
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SquircleShape(14.dp))
+            .background(if (active) colors.accent.copy(alpha = 0.14f) else Color.Transparent)
+            .liquidPressFeedback(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (!trailingText.isNullOrEmpty()) {
+            Text(
+                text = trailingText,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (active) colors.accent else colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun EqSettings.localizedPresetName(context: android.content.Context): String = when (presetName) {
+    "Flat" -> context.getString(R.string.eq_preset_flat)
+    "Custom" -> context.getString(R.string.eq_preset_custom)
+    else -> presetName
 }

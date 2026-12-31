@@ -14,6 +14,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.mystify.android.BuildConfig
+import com.mystify.android.R
 import com.mystify.android.core.ListeningStatsSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,9 +81,9 @@ object StatsCardRenderer {
 
             // Header
             whitePaint.textSize = 68f
-            canvas.drawText("Mystify", 76f, 130f, whitePaint)
+            canvas.drawText(context.getString(R.string.app_name), 76f, 130f, whitePaint)
             mutedPaint.textSize = 34f
-            canvas.drawText("Listening Snapshot · @$username", 76f, 182f, mutedPaint)
+            canvas.drawText(context.getString(R.string.stats_card_subtitle, username), 76f, 182f, mutedPaint)
 
             // 3 Stat Tiles
             val tileTop = 240f
@@ -90,9 +91,9 @@ object StatsCardRenderer {
             val tileGap = 24f
             val tileW = (w - 152f - tileGap * 2) / 3f
             val metrics = listOf(
-                "${stats.totalPlays}" to "PLAYS",
-                "${stats.totalMinutes}m" to "LISTENED",
-                "${stats.uniqueArtists}" to "ARTISTS",
+                "${stats.totalPlays}" to context.getString(R.string.p7_stat_plays).uppercase(),
+                context.getString(R.string.stats_minutes_short, stats.totalMinutes) to context.getString(R.string.p7_stat_minutes).uppercase(),
+                "${stats.uniqueArtists}" to context.getString(R.string.p7_stat_artists).uppercase(),
             )
             metrics.forEachIndexed { idx, (valStr, label) ->
                 val left = 76f + idx * (tileW + tileGap)
@@ -110,7 +111,7 @@ object StatsCardRenderer {
             canvas.drawRoundRect(tracksRect, 36f, 36f, glassPaint)
             canvas.drawRoundRect(tracksRect, 36f, 36f, glassBorder)
             whitePaint.textSize = 38f
-            canvas.drawText("Top Tracks", 116f, 528f, whitePaint)
+            canvas.drawText(context.getString(R.string.p7_top_tracks), 116f, 528f, whitePaint)
 
             stats.topTracks.take(5).forEachIndexed { i, entry ->
                 val y = 602f + i * 68f
@@ -130,7 +131,7 @@ object StatsCardRenderer {
             canvas.drawRoundRect(artistsRect, 36f, 36f, glassPaint)
             canvas.drawRoundRect(artistsRect, 36f, 36f, glassBorder)
             whitePaint.textSize = 38f
-            canvas.drawText("Top Artists", 116f, 1026f, whitePaint)
+            canvas.drawText(context.getString(R.string.stats_top_artists), 116f, 1026f, whitePaint)
 
             stats.topArtists.take(3).forEachIndexed { i, entry ->
                 val y = 1094f + i * 52f
@@ -140,7 +141,7 @@ object StatsCardRenderer {
                 val name = if (entry.name.length > 32) entry.name.take(31) + "…" else entry.name
                 canvas.drawText(name, 168f, y, whitePaint)
                 mutedPaint.textSize = 24f
-                val label = "${entry.playCount} plays"
+                val label = context.getString(R.string.stats_plays_count, entry.playCount)
                 val lw = mutedPaint.measureText(label)
                 canvas.drawText(label, w - 116f - lw, y, mutedPaint)
             }

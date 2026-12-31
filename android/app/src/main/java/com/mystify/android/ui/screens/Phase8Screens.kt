@@ -1520,9 +1520,11 @@ fun PluginsScreen(
                             ) {
                                 Icon(Icons.Rounded.Extension, contentDescription = null, tint = if (plugin.enabled) colors.accent else colors.muted)
                                 Column {
-                                    Text(plugin.name, style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                                    Text(localizedPluginName(plugin), style = MaterialTheme.typography.bodyLarge, color = colors.text)
                                     Text(
-                                        text = "v${plugin.version} · ${plugin.author}" + if (plugin.builtIn) " · Built-in" else " · Custom",
+                                        text = "v${plugin.version} · ${plugin.author} · " + stringResource(
+                                            if (plugin.builtIn) R.string.plugin_tag_builtin else R.string.plugin_tag_custom
+                                        ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.muted,
                                     )
@@ -1548,7 +1550,7 @@ fun PluginsScreen(
                             }
                         }
                         if (plugin.description.isNotEmpty()) {
-                            Text(plugin.description, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                            Text(localizedPluginDesc(plugin), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                         }
                         if (plugin.cssHook.isNotEmpty()) {
                             Text(
@@ -1807,8 +1809,8 @@ fun SettingsHubScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(opt.label, style = MaterialTheme.typography.bodyLarge, color = colors.text)
-                            Text(opt.detail, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                            Text(stringResource(opt.labelRes), style = MaterialTheme.typography.bodyLarge, color = colors.text)
+                            Text(stringResource(opt.detailRes), style = MaterialTheme.typography.bodySmall, color = colors.muted)
                         }
                         if (selected) {
                             Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.accent)
@@ -2165,7 +2167,7 @@ fun SettingsHubScreen(
                         LauncherRow(
                             icon = Icons.Rounded.VolumeUp,
                             title = stringResource(R.string.audio_quality_title),
-                            subtitle = "${audioQuality.label} · ${audioQuality.detail}",
+                            subtitle = "${stringResource(audioQuality.labelRes)} · ${stringResource(audioQuality.detailRes)}",
                             onClick = { showQualityModal = true },
                         )
                         ToggleSettingRow(
@@ -2253,8 +2255,12 @@ fun SettingsHubScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column {
-                                    Text(lang.nativeName, style = MaterialTheme.typography.bodyLarge, color = colors.text)
-                                    if (lang.englishName != lang.nativeName) {
+                                    Text(
+                                        text = if (lang.tag.isEmpty()) stringResource(R.string.lang_system_default) else lang.nativeName,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.text,
+                                    )
+                                    if (lang.tag.isNotEmpty() && lang.englishName != lang.nativeName) {
                                         Text(
                                             text = lang.englishName,
                                             style = MaterialTheme.typography.bodySmall,
@@ -2327,6 +2333,24 @@ fun SettingsHubScreen(
 
 // ---------------------------------------------------------------------------
 // Shared Phase 8 UI building blocks
+
+@Composable
+private fun localizedPluginName(plugin: MystifyPlugin): String = when (plugin.id) {
+    "amoled-pure" -> stringResource(R.string.plugin_amoled_name)
+    "warm-night" -> stringResource(R.string.plugin_warm_name)
+    "high-contrast-rim" -> stringResource(R.string.plugin_rim_name)
+    "daylight-sky" -> stringResource(R.string.plugin_daylight_name)
+    else -> plugin.name
+}
+
+@Composable
+private fun localizedPluginDesc(plugin: MystifyPlugin): String = when (plugin.id) {
+    "amoled-pure" -> stringResource(R.string.plugin_amoled_desc)
+    "warm-night" -> stringResource(R.string.plugin_warm_desc)
+    "high-contrast-rim" -> stringResource(R.string.plugin_rim_desc)
+    "daylight-sky" -> stringResource(R.string.plugin_daylight_desc)
+    else -> plugin.description
+}
 
 @Composable
 private fun SectionHeading(icon: ImageVector, title: String) {

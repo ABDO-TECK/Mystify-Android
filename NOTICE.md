@@ -31,6 +31,12 @@ notices when ported in Phases 2–8:
 - **symphonia-codec-vorbis** (modified Vorbis decoder without peak clamping)
   - License: MPL-2.0 — Project Symphonia Developers.
 
+## Typography
+- **IBM Plex Sans Arabic** (`Regular`, `Medium`, `SemiBold`, `Bold`)
+  - Source: Google Fonts (`google/fonts` — `ofl/ibmplexsansarabic`)
+  - License: **SIL Open Font License 1.1 (OFL-1.1)**
+  - Purpose: Modern, clean Arabic UI font used as the closest open-source visual counterpart to Apple's proprietary SF Arabic font on iOS.
+
 ## Disclaimer
 Mystify Android is an unofficial, independent project and is not affiliated with,
 endorsed by, or sponsored by Spotify AB. Spotify and its trademarks belong to

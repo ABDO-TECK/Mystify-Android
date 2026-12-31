@@ -241,7 +241,16 @@ fun LibraryScreen(
                     val isLiked = item.kind == "liked_songs" || item.uri == COLLECTION_TRACKS_URI
                     LibraryGridTile(
                         name = item.name,
-                        subtitle = item.subtitle.ifEmpty { item.kind.replaceFirstChar { c -> c.uppercase() } },
+                        subtitle = item.subtitle.ifEmpty {
+                            when (item.kind) {
+                                "playlist" -> stringResource(R.string.kind_playlist)
+                                "album" -> stringResource(R.string.kind_album)
+                                "artist" -> stringResource(R.string.kind_artist)
+                                "show", "audiobook" -> stringResource(R.string.kind_show)
+                                "liked_songs" -> stringResource(R.string.liked_songs_title)
+                                else -> item.kind.replaceFirstChar { c -> c.uppercase() }
+                            }
+                        },
                         artUrl = item.artUrl,
                         isArtist = item.kind == "artist",
                         isLiked = isLiked,

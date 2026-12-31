@@ -638,7 +638,7 @@ fun LocalFilesScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(artist.name, style = MaterialTheme.typography.titleMedium, color = colors.text)
                             Text(
-                                "${artist.tracks.size} songs · ${artist.albumCount} albums",
+                                stringResource(R.string.local_artist_counts, artist.tracks.size, artist.albumCount),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.muted,
                             )
@@ -780,7 +780,12 @@ fun LocalFilesScreen(
                                             }
                                         }
                                         Text(artist.name, style = MaterialTheme.typography.bodyMedium, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                                        Text("${artist.tracks.size} · ${artist.albumCount} albums", style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1)
+                                        Text(
+                                            stringResource(R.string.local_artist_short, artist.tracks.size, artist.albumCount),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.muted,
+                                            maxLines = 1,
+                                        )
                                     }
                                 }
                             }
@@ -1772,7 +1777,11 @@ fun ListeningStatsScreen(
                                         Text(bucket.topTrack, style = MaterialTheme.typography.labelSmall, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
-                                Text("${bucket.plays} · ${bucket.minutes}m", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                Text(
+                                    stringResource(R.string.stats_plays_minutes_short, bucket.plays, bucket.minutes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent,
+                                )
                             }
                         }
                     }
@@ -1824,7 +1833,7 @@ fun ListeningStatsScreen(
 private fun RankDeltaBadge(kind: StatsRankDelta, steps: Int) {
     val colors = LocalMystifyColors.current
     when (kind) {
-        StatsRankDelta.NEW -> Text("NEW", style = MaterialTheme.typography.labelSmall, color = colors.success)
+        StatsRankDelta.NEW -> Text(stringResource(R.string.stats_badge_new), style = MaterialTheme.typography.labelSmall, color = colors.success)
         StatsRankDelta.UP -> Text("+$steps", style = MaterialTheme.typography.labelSmall, color = colors.success)
         StatsRankDelta.DOWN -> Text("-$steps", style = MaterialTheme.typography.labelSmall, color = colors.danger)
         StatsRankDelta.SAME -> Unit

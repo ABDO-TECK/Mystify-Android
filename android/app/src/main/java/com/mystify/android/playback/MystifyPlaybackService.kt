@@ -29,6 +29,7 @@ import androidx.media.app.NotificationCompat.MediaStyle
 import androidx.media.session.MediaButtonReceiver
 import com.mystify.android.MainActivity
 import com.mystify.android.R
+import com.mystify.android.core.LocaleHelper
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.PlaybackStateStore
 import com.mystify.android.core.PlayerSnapshot
@@ -239,6 +240,9 @@ object NotificationDismissPolicy {
  * - Clean `onTaskRemoved` and swipe-to-dismiss handling so notifications never stay stuck
  */
 class MystifyPlaybackService : MediaBrowserServiceCompat() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
     companion object {
         private const val CHANNEL_ID = "mystify_playback"
         private const val NOTIFICATION_ID = 1001

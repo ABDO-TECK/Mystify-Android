@@ -9,6 +9,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.CrashReporter
+import com.mystify.android.core.LocaleHelper
 import com.mystify.android.core.clampCoverCacheLimitMb
 
 /**
@@ -17,6 +18,10 @@ import com.mystify.android.core.clampCoverCacheLimitMb
  * and 20% heap memory cache tuned for lower battery/RAM footprint.
  */
 class MystifyApplication : Application(), ImageLoaderFactory {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         CrashReporter.install(this)

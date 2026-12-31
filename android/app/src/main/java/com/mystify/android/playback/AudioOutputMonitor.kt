@@ -5,6 +5,7 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import com.mystify.android.R
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -18,7 +19,15 @@ data class OutputDeviceProfile(
     val key: String,
     val label: String,
     val kind: String,
-)
+) {
+    fun localizedLabel(context: Context): String = when {
+        key == "speaker" -> context.getString(R.string.output_phone_speaker)
+        key == "wired" -> context.getString(R.string.output_wired_headphones)
+        key == "bt:bluetooth" || label == "Bluetooth Audio" -> context.getString(R.string.output_bluetooth_audio)
+        key == "usb:usb" || label == "USB Audio" -> context.getString(R.string.output_usb_audio)
+        else -> label
+    }
+}
 
 private fun sanitizeDeviceSegment(raw: String?): String = raw
     ?.trim()
