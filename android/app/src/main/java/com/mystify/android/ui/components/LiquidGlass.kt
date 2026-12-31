@@ -154,6 +154,7 @@ fun LiquidGlassSurface(
     extraOffsetY: () -> Float = { 0f },
     isAnimating: Boolean = false,
     overlayFrosted: Boolean = false,
+    staticBackdropOffset: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -274,6 +275,7 @@ fun LiquidGlassSurface(
                     extraOffsetY = extraOffsetY,
                     isAnimating = isAnimating,
                     overlayFrosted = overlayFrosted,
+                    staticBackdropOffset = staticBackdropOffset,
                 )
             }
             Box(modifier = Modifier.padding(padding)) {

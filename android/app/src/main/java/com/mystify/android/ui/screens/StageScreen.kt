@@ -17,10 +17,13 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.mystify.android.ui.theme.ExtractedCoverPalette
+import com.mystify.android.ui.theme.isNeutralArtworkChroma
 import com.mystify.android.ui.theme.withArabicScriptFallback
 import androidx.activity.compose.BackHandler
 import android.os.PowerManager
@@ -194,6 +197,21 @@ fun computeStageSwipeDismissVisual(
     )
 }
 
+/**
+ * Computes smooth Liquid Glass opacity for Stage during drag/slide transitions:
+ * blooms gracefully out of MiniPlayerBar on pull-up (`0..0.14`) and glides softly translucent
+ * (`0.93..1.0`) across Home when dragged down or up.
+ */
+fun computeStageTransitionAlpha(progress: Float): Float {
+    if (!progress.isFinite()) return 1f
+    val p = progress.coerceIn(0f, 1f)
+    return when {
+        p >= 0.985f -> 1f
+        p < 0.14f -> (0.30f + 0.63f * (p / 0.14f)).coerceIn(0.30f, 0.93f)
+        else -> (0.93f + 0.07f * ((p - 0.14f) / 0.845f)).coerceIn(0.93f, 1f)
+    }
+}
+
 fun shouldDismissStageSwipe(
     dragOffsetPx: Float,
     velocityYPxPerSec: Float,
@@ -310,10 +328,24 @@ fun deriveStageCoverPalette(
         val sHsv = rgbToHsv(extractedPalette.secondaryRgb)
         val tHsv = rgbToHsv(extractedPalette.tertiaryRgb)
         val dHsv = rgbToHsv(extractedPalette.deepRgb)
-        val pSat = pHsv[1].coerceIn(0.32f, 0.80f)
-        val sSat = sHsv[1].coerceIn(0.30f, 0.78f)
-        val tSat = tHsv[1].coerceIn(0.30f, 0.76f)
-        val dSat = dHsv[1].coerceIn(0.28f, 0.72f)
+        // Upstream Mystify v0.10.2 (#189): preserve neutral monochrome grays and keep muted blue/green hues distinct.
+        if (isNeutralArtworkChroma(pHsv[1], pHsv[2])) {
+            val topG = if (isLight) 0.93f else (0.04f + pHsv[2] * 0.18f).coerceIn(0.05f, 0.22f)
+            val midG = if (isLight) 0.90f else (topG * 0.68f).coerceIn(0.03f, 0.15f)
+            val botG = if (isLight) 0.86f else (topG * 0.36f).coerceIn(0.02f, 0.09f)
+            val orbG = if (isLight) 0.72f else (0.18f + pHsv[2] * 0.22f).coerceIn(0.16f, 0.38f)
+            return StageCoverBackdropPalette(
+                top = Color(topG, topG, topG, 1f),
+                mid = Color(midG, midG, midG, 1f),
+                bottom = Color(botG, botG, botG, 1f),
+                primaryOrb = Color(orbG, orbG, orbG, if (isLight) 0.22f else 0.28f),
+                secondaryOrb = Color(orbG * 0.85f, orbG * 0.85f, orbG * 0.85f, if (isLight) 0.16f else 0.20f),
+            )
+        }
+        val pSat = (pHsv[1] * (1f + 0.60f * (1f - pHsv[1]))).coerceIn(0.24f, 0.86f)
+        val sSat = (sHsv[1] * (1f + 0.55f * (1f - sHsv[1]))).coerceIn(0.22f, 0.82f)
+        val tSat = (tHsv[1] * (1f + 0.50f * (1f - tHsv[1]))).coerceIn(0.20f, 0.78f)
+        val dSat = (dHsv[1] * (1f + 0.45f * (1f - dHsv[1]))).coerceIn(0.18f, 0.72f)
         return if (isLight) {
             StageCoverBackdropPalette(
                 top = lerp(bgTop, hsvToColor(pHsv[0], pSat * 0.42f, 0.94f), 0.62f),
@@ -331,6 +363,20 @@ fun deriveStageCoverPalette(
                 secondaryOrb = hsvToColor(tHsv[0], tSat.coerceAtLeast(0.42f), 0.68f, 0.34f),
             )
         }
+    }
+
+    if (coverRgb != null && isNeutralArtworkChroma(rawSat, maxC)) {
+        val topG = if (isLight) 0.93f else (0.04f + maxC * 0.18f).coerceIn(0.05f, 0.22f)
+        val midG = if (isLight) 0.90f else (topG * 0.68f).coerceIn(0.03f, 0.15f)
+        val botG = if (isLight) 0.86f else (topG * 0.36f).coerceIn(0.02f, 0.09f)
+        val orbG = if (isLight) 0.72f else (0.18f + maxC * 0.22f).coerceIn(0.16f, 0.38f)
+        return StageCoverBackdropPalette(
+            top = Color(topG, topG, topG, 1f),
+            mid = Color(midG, midG, midG, 1f),
+            bottom = Color(botG, botG, botG, 1f),
+            primaryOrb = Color(orbG, orbG, orbG, if (isLight) 0.22f else 0.28f),
+            secondaryOrb = Color(orbG * 0.85f, orbG * 0.85f, orbG * 0.85f, if (isLight) 0.16f else 0.20f),
+        )
     }
 
     return if (isLight) {
@@ -862,52 +908,61 @@ fun StageScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             val allowBodySwipe = activeView == StageView.COVER && coverScrollState.value == 0
 
-            fun Modifier.stageSwipeGesture(alwaysAllow: Boolean): Modifier =
-                this.pointerInput(alwaysAllow, allowBodySwipe) {
-                    if (!alwaysAllow && !allowBodySwipe) return@pointerInput
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val tracker = VelocityTracker()
-                        tracker.addPosition(down.uptimeMillis, down.position)
-                        var dragging = false
-                        var lastY = down.position.y
-                        try {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                tracker.addPosition(change.uptimeMillis, change.position)
-                                if (!change.pressed) {
-                                    break
-                                }
-                                val dx = change.position.x - down.position.x
-                                val totalDy = change.position.y - down.position.y
-                                if (!dragging) {
-                                    if (totalDy > 12f && totalDy > kotlin.math.abs(dx) * 1.2f) {
-                                        dragging = true
-                                        lastY = change.position.y
-                                        onSwipeDragStart()
-                                        onSwipeDragDelta(totalDy)
-                                        change.consume()
-                                    } else if (kotlin.math.abs(dx) > 18f || totalDy < -18f) {
+            @Composable
+            fun Modifier.stageSwipeGesture(alwaysAllow: Boolean): Modifier {
+                val coordsRef = remember { mutableStateOf<LayoutCoordinates?>(null) }
+                return this
+                    .onGloballyPositioned { coordsRef.value = it }
+                    .pointerInput(alwaysAllow, allowBodySwipe) {
+                        if (!alwaysAllow && !allowBodySwipe) return@pointerInput
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            fun toWindow(pos: Offset): Offset =
+                                coordsRef.value?.takeIf { it.isAttached }?.localToWindow(pos) ?: pos
+                            val downWin = toWindow(down.position)
+                            val tracker = VelocityTracker()
+                            tracker.addPosition(down.uptimeMillis, downWin)
+                            var dragging = false
+                            var lastWinY = downWin.y
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val curWin = toWindow(change.position)
+                                    tracker.addPosition(change.uptimeMillis, curWin)
+                                    if (!change.pressed) {
                                         break
                                     }
-                                } else {
-                                    val stepDy = change.position.y - lastY
-                                    lastY = change.position.y
-                                    if (stepDy != 0f) {
-                                        onSwipeDragDelta(stepDy)
+                                    val dx = curWin.x - downWin.x
+                                    val totalDy = curWin.y - downWin.y
+                                    if (!dragging) {
+                                        if (totalDy > 12f && totalDy > kotlin.math.abs(dx) * 1.2f) {
+                                            dragging = true
+                                            lastWinY = curWin.y
+                                            onSwipeDragStart()
+                                            onSwipeDragDelta(totalDy)
+                                            change.consume()
+                                        } else if (kotlin.math.abs(dx) > 18f || totalDy < -18f) {
+                                            break
+                                        }
+                                    } else {
+                                        val stepDy = curWin.y - lastWinY
+                                        lastWinY = curWin.y
+                                        if (stepDy != 0f) {
+                                            onSwipeDragDelta(stepDy)
+                                        }
+                                        change.consume()
                                     }
-                                    change.consume()
                                 }
-                            }
-                        } finally {
-                            if (dragging) {
-                                val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
-                                onSwipeDragEnd(velY)
+                            } finally {
+                                if (dragging) {
+                                    val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                                    onSwipeDragEnd(velY)
+                                }
                             }
                         }
                     }
-                }
+            }
 
             Box(
                 modifier = Modifier

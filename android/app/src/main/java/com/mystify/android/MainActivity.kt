@@ -169,7 +169,9 @@ import com.mystify.android.ui.screens.ThemeStudioScreen
 import com.mystify.android.ui.screens.WhatsNewScreen
 import com.mystify.android.ui.screens.computeNextStageProgress
 import com.mystify.android.ui.screens.computeStageSwipeDismissVisual
+import com.mystify.android.ui.screens.computeStageTransitionAlpha
 import com.mystify.android.ui.screens.resolveStageSettleTarget
+import kotlin.math.roundToInt
 import com.mystify.android.ui.theme.ExtractedCoverPalette
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
@@ -259,6 +261,7 @@ class MainActivity : ComponentActivity() {
         val initialFurigana = prefs.getBoolean("lyrics_furigana", true)
         val initialRomanization = prefs.getBoolean("lyrics_romanization", true)
         val initialLibraryGrid = prefs.getBoolean("library_grid_mode", false)
+        val initialPrivateSession = prefs.getBoolean("private_session", false)
         val coreVersion = MystifyNative.coreVersion()
 
         setContent {
@@ -288,6 +291,7 @@ class MainActivity : ComponentActivity() {
             var showFurigana by remember { mutableStateOf(initialFurigana) }
             var showRomanization by remember { mutableStateOf(initialRomanization) }
             var libraryGridMode by remember { mutableStateOf(initialLibraryGrid) }
+            var privateSessionEnabled by remember { mutableStateOf(initialPrivateSession) }
             val powerManager = remember { getSystemService(Context.POWER_SERVICE) as? PowerManager }
             val reduceMotion = powerManager?.isPowerSaveMode == true
             val activePreset = MystifyPreset.find(selectedPresetId)
@@ -317,9 +321,12 @@ class MainActivity : ComponentActivity() {
             var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
             var stageOpen by remember { mutableStateOf(false) }
             var stageDragging by remember { mutableStateOf(false) }
+            var dragProgressLive by remember { mutableFloatStateOf(0f) }
             val stageProgress = remember { Animatable(0f) }
             var rootHeightPx by remember { mutableFloatStateOf(1f) }
-            val stageTransitionShape = remember { RoundedCornerShape(32.dp) }
+            val stageCornerShapes = remember {
+                listOf(0, 6, 12, 16, 20, 24, 28, 32, 36).map { RoundedCornerShape(it.dp) }
+            }
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
             var updateOffer by remember { mutableStateOf<UpdateOffer?>(null) }
             var showUpdateSheet by remember { mutableStateOf(false) }
@@ -348,12 +355,20 @@ class MainActivity : ComponentActivity() {
             val activeTrackRawColor by remember { derivedStateOf { snapshot.nowPlaying?.color } }
             val hasTrack by remember { derivedStateOf { snapshot.hasTrack } }
             val isSnapshotPlaying by remember { derivedStateOf { snapshot.playing } }
-            val isStageCovering by remember { derivedStateOf { stageProgress.value > 0.995f } }
+            val isStageCovering by remember {
+                derivedStateOf { (if (stageDragging) dragProgressLive else stageProgress.value) > 0.995f }
+            }
             val isStageTransitioning by remember {
-                derivedStateOf { stageDragging || (stageProgress.value > 0.005f && stageProgress.value < 0.995f) }
+                derivedStateOf {
+                    val p = if (stageDragging) dragProgressLive else stageProgress.value
+                    stageDragging || (p > 0.005f && p < 0.995f)
+                }
             }
             val isStageMounted by remember {
-                derivedStateOf { hasTrack && (stageOpen || stageDragging || stageProgress.value > 0.002f) }
+                derivedStateOf {
+                    val p = if (stageDragging) dragProgressLive else stageProgress.value
+                    hasTrack && (stageOpen || stageDragging || p > 0.002f)
+                }
             }
             var extractedCoverPalette by remember { mutableStateOf<ExtractedCoverPalette?>(null) }
 
@@ -382,11 +397,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Record listening history once a track plays continuously for 15 seconds.
-            LaunchedEffect(activeTrackUri, isSnapshotPlaying) {
+            // Record listening history once a track plays continuously for 15 seconds (paused in Private Session).
+            LaunchedEffect(activeTrackUri, isSnapshotPlaying, privateSessionEnabled) {
                 val track = snapshot.nowPlaying ?: return@LaunchedEffect
-                if (!isSnapshotPlaying || track.uri.isEmpty() || track.uri == lastRecordedUri) return@LaunchedEffect
+                if (privateSessionEnabled || !isSnapshotPlaying || track.uri.isEmpty() || track.uri == lastRecordedUri) return@LaunchedEffect
                 delay(15_000L)
+                if (privateSessionEnabled) return@LaunchedEffect
                 lastRecordedUri = track.uri
                 historyEvents = historyStore.record(
                     PlayHistoryEvent(
@@ -401,11 +417,19 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            // Keep Spotify Connect private session flag synchronized with persisted preference.
+            LaunchedEffect(sessionReady, privateSessionEnabled) {
+                if (sessionReady) {
+                    MystifyNative.setPrivateSession(privateSessionEnabled)
+                }
+            }
+
             // Context menu, playlist dialogs & optimistic state
             val savedStates = remember { mutableStateMapOf<String, Boolean>() }
             val removedPlaylistUids = remember { mutableStateMapOf<String, Set<String>>() }
             var activeMenu by remember { mutableStateOf<MenuContext?>(null) }
             var trackForPlaylistSheet by remember { mutableStateOf<TrackItem?>(null) }
+            var batchUrisForPlaylistSheet by remember { mutableStateOf<List<String>>(emptyList()) }
             var showCreatePlaylistDialog by remember { mutableStateOf(false) }
             var pendingTrackAfterCreate by remember { mutableStateOf<TrackItem?>(null) }
 
@@ -419,6 +443,7 @@ class MainActivity : ComponentActivity() {
 
             fun openStageSmoothly() {
                 if (!hasTrack) return
+                dragProgressLive = 1f
                 stageDragging = false
                 stageOpen = true
                 scope.launch {
@@ -427,6 +452,7 @@ class MainActivity : ComponentActivity() {
             }
 
             fun dismissStageSmoothly() {
+                dragProgressLive = 0f
                 stageDragging = false
                 stageOpen = false
                 scope.launch {
@@ -434,14 +460,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun setPrivateSession(enabled: Boolean) {
+                privateSessionEnabled = enabled
+                prefs.edit().putBoolean("private_session", enabled).apply()
+                scope.launch {
+                    MystifyNative.setPrivateSession(enabled)
+                }
+            }
+
             LaunchedEffect(stageOpen, hasTrack) {
                 if (!hasTrack) {
                     stageOpen = false
                     stageDragging = false
+                    dragProgressLive = 0f
                     stageProgress.snapTo(0f)
                     return@LaunchedEffect
                 }
                 if (!stageDragging) {
+                    dragProgressLive = if (stageOpen) 1f else 0f
                     stageProgress.animateTo(
                         targetValue = if (stageOpen) 1f else 0f,
                         animationSpec = tween(
@@ -1271,6 +1307,12 @@ class MainActivity : ComponentActivity() {
                                             ensureSavedChecked(t.uri)
                                             activeMenu = MenuContext(t, pl)
                                         },
+                                        onBatchAddToPlaylist = { uris ->
+                                            if (uris.isNotEmpty()) {
+                                                if (libraryData == null) loadLibrary(allowCache = true)
+                                                batchUrisForPlaylistSheet = uris
+                                            }
+                                        },
                                     )
                                     is AppRoute.Downloads -> OfflineDownloadsScreen(
                                         bottomPadding = bottomSpace,
@@ -1504,6 +1546,8 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onCheckUpdates = ::triggerUpdateCheck,
                                         updateChecking = updateChecking,
+                                        privateSessionEnabled = privateSessionEnabled,
+                                        onPrivateSessionChange = ::setPrivateSession,
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.Artist -> ArtistDetailScreen(
@@ -1585,6 +1629,8 @@ class MainActivity : ComponentActivity() {
                                             }
                                         } else getString(R.string.p94_eq_off),
                                         updateChecking = updateChecking,
+                                        privateSessionEnabled = privateSessionEnabled,
+                                        onTogglePrivateSession = ::setPrivateSession,
                                         bottomPadding = bottomSpace,
                                         onOpenLikedSongs = {
                                             openRoute(AppRoute.Playlist(COLLECTION_TRACKS_URI, getString(R.string.liked_songs_title)))
@@ -1644,22 +1690,24 @@ class MainActivity : ComponentActivity() {
                                         coverShapeStyle = coverShapeStyle,
                                         onSwipeUpStart = {
                                             if (hasTrack) {
+                                                dragProgressLive = stageProgress.value
                                                 stageDragging = true
                                             }
                                         },
                                         onSwipeUpDelta = { deltaY ->
-                                            val next = computeNextStageProgress(stageProgress.value, deltaY, rootHeightPx)
-                                            scope.launch { stageProgress.snapTo(next) }
+                                            dragProgressLive = computeNextStageProgress(dragProgressLive, deltaY, rootHeightPx)
                                         },
                                         onSwipeUpEnd = { velY ->
-                                            val shouldOpen = resolveStageSettleTarget(stageProgress.value, velY)
+                                            val finalP = dragProgressLive
+                                            val shouldOpen = resolveStageSettleTarget(finalP, velY)
                                             stageDragging = false
                                             stageOpen = shouldOpen
                                             scope.launch {
+                                                stageProgress.snapTo(finalP)
                                                 stageProgress.animateTo(
                                                     targetValue = if (shouldOpen) 1f else 0f,
                                                     animationSpec = tween(
-                                                        durationMillis = if (shouldOpen) 200 else 170,
+                                                        durationMillis = if (shouldOpen) 210 else 185,
                                                         easing = FastOutSlowInEasing,
                                                     ),
                                                 )
@@ -1838,18 +1886,27 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Save to Playlist Sheet
-                    trackForPlaylistSheet?.let { track ->
+                    // Save to Playlist Sheet (single track or multi-select batch)
+                    val targetSaveUris = when {
+                        trackForPlaylistSheet != null -> listOf(trackForPlaylistSheet!!.uri)
+                        batchUrisForPlaylistSheet.isNotEmpty() -> batchUrisForPlaylistSheet
+                        else -> emptyList()
+                    }
+                    if (targetSaveUris.isNotEmpty()) {
                         val playlists = libraryData?.items.orEmpty().filter {
                             it.kind == "playlist"
                         }
                         SaveToPlaylistSheet(
                             playlists = playlists,
                             loading = libraryLoading && playlists.isEmpty(),
-                            onDismiss = { trackForPlaylistSheet = null },
+                            onDismiss = {
+                                trackForPlaylistSheet = null
+                                batchUrisForPlaylistSheet = emptyList()
+                            },
                             onSelectPlaylist = { pl ->
+                                val urisToAdd = targetSaveUris
                                 scope.launch {
-                                    val res = MystifyNative.addToPlaylist(pl.uri, listOf(track.uri))
+                                    val res = MystifyNative.addToPlaylist(pl.uri, urisToAdd)
                                     if (res.ok) {
                                         playlistRefreshCounter++
                                         showToast(getString(R.string.toast_added_playlist, pl.name))
@@ -1859,7 +1916,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onCreateNew = {
-                                pendingTrackAfterCreate = track
+                                pendingTrackAfterCreate = trackForPlaylistSheet
+                                trackForPlaylistSheet = null
+                                batchUrisForPlaylistSheet = emptyList()
                                 showCreatePlaylistDialog = true
                             },
                         )
@@ -1899,28 +1958,40 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .drawBehind {
+                                    val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
+                                    if (p > 0.005f) {
+                                        drawRect(Color.Black.copy(alpha = p * 0.42f))
+                                    }
+                                },
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
                                 .graphicsLayer {
-                                    val p = stageProgress.value.coerceIn(0f, 1f)
+                                    val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
                                     val h = rootHeightPx.coerceAtLeast(1f)
                                     val dragY = (1f - p) * h
                                     val vis = computeStageSwipeDismissVisual(dragY, h)
                                     translationY = dragY
                                     scaleX = vis.scale
                                     scaleY = vis.scale
-                                    shape = stageTransitionShape
-                                    clip = p < 0.995f
+                                    alpha = computeStageTransitionAlpha(p)
+                                    val cornerIdx = ((vis.cornerRadiusDp / 36f) * 8f).roundToInt().coerceIn(0, 8)
+                                    shape = stageCornerShapes[cornerIdx]
+                                    clip = cornerIdx > 0
                                 }
                                 .drawWithContent {
                                     drawContent()
-                                    val p = stageProgress.value.coerceIn(0f, 1f)
+                                    val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
                                     if (p in 0.005f..0.995f) {
                                         val h = rootHeightPx.coerceAtLeast(1f)
                                         val vis = computeStageSwipeDismissVisual((1f - p) * h, h)
                                         if (vis.glassVeilAlpha > 0.005f) {
-                                            drawRect(Color.White.copy(alpha = vis.glassVeilAlpha * 0.34f))
+                                            drawRect(Color.White.copy(alpha = vis.glassVeilAlpha * 0.28f))
                                         }
                                         if (vis.glassRimAlpha > 0.01f) {
-                                            val r = 32.dp.toPx()
+                                            val r = vis.cornerRadiusDp.dp.toPx()
                                             drawRoundRect(
                                                 color = Color.White.copy(alpha = vis.glassRimAlpha * 0.72f),
                                                 cornerRadius = CornerRadius(r, r),
@@ -2013,21 +2084,23 @@ class MainActivity : ComponentActivity() {
                             extractedCoverPalette = if (dynamicAccentEnabled) extractedCoverPalette else null,
                             isTransitioning = isStageTransitioning,
                             onSwipeDragStart = {
+                                dragProgressLive = stageProgress.value
                                 stageDragging = true
                             },
                             onSwipeDragDelta = { deltaY ->
-                                val next = computeNextStageProgress(stageProgress.value, deltaY, rootHeightPx)
-                                scope.launch { stageProgress.snapTo(next) }
+                                dragProgressLive = computeNextStageProgress(dragProgressLive, deltaY, rootHeightPx)
                             },
                             onSwipeDragEnd = { velY ->
-                                val shouldOpen = resolveStageSettleTarget(stageProgress.value, velY)
+                                val finalP = dragProgressLive
+                                val shouldOpen = resolveStageSettleTarget(finalP, velY)
                                 stageDragging = false
                                 stageOpen = shouldOpen
                                 scope.launch {
+                                    stageProgress.snapTo(finalP)
                                     stageProgress.animateTo(
                                         targetValue = if (shouldOpen) 1f else 0f,
                                         animationSpec = tween(
-                                            durationMillis = if (shouldOpen) 200 else 175,
+                                            durationMillis = if (shouldOpen) 210 else 185,
                                             easing = FastOutSlowInEasing,
                                         ),
                                     )

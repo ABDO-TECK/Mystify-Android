@@ -38,8 +38,10 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -356,6 +358,7 @@ fun PlaylistDetailScreen(
     onQuickDiscoverSeed: (String) -> Unit = {},
     onTogglePlay: () -> Unit = {},
     onToggleShuffle: () -> Unit = {},
+    onBatchAddToPlaylist: (List<String>) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -928,6 +931,35 @@ fun PlaylistDetailScreen(
                                     color = colors.text,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(
+                                        Icons.Rounded.FavoriteBorder,
+                                        contentDescription = stringResource(R.string.action_like),
+                                        tint = colors.accent,
+                                        modifier = Modifier.clickable(enabled = selectedUris.isNotEmpty()) {
+                                            val uris = selectedUris.toList()
+                                            scope.launch {
+                                                val res = MystifyNative.setSaved(uris, true)
+                                                if (res.ok) {
+                                                    notifyToast(context.getString(R.string.p10_batch_saved_count, uris.size))
+                                                } else {
+                                                    notifyToast(context.getString(R.string.toast_action_failed, res.error ?: ""))
+                                                }
+                                                selectMode = false
+                                                selectedUris = emptySet()
+                                            }
+                                        },
+                                    )
+                                    Icon(
+                                        Icons.Rounded.PlaylistAdd,
+                                        contentDescription = stringResource(R.string.action_add_to_playlist),
+                                        tint = colors.accent,
+                                        modifier = Modifier.clickable(enabled = selectedUris.isNotEmpty()) {
+                                            val uris = selectedUris.toList()
+                                            selectMode = false
+                                            selectedUris = emptySet()
+                                            onBatchAddToPlaylist(uris)
+                                        },
+                                    )
                                     Icon(
                                         Icons.AutoMirrored.Rounded.QueueMusic,
                                         contentDescription = stringResource(R.string.action_add_to_queue),

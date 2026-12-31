@@ -1357,6 +1357,12 @@ impl Engine {
                     return self.apply_meta_command(PlayerCommand::Next);
                 }
             }
+            PlayerCommand::ExtendContext { context_uri, tracks } => {
+                if self.queue.extend_context(&context_uri, tracks) > 0 {
+                    self.sync_queue_state();
+                    self.publish();
+                }
+            }
             PlayerCommand::ToggleShuffle | PlayerCommand::SetShuffle(_)
             | PlayerCommand::SetRepeat(_) | PlayerCommand::CycleRepeat | PlayerCommand::SetAutoAdvance(_)
                 if self.queue.before_dj.is_some() => {}

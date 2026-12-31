@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">Mini player buttons stay neatly inside the frame in Arabic, and seek &amp; volume sliders always run left to right.</string>
     <string name="wn_099_locale_title">Instant Full Language Switching</string>
     <string name="wn_099_locale_desc">Switching between Arabic, English, or any language now refreshes Settings cleanly with no leftover text.</string>
+    <string name="private_session_title">Private Session</string>
+    <string name="private_session_desc">Hide your activity and pause listening history while enabled.</string>
+    <string name="private_session_active_badge">Private</string>
+    <string name="p10_batch_saved_count">Saved %1$d songs to Liked Songs</string>
+    <string name="wn_0910_sheets_title">Classic Translucent Option Menus</string>
+    <string name="wn_0910_sheets_desc">Three-dot sheets bring back the clear frosted glass look while staying effortlessly fast.</string>
+    <string name="wn_0910_droplet_title">Silky Bottom Bar Fling</string>
+    <string name="wn_0910_droplet_desc">Sliding and flicking the glass droplet to any tab now glides smoothly without stutter.</string>
+    <string name="wn_0910_stage_title">Glass Glide Down &amp; Up Player</string>
+    <string name="wn_0910_stage_desc">Slowly drag Now Playing down or pull the mini bar up with zero wobble or distortion.</string>
+    <string name="wn_0910_private_title">Private Session &amp; Batch Actions</string>
+    <string name="wn_0910_private_desc">Toggle Private Session from Account or Settings, and save or add multiple selected songs at once.</string>
+    <string name="wn_0910_upstream_title">True Cover Hues &amp; Full Artist Queue</string>
+    <string name="wn_0910_upstream_desc">Black-and-white covers stay cleanly neutral, muted hues shine faithfully, and artist playback continues with more albums.</string>
 </resources>

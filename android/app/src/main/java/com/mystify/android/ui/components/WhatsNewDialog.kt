@@ -18,10 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,29 +45,29 @@ data class WhatsNewItem(
 @Composable
 fun defaultWhatsNewHighlights(versionName: String): List<WhatsNewItem> = listOf(
     WhatsNewItem(
-        icon = Icons.Rounded.AutoAwesome,
-        title = stringResource(R.string.wn_099_perf_title),
-        description = stringResource(R.string.wn_099_perf_desc),
+        icon = Icons.Rounded.Layers,
+        title = stringResource(R.string.wn_0910_sheets_title),
+        description = stringResource(R.string.wn_0910_sheets_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Layers,
-        title = stringResource(R.string.wn_099_modal_title),
-        description = stringResource(R.string.wn_099_modal_desc),
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.wn_0910_droplet_title),
+        description = stringResource(R.string.wn_0910_droplet_desc),
     ),
     WhatsNewItem(
         icon = Icons.Rounded.TouchApp,
-        title = stringResource(R.string.wn_099_stage_title),
-        description = stringResource(R.string.wn_099_stage_desc),
+        title = stringResource(R.string.wn_0910_stage_title),
+        description = stringResource(R.string.wn_0910_stage_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Tune,
-        title = stringResource(R.string.wn_099_controls_title),
-        description = stringResource(R.string.wn_099_controls_desc),
+        icon = Icons.Rounded.VisibilityOff,
+        title = stringResource(R.string.wn_0910_private_title),
+        description = stringResource(R.string.wn_0910_private_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Language,
-        title = stringResource(R.string.wn_099_locale_title),
-        description = stringResource(R.string.wn_099_locale_desc),
+        icon = Icons.Rounded.Palette,
+        title = stringResource(R.string.wn_0910_upstream_title),
+        description = stringResource(R.string.wn_0910_upstream_desc),
     ),
 )
 

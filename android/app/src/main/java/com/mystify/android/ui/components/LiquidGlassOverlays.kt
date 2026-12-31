@@ -342,9 +342,9 @@ fun LiquidGlassSheet(
                 val base = colors.popup
                 Brush.verticalGradient(
                     listOf(
-                        base.copy(alpha = if (colors.isLight) 0.78f else 0.72f),
-                        base.copy(alpha = if (colors.isLight) 0.84f else 0.80f),
-                        base.copy(alpha = if (colors.isLight) 0.82f else 0.78f),
+                        base.copy(alpha = if (colors.isLight) 0.18f else 0.10f),
+                        base.copy(alpha = if (colors.isLight) 0.24f else 0.16f),
+                        base.copy(alpha = if (colors.isLight) 0.22f else 0.14f),
                     ),
                 )
             } else {
@@ -359,7 +359,7 @@ fun LiquidGlassSheet(
                 .fillMaxSize()
                 .drawBehind {
                     val p = (openAnim.value - (dragAnim.value / dismissSlidePx).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-                    drawRect(colors.scrim.copy(alpha = p * (if (isGlass) 0.38f else 0.50f)))
+                    drawRect(colors.scrim.copy(alpha = p * (if (isGlass) 0.30f else 0.48f)))
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -393,7 +393,7 @@ fun LiquidGlassSheet(
                 material = GlassMaterialPreset.REGULAR,
                 useBackdrop = true,
                 explicitBackdrop = sceneBackdrop,
-                overlayFrosted = true,
+                staticBackdropOffset = true,
             ) {
                 Column(
                     modifier = Modifier

@@ -381,6 +381,7 @@ pub enum PlayerCommand {
     /// Moves a track within the user queue, context order or autoplay tail.
     MoveUpcoming { from: usize, to: usize },
     AppendDj { revision: u64, tracks: Vec<Track> },
+    ExtendContext { context_uri: String, tracks: Vec<Track> },
     SkipDjSpeech(bool),
     Stop,
     /// Replaces the context/volume without starting playback (used for restore).
@@ -469,6 +470,13 @@ impl Player {
             uri,
             tracks,
             start,
+        });
+    }
+
+    pub fn extend_context(&self, context_uri: String, tracks: Vec<Track>) {
+        self.send(PlayerCommand::ExtendContext {
+            context_uri,
+            tracks,
         });
     }
 

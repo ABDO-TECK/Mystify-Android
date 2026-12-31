@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">أزرار المشغّل المصغّر تبقى داخل الإطار تماماً، وشريط التقدّم والصوت يعملان من اليسار لليمين بدقة.</string>
     <string name="wn_099_locale_title">تبديل لغة فوري ومتكامل</string>
     <string name="wn_099_locale_desc">التحويل بين العربية والإنجليزية أو أي لغة يحدّث الإعدادات بالكامل دون بقاء نصوص من اللغة السابقة.</string>
+    <string name="private_session_title">جلسة خاصة</string>
+    <string name="private_session_desc">إخفاء نشاطك وإيقاف سجل الاستماع مؤقتاً أثناء التفعيل.</string>
+    <string name="private_session_active_badge">خاصة</string>
+    <string name="p10_batch_saved_count">تم حفظ %1$d أغنيات في الأغاني المفضلة</string>
+    <string name="wn_0910_sheets_title">مظهر الزجاج الكلاسيكي السريع للقوائم</string>
+    <string name="wn_0910_sheets_desc">عادت شفافية الزجاج الأصلية لقوائم الثلاث نقاط مع الاحتفاظ بالسرعة والنعومة الفائقة.</string>
+    <string name="wn_0910_droplet_title">انزلاق سلس لقطرة الشريط السفلي</string>
+    <string name="wn_0910_droplet_desc">سحب ورمي قطرة الماء الزجاجية بين التبويبات وآخر صفحة أصبح ناعماً بدون أي تقطيع.</string>
+    <string name="wn_0910_stage_title">سحب أنيق لشاشة الأغنية نزولاً وصعوداً</string>
+    <string name="wn_0910_stage_desc">مرّر شاشة الأغنية للأسفل أو اسحب الشريط المصغّر للأعلى ببطء وانسيابية زجاجية دون تشوّه.</string>
+    <string name="wn_0910_private_title">جلسة خاصة وإجراءات جماعية</string>
+    <string name="wn_0910_private_desc">فعّل الجلسة الخاصة من الحساب أو الإعدادات، واحفظ عدة أغنيات محددة أو أضفها لقائمة بضغطة واحدة.</string>
+    <string name="wn_0910_upstream_title">ألوان أغلفة أدق وقائمة فنان كاملة</string>
+    <string name="wn_0910_upstream_desc">الأغلفة بالأبيض والأسود تبقى محايدة أنيقة، والألوان الهادئة تحافظ على درجتها، وتشغيل الفنان يضيف بقية ألبوماته تلقائياً.</string>
 </resources>

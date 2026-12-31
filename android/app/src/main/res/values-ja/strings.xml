@@ -549,4 +549,18 @@
     <string name="wn_099_controls_desc">ミニプレイヤーのボタンが枠内に収まり、シークバーと音量バーは常に左から右へ動きます。</string>
     <string name="wn_099_locale_title">即座に完了する言語切り替え</string>
     <string name="wn_099_locale_desc">アラビア語や英語などへの切り替え時、設定画面に前の言語が残らずきれいに更新されます。</string>
+    <string name="private_session_title">プライベートセッション</string>
+    <string name="private_session_desc">有効中はアクティビティを非表示にし、再生履歴の記録を一時停止します。</string>
+    <string name="private_session_active_badge">非公開</string>
+    <string name="p10_batch_saved_count">%1$d 曲をお気に入りに保存しました</string>
+    <string name="wn_0910_sheets_title">透明感のある高速メニュー</string>
+    <string name="wn_0910_sheets_desc">三点メニューに元のクリアなガラス感を戻しつつ、滑らかな動作速度を維持しました。</string>
+    <string name="wn_0910_droplet_title">下部バーの滑らかなフリック</string>
+    <string name="wn_0910_droplet_desc">ガラスの雫を最後のタブへ弾いたときの引っかかりを解消し、自然に滑るように改善しました。</string>
+    <string name="wn_0910_stage_title">歪みのない上下スワイプ開閉</string>
+    <string name="wn_0910_stage_desc">再生画面をゆっくり上下にドラッグしても形が崩れず、ガラスのように滑らかに動きます。</string>
+    <string name="wn_0910_private_title">プライベートセッションと一括操作</string>
+    <string name="wn_0910_private_desc">アカウントや設定から切り替え可能になり、選択した複数曲の一括保存・プレイリスト追加に対応しました。</string>
+    <string name="wn_0910_upstream_title">忠実なジャケット色と全アルバム再生</string>
+    <string name="wn_0910_upstream_desc">白黒ジャケットは自然な無彩色のまま、アーティスト再生時には他アルバムも背景で追加します。</string>
 </resources>

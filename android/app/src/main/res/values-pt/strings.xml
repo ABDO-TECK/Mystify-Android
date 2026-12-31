@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">Os botões do mini player ficam dentro da borda e as barras de progresso e volume seguem da esquerda para a direita.</string>
     <string name="wn_099_locale_title">Troca de idioma completa na hora</string>
     <string name="wn_099_locale_desc">Alternar entre árabe, inglês ou outro idioma atualiza Configurações sem sobrar textos antigos.</string>
+    <string name="private_session_title">Sessão privada</string>
+    <string name="private_session_desc">Oculta sua atividade e pausa o histórico enquanto ativada.</string>
+    <string name="private_session_active_badge">Privada</string>
+    <string name="p10_batch_saved_count">%1$d músicas salvas em Curtidas</string>
+    <string name="wn_0910_sheets_title">Menus translúcidos clássicos</string>
+    <string name="wn_0910_sheets_desc">Os menus de três pontos recuperam o visual de vidro claro mantendo abertura super rápida.</string>
+    <string name="wn_0910_droplet_title">Gota inferior ultra fluida</string>
+    <string name="wn_0910_droplet_desc">Arrastar e jogar a gota até a última aba agora desliza sem engasgos.</string>
+    <string name="wn_0910_stage_title">Player suave para baixo e para cima</string>
+    <string name="wn_0910_stage_desc">Deslize a tela da música lentamente para baixo ou para cima sem distorções.</string>
+    <string name="wn_0910_private_title">Sessão privada e ações em lote</string>
+    <string name="wn_0910_private_desc">Ative a sessão privada na Conta ou Configurações e salve várias músicas selecionadas de uma vez.</string>
+    <string name="wn_0910_upstream_title">Cores fiéis e discografia completa</string>
+    <string name="wn_0910_upstream_desc">Capas em preto e branco ficam neutras e tocar um artista carrega mais álbuns automaticamente.</string>
 </resources>

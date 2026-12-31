@@ -549,4 +549,18 @@
     <string name="wn_099_controls_desc">Mini oynatıcı düğmeleri çerçeve içinde kalır; ilerleme ve ses çubukları her zaman soldan sağa çalışır.</string>
     <string name="wn_099_locale_title">Anında Tam Dil Değişimi</string>
     <string name="wn_099_locale_desc">Arapça, İngilizce veya başka bir dile geçerken Ayarlar eski dil kalıntısı olmadan yenilenir.</string>
+    <string name="private_session_title">Gizli Oturum</string>
+    <string name="private_session_desc">Etkin olduğunda etkinliğinizi gizler ve dinleme geçmişini duraklatır.</string>
+    <string name="private_session_active_badge">Gizli</string>
+    <string name="p10_batch_saved_count">%1$d şarkı Beğenilenler\'e kaydedildi</string>
+    <string name="wn_0910_sheets_title">Klasik Şeffaf Seçenek Menüleri</string>
+    <string name="wn_0910_sheets_desc">Üç nokta menüleri yüksek hızı koruyarak eski berrak cam görünümüne geri döndü.</string>
+    <string name="wn_0910_droplet_title">Akıcı Alt Çubuk Damlası</string>
+    <string name="wn_0910_droplet_desc">Cam damlayı son sekmeye fırlatmak artık takılmadan yumuşak şekilde akar.</string>
+    <string name="wn_0910_stage_title">Bozulmadan Yukarı ve Aşağı Kaydırma</string>
+    <string name="wn_0910_stage_desc">Şarkı ekranını yavaşça aşağı indirirken veya yukarı çekerken şekli bozulmadan cam gibi süzülür.</string>
+    <string name="wn_0910_private_title">Gizli Oturum ve Toplu İşlemler</string>
+    <string name="wn_0910_private_desc">Hesap veya Ayarlar\'dan gizli oturumu açın ve seçilen birden fazla şarkıyı tek seferde kaydedin.</string>
+    <string name="wn_0910_upstream_title">Gerçek Kapak Tonları ve Tam Albümler</string>
+    <string name="wn_0910_upstream_desc">Siyah-beyaz kapaklar nötr kalır, sanatçı çalındığında diğer albümleri arka planda sıraya eklenir.</string>
 </resources>

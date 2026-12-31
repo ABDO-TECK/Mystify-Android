@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,48 +96,55 @@ fun MiniPlayerBar(
     val quality = LocalGlassQuality.current
     val useRealBackdrop = isGlass && backdrop != null && shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
-    val swipeUpModifier = Modifier.pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val tracker = VelocityTracker()
-            tracker.addPosition(down.uptimeMillis, down.position)
-            var dragging = false
-            var lastY = down.position.y
-            try {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    tracker.addPosition(change.uptimeMillis, change.position)
-                    if (!change.pressed) break
-                    val dx = change.position.x - down.position.x
-                    val totalDy = change.position.y - down.position.y
-                    if (!dragging) {
-                        if (totalDy < -12f && kotlin.math.abs(totalDy) > kotlin.math.abs(dx) * 1.25f) {
-                            dragging = true
-                            lastY = change.position.y
-                            onSwipeUpStart()
-                            onSwipeUpDelta(totalDy)
+    val miniCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val swipeUpModifier = Modifier
+        .onGloballyPositioned { miniCoords.value = it }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                fun toWindow(pos: androidx.compose.ui.geometry.Offset): androidx.compose.ui.geometry.Offset =
+                    miniCoords.value?.takeIf { it.isAttached }?.localToWindow(pos) ?: pos
+                val downWin = toWindow(down.position)
+                val tracker = VelocityTracker()
+                tracker.addPosition(down.uptimeMillis, downWin)
+                var dragging = false
+                var lastWinY = downWin.y
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val curWin = toWindow(change.position)
+                        tracker.addPosition(change.uptimeMillis, curWin)
+                        if (!change.pressed) break
+                        val dx = curWin.x - downWin.x
+                        val totalDy = curWin.y - downWin.y
+                        if (!dragging) {
+                            if (totalDy < -12f && kotlin.math.abs(totalDy) > kotlin.math.abs(dx) * 1.25f) {
+                                dragging = true
+                                lastWinY = curWin.y
+                                onSwipeUpStart()
+                                onSwipeUpDelta(totalDy)
+                                change.consume()
+                            } else if (kotlin.math.abs(dx) > 18f || totalDy > 18f) {
+                                break
+                            }
+                        } else {
+                            val stepDy = curWin.y - lastWinY
+                            lastWinY = curWin.y
+                            if (stepDy != 0f) {
+                                onSwipeUpDelta(stepDy)
+                            }
                             change.consume()
-                        } else if (kotlin.math.abs(dx) > 18f || totalDy > 18f) {
-                            break
                         }
-                    } else {
-                        val stepDy = change.position.y - lastY
-                        lastY = change.position.y
-                        if (stepDy != 0f) {
-                            onSwipeUpDelta(stepDy)
-                        }
-                        change.consume()
                     }
-                }
-            } finally {
-                if (dragging) {
-                    val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
-                    onSwipeUpEnd(velY)
+                } finally {
+                    if (dragging) {
+                        val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                        onSwipeUpEnd(velY)
+                    }
                 }
             }
         }
-    }
 
     val containerModifier = if (isGlass) {
         val base = modifier

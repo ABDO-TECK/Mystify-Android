@@ -236,6 +236,9 @@ object MystifyNative {
     private external fun nativeJamKick(sessionId: String, memberId: String): String
 
     @JvmStatic
+    private external fun nativeSetPrivateSession(enabled: Boolean): String
+
+    @JvmStatic
     private external fun nativeSha256File(path: String): String
 
     @JvmStatic
@@ -678,6 +681,13 @@ object MystifyNative {
                 )
             )
         }.getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed resuming playback") }
+    }
+
+    suspend fun setPrivateSession(enabled: Boolean): Boolean = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext false
+        runCatching {
+            org.json.JSONObject(nativeSetPrivateSession(enabled)).optBoolean("ok", false)
+        }.getOrDefault(false)
     }
 
     suspend fun sha256File(path: String): String? = withContext(Dispatchers.IO) {

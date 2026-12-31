@@ -58,7 +58,7 @@ use mystify_player::{Blend, Player, PlayerCommand, PlayerState, RepeatMode, Upco
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock, RwLock};
 
 /// Semantic version reported by the Rust core crate.
@@ -518,6 +518,7 @@ static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
 static ACTIVE_AUTH: LazyLock<RwLock<Option<ActiveAuth>>> = LazyLock::new(|| RwLock::new(None));
 static ANDROID_TZ: LazyLock<RwLock<Option<String>>> = LazyLock::new(|| RwLock::new(None));
 static LAST_ACCEPT_LANGUAGE: LazyLock<RwLock<Option<String>>> = LazyLock::new(|| RwLock::new(None));
+static PRIVATE_SESSION: AtomicBool = AtomicBool::new(false);
 
 fn should_clear_page_cache_on_language_change(prev: Option<&str>, next: &str) -> bool {
     let norm_next = next.trim().to_ascii_lowercase();
@@ -712,7 +713,12 @@ fn build_active_auth_payload(
     );
     let player = Player::spawn_with(session.clone(), cache);
     let _rt_guard = runtime().enter();
-    let connect = connect_service::ConnectHandle::spawn(session.clone(), api.clone(), player.clone());
+    let connect = connect_service::ConnectHandle::spawn_with_privacy(
+        session.clone(),
+        api.clone(),
+        player.clone(),
+        PRIVATE_SESSION.load(Ordering::Relaxed),
+    );
     let warm_api = api.clone();
     runtime().spawn(async move {
         spclient::SpClient::new(warm_api).warm_up().await;
@@ -1918,12 +1924,72 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayCon
                 } else {
                     label
                 };
+                let bg_api = auth.api.clone();
+                let bg_player = auth.player.clone();
+                let bg_key = key.clone();
                 auth.player.play_context(ctx_label, key, tracks, idx);
+                // Upstream Mystify v0.10.1 (#180): load artist discography in background so playback
+                // continues past the initial top 10 tracks.
+                if bg_key.starts_with("spotify:artist:") {
+                    runtime().spawn(async move {
+                        let pf = Pathfinder::new(bg_api);
+                        let Ok(Ok(artist)) = tokio::time::timeout(
+                            std::time::Duration::from_secs(8),
+                            catalog::load_artist(&pf, &bg_key),
+                        )
+                        .await
+                        else {
+                            return;
+                        };
+                        let album_uris: Vec<String> = artist
+                            .albums
+                            .iter()
+                            .chain(artist.singles.iter())
+                            .map(|c| c.uri.clone())
+                            .filter(|u| u.starts_with("spotify:album:"))
+                            .take(4)
+                            .collect();
+                        let mut extra_tracks = Vec::new();
+                        for album_uri in album_uris {
+                            if let Ok(Ok(album)) = tokio::time::timeout(
+                                std::time::Duration::from_secs(6),
+                                catalog::load_album(&pf, &album_uri),
+                            )
+                            .await
+                            {
+                                extra_tracks.extend(album.tracks);
+                            }
+                        }
+                        if !extra_tracks.is_empty() {
+                            bg_player.extend_context(bg_key, extra_tracks);
+                        }
+                    });
+                }
                 Some(serde_json::json!({ "ok": true }).to_string())
             })
             .unwrap_or_else(|| json_err("Context not loaded"))
     }))
     .unwrap_or_else(|_| json_err("Internal play context error"));
+    to_jstring(&env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSetPrivateSession(
+    env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+) -> jstring {
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let on = enabled != 0;
+        PRIVATE_SESSION.store(on, Ordering::Relaxed);
+        if let Ok(slot) = ACTIVE_AUTH.read() {
+            if let Some(auth) = slot.as_ref() {
+                auth.connect.set_private_session(on);
+            }
+        }
+        serde_json::json!({ "ok": true, "private_session": on }).to_string()
+    }))
+    .unwrap_or_else(|_| json_err("Internal private session error"));
     to_jstring(&env, &out)
 }
 

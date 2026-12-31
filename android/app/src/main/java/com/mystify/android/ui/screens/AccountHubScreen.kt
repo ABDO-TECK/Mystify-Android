@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,6 +78,8 @@ fun AccountHubScreen(
     activeDeviceLabel: String,
     eqSummary: String,
     updateChecking: Boolean = false,
+    privateSessionEnabled: Boolean = false,
+    onTogglePrivateSession: (Boolean) -> Unit = {},
     bottomPadding: Dp,
     onOpenLikedSongs: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -162,24 +165,52 @@ fun AccountHubScreen(
                     Box(
                         modifier = Modifier
                             .size(54.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent.copy(alpha = 0.22f))
-                            .border(1.dp, colors.accent.copy(alpha = 0.5f), CircleShape),
-                        contentAlignment = Alignment.Center,
+                            .clickable { onTogglePrivateSession(!privateSessionEnabled) },
                     ) {
-                        if (!profile.avatarUrl.isNullOrEmpty()) {
-                            AsyncImage(
-                                model = profile.avatarUrl,
-                                contentDescription = profile.displayName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(54.dp),
-                            )
-                        } else {
-                            Image(
-                                painter = painterResource(id = R.drawable.mystify_logo),
-                                contentDescription = null,
-                                modifier = Modifier.size(34.dp),
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent.copy(alpha = 0.22f))
+                                .border(
+                                    width = if (privateSessionEnabled) 2.dp else 1.dp,
+                                    color = if (privateSessionEnabled) Color(0xFF4BA3FF) else colors.accent.copy(alpha = 0.5f),
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!profile.avatarUrl.isNullOrEmpty()) {
+                                AsyncImage(
+                                    model = profile.avatarUrl,
+                                    contentDescription = profile.displayName,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(54.dp),
+                                )
+                            } else {
+                                Image(
+                                    painter = painterResource(id = R.drawable.mystify_logo),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(34.dp),
+                                )
+                            }
+                        }
+                        if (privateSessionEnabled) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(18.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF4BA3FF))
+                                    .border(1.5.dp, colors.popup, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.VisibilityOff,
+                                    contentDescription = stringResource(R.string.private_session_title),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                            }
                         }
                     }
                     Column {
@@ -197,23 +228,46 @@ fun AccountHubScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (profile.product.isNotEmpty() || profile.country.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (profile.product.isNotEmpty()) {
-                                    SmallBadge(
-                                        text = profile.product.replaceFirstChar { it.uppercase() },
-                                        bg = colors.accent,
-                                        fg = colors.ink,
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (profile.product.isNotEmpty()) {
+                                SmallBadge(
+                                    text = profile.product.replaceFirstChar { it.uppercase() },
+                                    bg = colors.accent,
+                                    fg = colors.ink,
+                                )
+                            }
+                            if (profile.country.isNotEmpty()) {
+                                SmallBadge(
+                                    text = profile.country.uppercase(),
+                                    bg = colors.tone(0.12f),
+                                    fg = colors.text,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (privateSessionEnabled) Color(0xFF4BA3FF).copy(alpha = 0.24f)
+                                        else colors.tone(0.10f)
                                     )
-                                }
-                                if (profile.country.isNotEmpty()) {
-                                    SmallBadge(
-                                        text = profile.country.uppercase(),
-                                        bg = colors.tone(0.12f),
-                                        fg = colors.text,
+                                    .border(
+                                        width = 0.8.dp,
+                                        color = if (privateSessionEnabled) Color(0xFF4BA3FF).copy(alpha = 0.72f) else Color.Transparent,
+                                        shape = CircleShape,
                                     )
-                                }
+                                    .clickable { onTogglePrivateSession(!privateSessionEnabled) }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        if (privateSessionEnabled) R.string.private_session_active_badge
+                                        else R.string.private_session_title
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (privateSessionEnabled) Color(0xFF7CC0FF) else colors.muted,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }

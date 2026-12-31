@@ -262,6 +262,48 @@ impl QueueModel {
         self.context_tracks.extend(tracks);
     }
 
+    /// Appends additional unique playable tracks to the active context (e.g., full artist discography).
+    pub fn extend_context(&mut self, context_uri: &str, tracks: Vec<Track>) -> usize {
+        if context_uri.is_empty() || self.context_uri != context_uri || tracks.is_empty() {
+            return 0;
+        }
+        let mut added = Vec::new();
+        for t in tracks {
+            if t.uri.is_empty()
+                || !t.is_playable()
+                || self.is_blocked(&t)
+                || !self.seen_uris.insert(t.uri.clone())
+            {
+                continue;
+            }
+            let idx = self.context_tracks.len();
+            self.context_tracks.push(t);
+            added.push(idx);
+        }
+        if added.is_empty() {
+            return 0;
+        }
+        if self.shuffle && self.shuffle_order.len() + added.len() == self.context_tracks.len() {
+            self.shuffle_order.extend(added.iter().copied());
+            let tail_start = (self.shuffle_pos + 1).min(self.shuffle_order.len());
+            let tail = &mut self.shuffle_order[tail_start..];
+            let mut seed = self
+                .revision
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(tail.len() as u64);
+            for i in (1..tail.len()).rev() {
+                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                let j = (seed as usize) % (i + 1);
+                tail.swap(i, j);
+            }
+        }
+        if self.smart_active() {
+            self.smart_order
+                .extend(added.iter().copied().map(SmartSlot::Context));
+        }
+        added.len()
+    }
+
     /// Appends an autoplay continuation, skipping tracks already seen in this
     /// context/continuation. Returns the number of newly added tracks.
     pub fn append_autoplay(&mut self, tracks: Vec<Track>) -> usize {
@@ -1328,5 +1370,24 @@ mod keep_queue_tests {
         q.set_context("C".into(), "spotify:playlist:c".into(), vec![track("4"), track("5")], 0);
         let uris: Vec<&str> = q.up_next.iter().map(|t| t.uri.as_str()).collect();
         assert_eq!(uris, ["spotify:track:queued-a", "spotify:track:queued-b"]);
+    }
+
+    #[test]
+    fn extend_context_appends_unique_playable_tracks_without_duplication() {
+        let mut q = QueueModel::new();
+        q.set_context("Artist".into(), "spotify:artist:123".into(), vec![track("1"), track("2")], 0);
+
+        let mut unplayable = track("blocked");
+        unplayable.playable = false;
+        let added = q.extend_context(
+            "spotify:artist:123",
+            vec![track("2"), track("3"), unplayable, track("4"), track("3")],
+        );
+        assert_eq!(added, 2);
+        let uris: Vec<&str> = q.context_tracks.iter().map(|t| t.uri.as_str()).collect();
+        assert_eq!(uris, ["spotify:track:1", "spotify:track:2", "spotify:track:3", "spotify:track:4"]);
+
+        // Wrong context URI is ignored safely.
+        assert_eq!(q.extend_context("spotify:artist:other", vec![track("9")]), 0);
     }
 }

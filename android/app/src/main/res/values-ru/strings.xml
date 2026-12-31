@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">Кнопки мини-плеера остаются внутри рамки, а полосы перемотки и громкости всегда идут слева направо.</string>
     <string name="wn_099_locale_title">Полное мгновенное переключение языка</string>
     <string name="wn_099_locale_desc">Смена между арабским, английским и другими языками полностью обновляет Настройки без остатков старого языка.</string>
+    <string name="private_session_title">Приватный режим</string>
+    <string name="private_session_desc">Скрывает активность и приостанавливает запись истории прослушиваний.</string>
+    <string name="private_session_active_badge">Приватно</string>
+    <string name="p10_batch_saved_count">Сохранено треков в Любимые: %1$d</string>
+    <string name="wn_0910_sheets_title">Классическое прозрачное стекло меню</string>
+    <string name="wn_0910_sheets_desc">Меню трёх точек вернули прежнюю прозрачность стекла при сохранении мгновенной скорости.</string>
+    <string name="wn_0910_droplet_title">Плавный бросок капли внизу</string>
+    <string name="wn_0910_droplet_desc">Перетягивание и бросок стеклянной капли к последней вкладке теперь идут без рывков.</string>
+    <string name="wn_0910_stage_title">Плавное стекло вверх и вниз</string>
+    <string name="wn_0910_stage_desc">Медленно тяните экран трека вниз или вверх без искажений и скачков.</string>
+    <string name="wn_0910_private_title">Приватный режим и массовые действия</string>
+    <string name="wn_0910_private_desc">Включайте приватный режим в Аккаунте или Настройках и сохраняйте несколько треков сразу.</string>
+    <string name="wn_0910_upstream_title">Точные оттенки обложек и дискография</string>
+    <string name="wn_0910_upstream_desc">Чёрно-белые обложки остаются нейтральными, а при запуске артиста подгружаются его альбомы.</string>
 </resources>

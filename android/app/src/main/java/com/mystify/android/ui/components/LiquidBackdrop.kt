@@ -703,6 +703,7 @@ fun RealLiquidGlassBackdropLayer(
     extraOffsetY: () -> Float = { 0f },
     isAnimating: Boolean = false,
     overlayFrosted: Boolean = false,
+    staticBackdropOffset: Boolean = false,
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     val quality = LocalGlassQuality.current
@@ -747,6 +748,11 @@ fun RealLiquidGlassBackdropLayer(
                 )
                 val preBlurPx = when {
                     overlayFrosted -> computeOverlayPreBlurRadiusPx(density = density, quality = quality)
+                    staticBackdropOffset -> computePreBlurRadiusPx(
+                        preset = preset,
+                        density = density,
+                        quality = quality,
+                    )
                     isAnimating && quality != GlassQuality.HIGH -> 0f
                     else -> computePreBlurRadiusPx(
                         preset = preset,
@@ -827,13 +833,14 @@ fun RealLiquidGlassBackdropLayer(
             }
             .drawWithContent {
                 if (backdrop.isReady) {
+                    val freezePos = overlayFrosted || staticBackdropOffset
                     val trackedOffset = localOffset.value
-                    val livePos = if (overlayFrosted) {
+                    val livePos = if (freezePos) {
                         trackedOffset
                     } else {
                         coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: trackedOffset
                     }
-                    val dragY = if (overlayFrosted) 0f else extraOffsetY()
+                    val dragY = if (freezePos) 0f else extraOffsetY()
                     val dx = backdrop.rootOffset.x - livePos.x
                     val dy = backdrop.rootOffset.y - (livePos.y + dragY)
                     translate(left = dx, top = dy) {

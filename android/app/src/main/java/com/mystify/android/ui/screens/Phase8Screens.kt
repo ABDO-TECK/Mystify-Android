@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -1753,6 +1754,8 @@ fun SettingsHubScreen(
     onSelectLanguage: (String) -> Unit,
     onCheckUpdates: () -> Unit = {},
     updateChecking: Boolean = false,
+    privateSessionEnabled: Boolean = false,
+    onPrivateSessionChange: (Boolean) -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -2223,10 +2226,17 @@ fun SettingsHubScreen(
             }
 
             // Devices & Extensions
-            if (showSection(SettingsTab.CONNECTIONS, "cast connect sonos speaker devices extensions themes plugins")) {
+            if (showSection(SettingsTab.CONNECTIONS, "cast connect sonos speaker devices extensions themes plugins private session privacy history")) {
                 LiquidGlassSurface(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionHeading(Icons.Rounded.Cast, stringResource(R.string.p94_tab_connections))
+                        ToggleSettingRow(
+                            icon = Icons.Rounded.VisibilityOff,
+                            title = stringResource(R.string.private_session_title),
+                            subtitle = stringResource(R.string.private_session_desc),
+                            checked = privateSessionEnabled,
+                            onCheckedChange = onPrivateSessionChange,
+                        )
                         LauncherRow(
                             icon = Icons.Rounded.Devices,
                             title = stringResource(R.string.p8_cast_title),

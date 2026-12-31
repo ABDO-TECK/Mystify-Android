@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">Mini-Player-Tasten bleiben im Rahmen, und Fortschritts- sowie Lautstärkeregler laufen stets von links nach rechts.</string>
     <string name="wn_099_locale_title">Sauberer Sofort-Sprachwechsel</string>
     <string name="wn_099_locale_desc">Beim Wechsel zwischen Arabisch, Englisch und anderen Sprachen werden die Einstellungen ohne Sprachreste aktualisiert.</string>
+    <string name="private_session_title">Private Sitzung</string>
+    <string name="private_session_desc">Aktivität verbergen und Hörverlauf pausieren, solange aktiv.</string>
+    <string name="private_session_active_badge">Privat</string>
+    <string name="p10_batch_saved_count">%1$d Songs in Lieblingssongs gespeichert</string>
+    <string name="wn_0910_sheets_title">Klassische transparente Optionsmenüs</string>
+    <string name="wn_0910_sheets_desc">Drei-Punkte-Menüs zeigen wieder die klare Glasoptik bei voller Geschwindigkeit.</string>
+    <string name="wn_0910_droplet_title">Weicher Wurf der Glasperle</string>
+    <string name="wn_0910_droplet_desc">Das Ziehen und Schnippen der Leisten-Perle bis zum letzten Tab gleitet jetzt ruckelfrei.</string>
+    <string name="wn_0910_stage_title">Sauberes Hoch- und Runterziehen</string>
+    <string name="wn_0910_stage_desc">Ziehe den Player langsam nach unten oder oben ohne Verzerrung mit edler Glaskante.</string>
+    <string name="wn_0910_private_title">Private Sitzung &amp; Sammelaktionen</string>
+    <string name="wn_0910_private_desc">Private Sitzung im Konto oder in Einstellungen umschalten und mehrere Songs auf einmal speichern.</string>
+    <string name="wn_0910_upstream_title">Echte Coverfarben &amp; volle Diskografie</string>
+    <string name="wn_0910_upstream_desc">Schwarz-Weiß-Cover bleiben neutral, kühle Töne exakt und Künstler-Wiedergabe lädt weitere Alben nach.</string>
 </resources>

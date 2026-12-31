@@ -223,6 +223,13 @@ impl ConnectPublisher {
         self.dirty = true;
     }
 
+    pub fn set_private_session(&mut self, on: bool) {
+        if self.request.device_info.is_private_session != on {
+            self.request.device_info.is_private_session = on;
+            self.dirty = true;
+        }
+    }
+
     pub fn activate(&mut self) {
         self.yielding = false;
         self.activating = true;
@@ -704,12 +711,24 @@ fn cluster_to_devices(cluster: &Cluster, local_id: &str) -> Vec<ConnectDeviceJso
 pub struct ConnectHandle {
     shutdown: watch::Sender<bool>,
     snapshot: Arc<RwLock<LiveConnectSnapshot>>,
+    private_session: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl ConnectHandle {
     pub fn spawn(session: AuthSession, api: ApiClient, player: Player) -> Self {
+        Self::spawn_with_privacy(session, api, player, false)
+    }
+
+    pub fn spawn_with_privacy(
+        session: AuthSession,
+        api: ApiClient,
+        player: Player,
+        initial_private: bool,
+    ) -> Self {
         let local_id = load_or_create_device_id();
         let (shutdown, mut shutdown_rx) = watch::channel(false);
+        let private_session = Arc::new(std::sync::atomic::AtomicBool::new(initial_private));
+        let private_ref = private_session.clone();
         let snapshot = Arc::new(RwLock::new(LiveConnectSnapshot {
             local_id: local_id.clone(),
             ..Default::default()
@@ -719,6 +738,7 @@ impl ConnectHandle {
         tokio::spawn(async move {
             let mut delay_secs = 1u64;
             let mut publisher = ConnectPublisher::new(&local_id, player.snapshot());
+            publisher.set_private_session(private_ref.load(std::sync::atomic::Ordering::Relaxed));
             while !*shutdown_rx.borrow() {
                 let opened = tokio::select! {
                     biased;
@@ -738,7 +758,7 @@ impl ConnectHandle {
                                 let _ = timeout(Duration::from_secs(3), link.close()).await;
                                 break;
                             }
-                            r = link.listen(&api, &player, &snap_ref, &mut publisher) => r,
+                            r = link.listen(&api, &player, &snap_ref, &mut publisher, &private_ref) => r,
                         };
                         if started.elapsed().as_secs() > 30 {
                             delay_secs = 1;
@@ -763,7 +783,16 @@ impl ConnectHandle {
             }
         });
 
-        Self { shutdown, snapshot }
+        Self {
+            shutdown,
+            snapshot,
+            private_session,
+        }
+    }
+
+    pub fn set_private_session(&self, on: bool) {
+        self.private_session
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn snapshot(&self) -> LiveConnectSnapshot {
@@ -1089,10 +1118,12 @@ impl DealerLink {
         player: &Player,
         snap_ref: &Arc<RwLock<LiveConnectSnapshot>>,
         publisher: &mut ConnectPublisher,
+        private_ref: &Arc<std::sync::atomic::AtomicBool>,
     ) -> Result<(), &'static str> {
         let id = self.client.device_id.clone();
         let conn_id = self.client.connection_id.clone();
-        let init = initial_put_state(&id, player.snapshot().volume);
+        let mut init = initial_put_state(&id, player.snapshot().volume);
+        init.device_info.is_private_session = private_ref.load(std::sync::atomic::Ordering::Relaxed);
         let cluster = self.client.put_state(&init).await?;
         if cluster.devices.get(&id).is_none_or(|d| d.is_offline) {
             return Err("Device registration failed");
@@ -1139,6 +1170,7 @@ impl DealerLink {
                         return Err("Dealer heartbeat timed out");
                     }
                     let snap = player.snapshot();
+                    publisher.set_private_session(private_ref.load(std::sync::atomic::Ordering::Relaxed));
                     if publisher.update(snap) {
                         if publisher.request.put_state_reason == PutStateReason::BecameInactive {
                             let _ = self
@@ -1791,5 +1823,29 @@ mod tests {
         let remote_active = publish_live(&snap_ref, &local_cluster, "android-1", "conn-1");
         assert!(!remote_active);
         assert!(snap_ref.read().unwrap().remote_playback.is_none());
+    }
+
+    #[test]
+    fn private_session_marks_dirty_and_updates_device_info() {
+        let s = Arc::new(PlayerState {
+            now_playing: Some(Track {
+                uri: "spotify:track:3zOYmiNOuyDL0ClxJcEJ0T".into(),
+                ..Default::default()
+            }),
+            paused: false,
+            ..Default::default()
+        });
+        let mut pub_state = ConnectPublisher::new("android-1", s.clone());
+        assert!(!pub_state.request.device_info.is_private_session);
+        assert!(pub_state.update(s.clone()));
+        assert!(!pub_state.update(s.clone()));
+        pub_state.set_private_session(true);
+        assert!(pub_state.request.device_info.is_private_session);
+        assert!(pub_state.update(s.clone()));
+        assert!(pub_state.request.device_info.is_private_session);
+        assert!(!pub_state.update(s.clone()));
+        pub_state.set_private_session(false);
+        assert!(pub_state.update(s));
+        assert!(!pub_state.request.device_info.is_private_session);
     }
 }

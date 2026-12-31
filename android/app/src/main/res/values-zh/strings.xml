@@ -549,4 +549,18 @@
     <string name="wn_099_controls_desc">迷你播放栏按钮整齐保留在边框内，进度条与音量条始终从左到右调节。</string>
     <string name="wn_099_locale_title">完整即时的语言切换</string>
     <string name="wn_099_locale_desc">在阿语、英语或其他语言间切换后，设置页面会完全刷新，不再残留旧语言。</string>
+    <string name="private_session_title">私密收听模式</string>
+    <string name="private_session_desc">开启后将隐藏你的收听动态并暂停记录播放历史。</string>
+    <string name="private_session_active_badge">私密</string>
+    <string name="p10_batch_saved_count">已将 %1$d 首歌曲保存到喜欢的歌曲</string>
+    <string name="wn_0910_sheets_title">经典通透的三点菜单</string>
+    <string name="wn_0910_sheets_desc">在保持极速响应的同时，恢复了三点选项菜单原有的通透玻璃质感。</string>
+    <string name="wn_0910_droplet_title">丝滑的底栏水滴滑动</string>
+    <string name="wn_0910_droplet_desc">拖动或甩动玻璃水滴到最后一个标签页时不再卡顿，过渡更自然。</string>
+    <string name="wn_0910_stage_title">无畸变上下玻璃滑动</string>
+    <string name="wn_0910_stage_desc">慢速下拉播放页或上拉迷你栏时画面稳定不变形，顺滑掠过首页。</string>
+    <string name="wn_0910_private_title">私密模式与批量操作</string>
+    <string name="wn_0910_private_desc">可在账户或设置中一键切换私密模式，并支持批量收藏或加入歌单。</string>
+    <string name="wn_0910_upstream_title">还原真实封面色与完整专辑队列</string>
+    <string name="wn_0910_upstream_desc">黑白封面保持纯净中性灰，播放歌手时会自动补充更多专辑到队列。</string>
 </resources>

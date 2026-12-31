@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">Los botones del mini reproductor quedan dentro del borde y las barras de progreso y volumen van de izquierda a derecha.</string>
     <string name="wn_099_locale_title">Cambio de idioma completo al instante</string>
     <string name="wn_099_locale_desc">Cambiar entre árabe, inglés u otro idioma actualiza Ajustes sin dejar textos antiguos.</string>
+    <string name="private_session_title">Sesión privada</string>
+    <string name="private_session_desc">Oculta tu actividad y pausa el historial mientras esté activa.</string>
+    <string name="private_session_active_badge">Privada</string>
+    <string name="p10_batch_saved_count">Se guardaron %1$d canciones en Favoritas</string>
+    <string name="wn_0910_sheets_title">Menús translúcidos clásicos</string>
+    <string name="wn_0910_sheets_desc">Los menús de tres puntos recuperan su cristal translúcido manteniendo máxima fluidez.</string>
+    <string name="wn_0910_droplet_title">Gota inferior ultra fluida</string>
+    <string name="wn_0910_droplet_desc">Deslizar y lanzar la gota de cristal hasta la última pestaña ahora fluye sin tirones.</string>
+    <string name="wn_0910_stage_title">Deslizamiento limpio arriba y abajo</string>
+    <string name="wn_0910_stage_desc">Baja o sube la pantalla de reproducción lentamente sin deformaciones ni saltos.</string>
+    <string name="wn_0910_private_title">Sesión privada y acciones por lotes</string>
+    <string name="wn_0910_private_desc">Activa la sesión privada desde Cuenta o Ajustes y guarda varias canciones seleccionadas a la vez.</string>
+    <string name="wn_0910_upstream_title">Colores fieles y discografía completa</string>
+    <string name="wn_0910_upstream_desc">Las portadas en blanco y negro se mantienen neutras y los artistas cargan más álbumes en segundo plano.</string>
 </resources>

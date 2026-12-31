@@ -547,4 +547,18 @@
     <string name="wn_099_controls_desc">Les boutons du mini lecteur restent dans le cadre et les barres de lecture et volume vont de gauche à droite.</string>
     <string name="wn_099_locale_title">Changement de langue instantané</string>
     <string name="wn_099_locale_desc">Passer de l\'arabe à l\'anglais ou une autre langue actualise tous les Réglages sans texte résiduel.</string>
+    <string name="private_session_title">Session privée</string>
+    <string name="private_session_desc">Masque votre activité et met l\'historique en pause.</string>
+    <string name="private_session_active_badge">Privée</string>
+    <string name="p10_batch_saved_count">%1$d titres enregistrés dans Favoris</string>
+    <string name="wn_0910_sheets_title">Menus translucides classiques</string>
+    <string name="wn_0910_sheets_desc">Les menus à trois points retrouvent leur verre translucide tout en restant rapides.</string>
+    <string name="wn_0910_droplet_title">Glissement fluide de la goutte</string>
+    <string name="wn_0910_droplet_desc">Faire glisser ou lancer la goutte vers le dernier onglet est désormais parfaitement fluide.</string>
+    <string name="wn_0910_stage_title">Lecteur fluide haut et bas</string>
+    <string name="wn_0910_stage_desc">Descendez ou remontez le lecteur lentement avec un effet verre sans déformation.</string>
+    <string name="wn_0910_private_title">Session privée et actions groupées</string>
+    <string name="wn_0910_private_desc">Activez la session privée depuis Compte ou Réglages et enregistrez plusieurs titres d\'un coup.</string>
+    <string name="wn_0910_upstream_title">Couleurs fidèles et discographie complète</string>
+    <string name="wn_0910_upstream_desc">Les pochettes noir et blanc restent neutres et la lecture d\'un artiste charge plus d\'albums.</string>
 </resources>

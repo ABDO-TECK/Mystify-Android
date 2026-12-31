@@ -89,17 +89,38 @@ private fun mixRgb(a: Int, b: Int, t: Float): Int {
 }
 
 /**
+ * Upstream Mystify v0.10.2 neutral-artwork guard (#189): avoids amplifying JPEG noise or
+ * inventing fake hues for black, white, or monochrome album covers.
+ */
+fun isNeutralArtworkChroma(saturation: Float, value: Float): Boolean =
+    !saturation.isFinite() || !value.isFinite() || (saturation * value) <= 0.025f || value < 0.055f
+
+/**
  * Generates an instant harmonious multi-color fallback palette from a single cover RGB int
  * (used immediately while Coil decodes the artwork thumbnail or when a track has no art URL).
+ * Neutral monochrome covers stay pure grayscale (`r == g == b`).
  */
 fun fallbackCoverPaletteFromRgb(rgb: Int): ExtractedCoverPalette {
     val hsv = rgbToHsvTriple(rgb)
-    val sat = hsv[1].coerceIn(0.32f, 0.85f)
-    val valPrimary = hsv[2].coerceIn(0.48f, 0.90f)
+    if (isNeutralArtworkChroma(hsv[1], hsv[2])) {
+        val baseV = (0.16f + hsv[2] * 0.42f).coerceIn(0.14f, 0.62f)
+        val p = hsvToRgbInt(0f, 0f, baseV)
+        val s = hsvToRgbInt(0f, 0f, (baseV * 0.78f).coerceIn(0.10f, 0.48f))
+        val t = hsvToRgbInt(0f, 0f, (baseV * 0.60f).coerceIn(0.08f, 0.36f))
+        val d = hsvToRgbInt(0f, 0f, (0.04f + hsv[2] * 0.14f).coerceIn(0.04f, 0.18f))
+        return ExtractedCoverPalette(
+            primaryRgb = p,
+            secondaryRgb = s,
+            tertiaryRgb = t,
+            deepRgb = d,
+        )
+    }
+    val sat = (hsv[1] * (1f + 0.65f * (1f - hsv[1]))).coerceIn(0.24f, 0.88f)
+    val valPrimary = (hsv[2] * 1.15f).coerceIn(0.42f, 0.88f)
     val primary = hsvToRgbInt(hsv[0], sat, valPrimary)
-    val secondary = hsvToRgbInt(hsv[0] + 38f, (sat * 0.92f).coerceIn(0.28f, 0.82f), (valPrimary * 0.92f).coerceIn(0.42f, 0.88f))
-    val tertiary = hsvToRgbInt(hsv[0] - 42f, (sat * 0.86f).coerceIn(0.25f, 0.78f), (valPrimary * 0.86f).coerceIn(0.38f, 0.84f))
-    val deep = hsvToRgbInt(hsv[0] + 10f, (sat * 0.78f).coerceIn(0.25f, 0.72f), 0.16f)
+    val secondary = hsvToRgbInt(hsv[0] + 38f, (sat * 0.92f).coerceIn(0.22f, 0.84f), (valPrimary * 0.92f).coerceIn(0.38f, 0.86f))
+    val tertiary = hsvToRgbInt(hsv[0] - 42f, (sat * 0.86f).coerceIn(0.20f, 0.80f), (valPrimary * 0.86f).coerceIn(0.34f, 0.82f))
+    val deep = hsvToRgbInt(hsv[0] + 10f, (sat * 0.72f).coerceIn(0.18f, 0.72f), 0.16f)
     return ExtractedCoverPalette(
         primaryRgb = primary,
         secondaryRgb = secondary,
@@ -188,10 +209,10 @@ fun extractSmartCoverPaletteFromPixels(
         .sortedByDescending { weightSum[it] }
 
     if (ranked.isEmpty()) {
-        val nr = (neutralR / totalRgbWeight).toInt().coerceIn(0, 255)
-        val ng = (neutralG / totalRgbWeight).toInt().coerceIn(0, 255)
-        val nb = (neutralB / totalRgbWeight).toInt().coerceIn(0, 255)
-        return fallbackCoverPaletteFromRgb((0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb)
+        val avgLuma = ((0.2126 * neutralR + 0.7152 * neutralG + 0.0722 * neutralB) / totalRgbWeight)
+            .toInt()
+            .coerceIn(0, 255)
+        return fallbackCoverPaletteFromRgb((0xFF shl 24) or (avgLuma shl 16) or (avgLuma shl 8) or avgLuma)
     }
 
     val primaryIdx = ranked.first()

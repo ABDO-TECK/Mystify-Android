@@ -43,17 +43,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -61,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.mystify.android.R
@@ -186,6 +191,32 @@ fun computeDropletGeometry(
     )
 }
 
+/**
+ * Velocity-aware target slot resolver for bottom-bar droplet flings.
+ * Mirrors horizontal velocity in Arabic RTL so right-to-left flicks advance naturally.
+ */
+fun resolveFlingTargetSlot(
+    currentSlotFraction: Float,
+    velocityXPxPerSec: Float,
+    slotCount: Int,
+    isRtl: Boolean = false,
+): Int {
+    val safeCount = slotCount.coerceAtLeast(1)
+    val safeSlot = if (currentSlotFraction.isFinite()) {
+        currentSlotFraction.coerceIn(0f, (safeCount - 1).toFloat())
+    } else {
+        0f
+    }
+    val safeVel = if (velocityXPxPerSec.isFinite()) velocityXPxPerSec else 0f
+    val logicalVel = if (isRtl) -safeVel else safeVel
+    val projected = when {
+        logicalVel > 550f -> kotlin.math.ceil(safeSlot + 0.15f)
+        logicalVel < -550f -> kotlin.math.floor(safeSlot - 0.15f)
+        else -> kotlin.math.round(safeSlot)
+    }
+    return projected.toInt().coerceIn(0, safeCount - 1)
+}
+
 @Composable
 fun MystifyBottomBar(
     activeTab: MainTab,
@@ -206,6 +237,7 @@ fun MystifyBottomBar(
     }
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val scope = rememberCoroutineScope()
     val backdrop = LocalLiquidBackdrop.current
     val barSurfaceBackdrop = rememberLiquidBackdropState()
     val quality = LocalGlassQuality.current
@@ -325,6 +357,8 @@ fun MystifyBottomBar(
                     .pointerInput(count, isRtl) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            val tracker = VelocityTracker()
+                            tracker.addPosition(down.uptimeMillis, down.position)
                             held = true
                             dragVelocityRatio = 0f
                             fun xToSlot(x: Float): Float =
@@ -342,10 +376,27 @@ fun MystifyBottomBar(
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                tracker.addPosition(change.uptimeMillis, change.position)
                                 glowPos = change.position
                                 if (!change.pressed) {
-                                    val finalSlot = xToSlot(change.position.x).roundToInt().coerceIn(0, count - 1)
-                                    onSelectTab(tabs[finalSlot])
+                                    val velX = runCatching { tracker.calculateVelocity().x }.getOrDefault(0f)
+                                    val finalSlot = resolveFlingTargetSlot(
+                                        currentSlotFraction = xToSlot(change.position.x),
+                                        velocityXPxPerSec = velX,
+                                        slotCount = count,
+                                        isRtl = isRtl,
+                                    )
+                                    val targetTab = tabs[finalSlot]
+                                    lastPrimarySlot = finalSlot
+                                    if (targetTab != activeTab) {
+                                        // Let the droplet finish its initial glide before target page composes.
+                                        scope.launch {
+                                            delay(36L)
+                                            onSelectTab(targetTab)
+                                        }
+                                    } else {
+                                        onSelectTab(targetTab)
+                                    }
                                     break
                                 }
                                 val stepDx = abs(change.position.x - lastX)
@@ -377,8 +428,28 @@ fun MystifyBottomBar(
                             preset = GlassMaterialPreset.REGULAR,
                             isCapsule = true,
                             isLight = colors.isLight,
-                            glow = glowAlpha,
-                            glowPos = glowPos,
+                            glow = 0f,
+                            glowPos = null,
+                        )
+                    }
+                    if (isGlass && glowAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .drawBehind {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = glowAlpha * 0.24f),
+                                                Color.Transparent,
+                                            ),
+                                            center = glowPos,
+                                            radius = size.height * 1.15f,
+                                        ),
+                                        center = glowPos,
+                                        radius = size.height * 1.15f,
+                                    )
+                                },
                         )
                     }
 
@@ -454,13 +525,27 @@ fun MystifyBottomBar(
                         padPx = padPx,
                         isRtl = isRtl,
                     )
+                    // Keep fixed layout size so RealLiquidGlassBackdropLayer never rebuilds its
+                    // RenderEffect shader during drag/fling; animate stretch purely via graphicsLayer.
+                    val baseDropletW = slotWidth.coerceAtLeast(1.dp)
+                    val baseDropletH = (maxHeight - 4.dp).coerceAtLeast(1.dp)
+                    val baseDropletWPx = with(density) { baseDropletW.toPx() }.coerceAtLeast(1f)
+                    val baseDropletHPx = with(density) { baseDropletH.toPx() }.coerceAtLeast(1f)
+                    val sx = (geom.widthPx / baseDropletWPx).coerceIn(0.92f, 1.34f)
+                    val sy = (geom.heightPx / baseDropletHPx).coerceIn(0.88f, 1.12f)
+                    val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
+                    val topOffsetPx = (barHeightPx - baseDropletHPx) * 0.5f
                     Box(
                         modifier = Modifier
                             .align(AbsoluteAlignment.TopLeft)
-                            .absoluteOffset { IntOffset(geom.leftPx.roundToInt(), geom.topPx.roundToInt()) }
-                            .width(with(density) { geom.widthPx.toDp() })
-                            .height(with(density) { geom.heightPx.toDp() })
-                            .graphicsLayer { alpha = swell.coerceIn(0f, 1f) }
+                            .absoluteOffset { IntOffset(centerLeftPx.roundToInt(), topOffsetPx.roundToInt()) }
+                            .width(baseDropletW)
+                            .height(baseDropletH)
+                            .graphicsLayer {
+                                scaleX = sx
+                                scaleY = sy
+                                alpha = swell.coerceIn(0f, 1f)
+                            }
                             .clip(dropletShape)
                             .then(
                                 if (useRealBackdrop) {
@@ -486,9 +571,30 @@ fun MystifyBottomBar(
                                 preset = GlassMaterialPreset.BLOB,
                                 isCapsule = true,
                                 isLight = colors.isLight,
-                                glow = glowAlpha * 0.55f,
-                                glowPos = Offset(glowPos.x - geom.leftPx, glowPos.y - geom.topPx),
+                                glow = 0f,
+                                glowPos = null,
                                 explicitBackdrop = barSurfaceBackdrop,
+                            )
+                        }
+                        if (glowAlpha > 0.01f) {
+                            val localGlow = Offset(glowPos.x - centerLeftPx, glowPos.y - topOffsetPx)
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .drawBehind {
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                colors = listOf(
+                                                    Color.White.copy(alpha = glowAlpha * 0.30f),
+                                                    Color.Transparent,
+                                                ),
+                                                center = localGlow,
+                                                radius = size.height * 0.95f,
+                                            ),
+                                            center = localGlow,
+                                            radius = size.height * 0.95f,
+                                        )
+                                    },
                             )
                         }
                     }
