@@ -27,9 +27,11 @@ class Phase8ModelsTest {
 
     @Test
     fun galleryThemesContainAllTwelveThemesAndExportCss() {
-        assertEquals(12, MYSTIFY_GALLERY_THEMES.size)
+        assertEquals(14, MYSTIFY_GALLERY_THEMES.size)
         val ids = MYSTIFY_GALLERY_THEMES.map { it.id }.toSet()
-        assertEquals(12, ids.size)
+        assertEquals(14, ids.size)
+        assertNotNull(findGalleryTheme("adwaita"))
+        assertNotNull(findGalleryTheme("adwaita-light"))
         assertNotNull(findGalleryTheme("aurora"))
         assertNotNull(findGalleryTheme("terminal"))
         assertNull(findGalleryTheme("nonexistent"))
