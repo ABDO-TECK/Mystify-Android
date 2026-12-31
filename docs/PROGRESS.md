@@ -1,23 +1,38 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **أحدث مرحلة مدمجة (Staged على `main` بدون إصدار جديد):** المرحلة 9.17 (Issue `#45` — فحص وإصلاح استقرار **Android Auto**، تجمّد التطبيق بعد **المكالمات الهاتفية**، تقوية الأداء مع **ضعف الإنترنت**، وإصلاح أخطاء **اللغة العربية أوفلاين** وتوحيد ترجمة رسائل الخطأ في اللغات الـ 12 بمجموع **558/558 مفتاح**) — **لم يُنشر إصدار جديد بناءً على طلب المستخدم** (الإصدار المقفل: `v0.9.10-beta.1` / `versionCode = 19`) ✅
-- **آخر إصدار منشور:** المرحلة 9.16 (`v0.9.10-beta.1` / `versionCode = 19`, `Pre-release`) — يشمل استعادة شفافية الزجاج الكلاسيكية لقوائم الثلاث نقاط مع الاحتفاظ بسرعة 120fps، إزالة تقطيع رمي قطرة الشريط السفلي عبر `resolveFlingTargetSlot` والحجم الثابت، تنعيم سحب شاشة الأغنية ببطء نزولاً وصعوداً بإحداثيات `localToWindow` وحالة `dragProgressLive` المتزامنة، ودمج مزايا وإصلاحات Mystify الأصلية (`v0.10.1`–`v0.10.2`) ✅
+- **آخر إصدار منشور:** المرحلة 9.18 (`v0.9.11-beta.1` / `versionCode = 20`, `Pre-release` — يشمل أيضاً جميع إصلاحات المرحلة 9.17!) — يتضمن تسريع شامل للتطبيق، أنيميشن انكماش وخروج شاشة الأغنية مثل قطرة الماء مباشرةً نحو `MiniPlayerBar` فوق شريط التنقل السفلي (`computeStageDropletMorph`)، تحسين دقة وسلاسة قطرة شريط التنقل السفلي للوقوف بسهولة على التبويب الأوسط (`resolveDropletReleaseSlot` + `Animatable`)، واستقرار Android Auto والمكالمات وضعف الإنترنت واللغة العربية أوفلاين، مع تطابق جميع الترجمات الـ 12 (**568/568 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.16 (`v0.9.10-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.10-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m40s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 3m47s — Run `53039408019`)
-- **حالة Release (آخر إصدار منشور `v0.9.10-beta.1`):** ✅ منشور (Run `52979519126` — 11m12s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.10-beta.1-release.apk` (**موقَّعة رسمياً** — `80.64 MiB`)
-  - `Mystify-Android-0.9.10-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.18 MiB`)
-  - `Mystify-Android-0.9.9-beta.1-to-0.9.10-beta.1-release.delta` (`12.16 MiB` — **توفير 84.9%!**)
-  - `Mystify-Android-0.9.9-beta.1-to-0.9.10-beta.1-debug.delta` (`3.25 MiB` — **توفير 96.3%!**)
-  - `update-manifest.json` (`2,632 B`), `SHA256SUMS.txt` (`551 B`)
+- **إصدار المرحلة 9.18 (`v0.9.11-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.11-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m4s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 4m51s — Run `53043915081`)
+- **حالة Release (آخر إصدار منشور `v0.9.11-beta.1`):** ✅ منشور (Run `53044963240` — 13m24s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.11-beta.1-release.apk` (**موقَّعة رسمياً** — `80.71 MiB`)
+  - `Mystify-Android-0.9.11-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.24 MiB`)
+  - `Mystify-Android-0.9.10-beta.1-to-0.9.11-beta.1-release.delta` (`5.51 MiB` — **توفير 93.2%!**)
+  - `Mystify-Android-0.9.10-beta.1-to-0.9.11-beta.1-debug.delta` (`3.45 MiB` — **توفير 96.0%!**)
+  - `update-manifest.json` (`2,637 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
 
 ---
 
-## المرحلة 9.17 — Staged on `main` (NO New Release — Locked at `v0.9.10-beta.1` / `versionCode = 19`)
+## المرحلة 9.18 — Released (`v0.9.11-beta.1` / `versionCode = 20`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#46` مغلقة) — **تشمل أيضاً جميع إصلاحات المرحلة 9.17**
+- **CI:** Run `53043915081` ✅ (`Rust Core & Stress Tests` 3m4s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 4m51s)
+- **Release:** Run `53044963240` ✅ (13m24s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.11-beta.1
+- **Commits:** `439282b`, `05eb273`
+- **ما تم إنجازه:**
+  - **انكماش وخروج شاشة الأغنية مثل قطرة الماء فوق شريط التنقل السفلي:** إضافة `MystifySprings.droplet()` في `MystifyMotion.kt` و`computeStageDropletMorph(...)` في `StageScreen.kt`، وربطها في `MainActivity.kt` مع حدود `MiniPlayerBar` الحية (`miniBoundsRef` بدون إعادة تركيب) بحيث تنكمش شاشة الأغنية وتخرج بسلاسة تامة مباشرةً نحو/من `MiniPlayerBar` فوق شريط التنقل السفلي مع توهج حافة الزجاج واختفاء `MiniPlayerBar` التدريجي لمنع الازدواج البصري.
+  - **دقة وسلاسة قطرة شريط التنقل السفلي:** إضافة `resolveDropletReleaseSlot(...)` في `NavigationChrome.kt` لتسهيل التوقف على التبويب الأوسط (`Library`) وتقييد السحبات المتوسطة بـ `±1` مع دعم كامل للغة العربية (RTL)، واستبدال `animateFloatAsState` + `dragFraction` + `glowPos` بـ `Animatable` واحد (`slotAnim`) و`pendingTargetSlot` و`OffsetRef` لإزالة التقطيع.
+  - **تسريع شامل للتطبيق (أوامر التشغيل، القوائم، الإعدادات، التمرير):**
+    - استبدال `mutableStateOf(Offset.Zero)` بـ `OffsetRef` وتجميد الالتقاط بعد إطار واحد (`recordedFrames >= 1`) في `LiquidBackdrop.kt`.
+    - تسريع فتح وإغلاق `LiquidGlassModal` و`LiquidGlassSheet` (`145ms`/`155ms` فتح، `115ms`/`125ms` إغلاق، وقياس ديناميكي لمسافة انزلاق قوائم الثلاث نقاط) في `LiquidGlassOverlays.kt`.
+    - تقليص تحديثات `positionMs` في `MainActivity.kt` خارج شاشة الأغنية (`450ms`)، إزالة استدعاء `playerSnapshot()` المكرر قبل الأوامر، إطلاق `playTrackUri`/`playContext` قبل `ensureActiveForPlayback`، ونقل `historyStore.load()`/`record()` و`pluginStore.save()` و`CrashReporter.listReports()` إلى `Dispatchers.IO`.
+  - **الترقيات والترجمة والاختبارات:** رفع الإصدار إلى `0.9.11-beta.1` (`versionCode = 20`)، إضافة 10 مفاتيح `wn_0911_*` في جميع اللغات الـ 12 (**568/568 مفتاح** بصفر BOM)، تحديث حرّاس المصدر القدامى (`Phase9_11`, `Phase9_15`, `Phase9_16`, `Phase9_17`)، وإضافة `Phase9_18Release0911Test.kt` (اختبارات ضغط `10,000` دورة وحرّاس الانكماش ودقة القطرة).
+
+---
+
+## المرحلة 9.17 — Shipped inside `v0.9.11-beta.1` (`versionCode = 20`)
 - **الحالة:** ✅ مكتملة ومُتحقق منها على `main` (Issue `#45` مغلقة) — **دون نشر إصدار جديد**
 - **CI:** Run `53039408019` ✅ (`Rust Core & Stress Tests` 2m40s + `Security & Policy Gates` 24s + `Android NDK + Compose Build, Lint & Stress Test` 3m47s)
 - **Commits:** `82aeee4`, `1398b24`, `b20e8ce`
