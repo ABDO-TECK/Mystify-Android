@@ -130,19 +130,22 @@ fun LiquidGlassSurface(
     material: GlassMaterialPreset = GlassMaterialPreset.THICK,
     isCapsule: Boolean = false,
     useBackdrop: Boolean = true,
+    explicitBackdrop: LiquidBackdropState? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val look = LocalMystifyLook.current
     val skin = LocalMystifySkin.current
+    val quality = LocalGlassQuality.current
     val radius = cornerRadius ?: look.panelRadius
     val density = LocalDensity.current
-    val backdrop = resolveActiveLiquidBackdrop()
+    val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop()
     val tier = remember { resolveGlassRenderTier(Build.VERSION.SDK_INT) }
+    val useHardwareShader = shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
     val canUseRealBackdrop = useBackdrop &&
         useShader &&
         backdrop != null &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        useHardwareShader
 
     if (skin == MystifySkin.LIQUID_GLASS) {
         val shape = remember(radius, isCapsule) { SquircleShape(radius, isCapsule = isCapsule) }
@@ -161,7 +164,10 @@ fun LiquidGlassSurface(
         val radiusPx = with(density) { radius.toPx() }
         val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.20f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
             .coerceIn(0.16f, 0.88f)
-        val shadowAlpha = if (material == GlassMaterialPreset.THICK || material == GlassMaterialPreset.REGULAR) {
+        val shadowAlpha = if (
+            quality == GlassQuality.HIGH &&
+            (material == GlassMaterialPreset.THICK || material == GlassMaterialPreset.REGULAR)
+        ) {
             material.shadow * (if (colors.isLight) 0.45f else 0.90f)
         } else {
             0f
@@ -185,6 +191,7 @@ fun LiquidGlassSurface(
                         Modifier
                     } else if (
                         useShader &&
+                        useHardwareShader &&
                         tier == GlassRenderTier.AGSL_SHADER &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     ) {

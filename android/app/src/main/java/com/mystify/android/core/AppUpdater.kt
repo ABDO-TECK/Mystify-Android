@@ -771,3 +771,61 @@ object AppUpdater {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
+
+/**
+ * Pure policies governing automatic update prompting on launch and one-time post-update
+ * "What's New" modal presentation.
+ */
+object UpdateExperiencePolicy {
+    fun shouldAutoPromptUpdate(offerTag: String, lastDismissedTag: String?): Boolean =
+        offerTag.trim().isNotEmpty() && offerTag.trim() != lastDismissedTag?.trim()
+
+    fun shouldShowWhatsNew(currentVersionCode: Int, lastSeenVersionCode: Int): Boolean =
+        currentVersionCode > 0 && currentVersionCode > lastSeenVersionCode
+}
+
+object UpdateExperiencePrefs {
+    private const val PREFS_NAME = "mystify_update_ux"
+    private const val KEY_DISMISSED_TAG = "last_dismissed_update_tag"
+    private const val KEY_SEEN_VERSION_CODE = "last_seen_version_code"
+    private const val KEY_PENDING_NOTES = "pending_installed_notes"
+    private const val KEY_PENDING_VERSION = "pending_installed_version"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getLastDismissedTag(context: Context): String? =
+        prefs(context).getString(KEY_DISMISSED_TAG, null)?.takeIf { it.isNotBlank() }
+
+    fun markDismissedTag(context: Context, tag: String) {
+        prefs(context).edit().putString(KEY_DISMISSED_TAG, tag.trim()).apply()
+    }
+
+    fun getLastSeenVersionCode(context: Context): Int =
+        prefs(context).getInt(KEY_SEEN_VERSION_CODE, 0)
+
+    fun markSeenVersionCode(context: Context, versionCode: Int) {
+        prefs(context).edit()
+            .putInt(KEY_SEEN_VERSION_CODE, versionCode)
+            .remove(KEY_PENDING_NOTES)
+            .remove(KEY_PENDING_VERSION)
+            .apply()
+    }
+
+    fun savePendingReleaseNotes(context: Context, version: String, notes: String) {
+        prefs(context).edit()
+            .putString(KEY_PENDING_VERSION, version.trim())
+            .putString(KEY_PENDING_NOTES, notes.trim().take(2000))
+            .apply()
+    }
+
+    fun getPendingReleaseNotes(context: Context, currentVersion: String): String? {
+        val savedVer = prefs(context).getString(KEY_PENDING_VERSION, null)?.trim()
+        val notes = prefs(context).getString(KEY_PENDING_NOTES, null)?.trim()
+        return if (!notes.isNullOrEmpty() && (savedVer.isNullOrEmpty() || savedVer == currentVersion.trim())) {
+            notes
+        } else {
+            null
+        }
+    }
+}

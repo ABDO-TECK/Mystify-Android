@@ -82,11 +82,12 @@ fun MystifyGlassButton(
     val density = LocalDensity.current
     val backdrop = resolveActiveLiquidBackdrop()
     val insideGlass = LocalInsideGlassSurface.current
+    val quality = LocalGlassQuality.current
     val useRealBackdrop = isGlass &&
         !insideGlass &&
         style in setOf(GlassButtonStyle.Glass, GlassButtonStyle.Clear, GlassButtonStyle.Tinted) &&
         backdrop != null &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
     var pressed by remember { mutableStateOf(false) }
     var glowPos by remember { mutableStateOf<Offset?>(null) }

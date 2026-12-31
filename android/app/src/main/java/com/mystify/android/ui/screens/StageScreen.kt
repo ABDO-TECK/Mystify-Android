@@ -30,8 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Piano
@@ -157,6 +160,8 @@ fun StageScreen(
     onEqChange: (EqSettings) -> Unit,
     onTransitionsChange: (TransitionsSettings) -> Unit,
     onSetSleepTimer: (SleepTimerMode) -> Unit,
+    onToggleCanvas: () -> Unit = {},
+    onExportTrack: () -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -498,6 +503,23 @@ fun StageScreen(
                                     size = 36.dp,
                                     iconSize = 18.dp,
                                     active = studioActive,
+                                    floatingGlass = true,
+                                )
+                                MystifyIconButton(
+                                    icon = if (canvasEnabled) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
+                                    contentDescription = stringResource(R.string.p910_toggle_video),
+                                    onClick = onToggleCanvas,
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
+                                    active = canvasEnabled,
+                                    floatingGlass = true,
+                                )
+                                MystifyIconButton(
+                                    icon = Icons.Rounded.Download,
+                                    contentDescription = stringResource(R.string.p7_export_audio),
+                                    onClick = onExportTrack,
+                                    size = 36.dp,
+                                    iconSize = 18.dp,
                                     floatingGlass = true,
                                 )
                                 MystifyIconButton(
@@ -885,6 +907,7 @@ fun StageScreen(
                             iconSize = 22.dp,
                             active = snapshot.shuffle,
                             isModeToggle = true,
+                            floatingGlass = true,
                             tint = colors.muted,
                         )
                         MystifyIconButton(
@@ -918,6 +941,7 @@ fun StageScreen(
                             iconSize = 22.dp,
                             active = repeatActive,
                             isModeToggle = true,
+                            floatingGlass = true,
                             tint = colors.muted,
                         )
                     }

@@ -85,7 +85,7 @@ import com.mystify.android.core.cycleSortOption
 import com.mystify.android.core.ShowPageData
 import com.mystify.android.core.TrackItem
 import com.mystify.android.core.computePlaylistStats
-import com.mystify.android.core.computeRemainingDownloadPercent
+import com.mystify.android.core.computeDownloadCompletedPercent
 import com.mystify.android.core.filterTracks
 import com.mystify.android.core.formatCompactCount
 import com.mystify.android.core.formatDurationMs
@@ -547,6 +547,7 @@ fun PlaylistDetailScreen(
             title = currentData.title,
             subtitle = "${baseTracks.size} · ${formatTotalDuration(currentData.totalMs)}",
             isDownloading = dlProgress.isActive,
+            isPaused = dlProgress.isPaused,
             isDownloaded = offlineDownloaded,
             hasPendingSync = hasPendingSync,
             downloadFraction = dlProgress.fraction,
@@ -572,6 +573,25 @@ fun PlaylistDetailScreen(
             onFindInList = { searchOpen = true },
             onOpenSort = { showSortDialog = true },
             onDownload = { onDownloadOffline(currentData) },
+            onPauseDownload = {
+                val uris = baseTracks.mapNotNull { it.uri.takeIf(String::isNotBlank) }
+                OfflineDownloadWorker.pause(
+                    context = context,
+                    playlistUri = currentData.uri,
+                    playlistTitle = currentData.title,
+                    trackUris = uris,
+                    done = dlProgress.done,
+                    total = dlProgress.total.takeIf { it > 0 } ?: uris.size,
+                )
+                notifyToast(context.getString(R.string.p910_download_paused_toast))
+            },
+            onResumeDownload = {
+                if (!OfflineDownloadWorker.resume(context, currentData.uri)) {
+                    onDownloadOffline(currentData)
+                } else {
+                    notifyToast(context.getString(R.string.p910_download_resumed_toast))
+                }
+            },
             onCancelDownload = {
                 OfflineDownloadWorker.cancel(context, currentData.uri)
                 notifyToast(context.getString(R.string.p91_download_canceled))
@@ -659,6 +679,7 @@ fun PlaylistDetailScreen(
                         ) {
                             DownloadProgressRing(
                                 isDownloading = dlProgress.isActive,
+                                isPaused = dlProgress.isPaused,
                                 isDownloaded = offlineDownloaded,
                                 hasPendingSync = hasPendingSync,
                                 progressFraction = dlProgress.fraction,
@@ -668,8 +689,23 @@ fun PlaylistDetailScreen(
                                 onClick = {
                                     when {
                                         dlProgress.isActive -> {
-                                            OfflineDownloadWorker.cancel(context, data.uri)
-                                            notifyToast(context.getString(R.string.p91_download_canceled))
+                                            val uris = baseTracks.mapNotNull { it.uri.takeIf(String::isNotBlank) }
+                                            OfflineDownloadWorker.pause(
+                                                context = context,
+                                                playlistUri = data.uri,
+                                                playlistTitle = data.title,
+                                                trackUris = uris,
+                                                done = dlProgress.done,
+                                                total = dlProgress.total.takeIf { it > 0 } ?: uris.size,
+                                            )
+                                            notifyToast(context.getString(R.string.p910_download_paused_toast))
+                                        }
+                                        dlProgress.isPaused -> {
+                                            if (!OfflineDownloadWorker.resume(context, data.uri)) {
+                                                onDownloadOffline(data)
+                                            } else {
+                                                notifyToast(context.getString(R.string.p910_download_resumed_toast))
+                                            }
                                         }
                                         offlineDownloaded && !hasPendingSync -> showRemoveDialog = true
                                         else -> onDownloadOffline(data)
@@ -694,44 +730,82 @@ fun PlaylistDetailScreen(
                                 onClick = { showMenu = true },
                                 size = 46.dp,
                                 iconSize = 22.dp,
+                                floatingGlass = true,
                             )
                         }
 
-                        // Live Download Progress Banner + Cancel Button
-                        AnimatedVisibility(visible = dlProgress.isActive) {
+                        // Live Download Progress Banner + Pause/Resume/Cancel
+                        AnimatedVisibility(visible = dlProgress.isActive || dlProgress.isPaused) {
                             LiquidGlassSurface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 12.dp),
                                 cornerRadius = 18.dp,
                                 padding = 12.dp,
-                                borderColor = colors.accent.copy(alpha = 0.4f),
+                                borderColor = (if (dlProgress.isPaused) colors.warning else colors.accent).copy(alpha = 0.4f),
                                 material = GlassMaterialPreset.REGULAR,
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        val remainingPct = computeRemainingDownloadPercent(
+                                        val completedPct = computeDownloadCompletedPercent(
                                             done = dlProgress.done,
                                             total = dlProgress.total,
                                             fraction = dlProgress.fraction,
                                         )
                                         Text(
-                                            text = if (dlProgress.total > 0) {
-                                                stringResource(
-                                                    R.string.p94_downloading_remaining_count,
+                                            text = when {
+                                                dlProgress.isPaused -> stringResource(
+                                                    R.string.p910_download_paused_count,
                                                     dlProgress.done,
                                                     dlProgress.total,
-                                                    remainingPct,
+                                                    completedPct,
                                                 )
-                                            } else {
-                                                stringResource(R.string.p91_downloading_preparing)
+                                                dlProgress.total > 0 -> stringResource(
+                                                    R.string.p910_downloading_count,
+                                                    dlProgress.done,
+                                                    dlProgress.total,
+                                                    completedPct,
+                                                )
+                                                else -> stringResource(R.string.p91_downloading_preparing)
                                             },
                                             style = MaterialTheme.typography.labelLarge,
                                             color = colors.text,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                if (dlProgress.isPaused) R.string.p910_resume_short else R.string.p910_pause_short
+                                            ),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (dlProgress.isPaused) colors.accent else colors.warning,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background((if (dlProgress.isPaused) colors.accent else colors.warning).copy(alpha = 0.16f))
+                                                .clickable {
+                                                    if (dlProgress.isPaused) {
+                                                        if (!OfflineDownloadWorker.resume(context, data.uri)) {
+                                                            onDownloadOffline(data)
+                                                        } else {
+                                                            notifyToast(context.getString(R.string.p910_download_resumed_toast))
+                                                        }
+                                                    } else {
+                                                        val uris = baseTracks.mapNotNull { it.uri.takeIf(String::isNotBlank) }
+                                                        OfflineDownloadWorker.pause(
+                                                            context = context,
+                                                            playlistUri = data.uri,
+                                                            playlistTitle = data.title,
+                                                            trackUris = uris,
+                                                            done = dlProgress.done,
+                                                            total = dlProgress.total.takeIf { it > 0 } ?: uris.size,
+                                                        )
+                                                        notifyToast(context.getString(R.string.p910_download_paused_toast))
+                                                    }
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                         Text(
                                             text = stringResource(R.string.cancel),
@@ -749,7 +823,7 @@ fun PlaylistDetailScreen(
                                     }
                                     LinearProgressIndicator(
                                         progress = { dlProgress.fraction },
-                                        color = colors.accent,
+                                        color = if (dlProgress.isPaused) colors.warning else colors.accent,
                                         trackColor = colors.tone(0.14f),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1303,6 +1377,7 @@ private fun PlayShuffleButtons(
         iconSize = 22.dp,
         active = isShuffleActive,
         isModeToggle = true,
+        floatingGlass = true,
     )
     MystifyPlayButton(
         playing = isPlaying,

@@ -49,10 +49,20 @@ enum class GlassQuality(val id: String) {
     LOW("low");
 
     companion object {
-        fun fromId(raw: String?): GlassQuality =
-            entries.firstOrNull { it.id == raw } ?: HIGH
+        fun fromId(raw: String?): GlassQuality = when (raw?.trim()?.lowercase()) {
+            "medium", "reduced" -> REDUCED
+            "low" -> LOW
+            else -> HIGH
+        }
     }
 }
+
+/**
+ * Skips hardware AGSL `RuntimeShader` / `RenderEffect` backdrop passes on Android < 13
+ * or when the user chooses Low glass strength for maximum smoothness on older devices.
+ */
+fun shouldUseHardwareGlassShader(sdkInt: Int, quality: GlassQuality): Boolean =
+    sdkInt >= Build.VERSION_CODES.TIRAMISU && quality != GlassQuality.LOW
 
 val LocalGlassQuality = compositionLocalOf { GlassQuality.HIGH }
 
@@ -520,8 +530,8 @@ fun resolveRealGlassConfig(
     val baseShadow = preset.shadow.coerceIn(0f, 0.4f)
     val (blurScale, innerScale, outerScale, dispScale, shadowScale) = when (quality) {
         GlassQuality.HIGH -> FloatArray(5) { 1f }
-        GlassQuality.REDUCED -> floatArrayOf(0.65f, 0.70f, 0.60f, 1f, 0f)
-        GlassQuality.LOW -> floatArrayOf(0.35f, 0.35f, 0f, 0f, 0f)
+        GlassQuality.REDUCED -> floatArrayOf(0.55f, 0.60f, 0.45f, 0.65f, 0f)
+        GlassQuality.LOW -> floatArrayOf(0f, 0f, 0f, 0f, 0f)
     }
     return RealGlassConfig(
         widthPx = w,
@@ -616,12 +626,13 @@ fun RealLiquidGlassBackdropLayer(
     explicitBackdrop: LiquidBackdropState? = null,
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val quality = LocalGlassQuality.current
+    if (!shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)) return
 
     val density = LocalDensity.current.density
-    val quality = LocalGlassQuality.current
     val shader = remember { RuntimeShader(REAL_LIQUID_GLASS_AGSL) }
     val effectCache = remember { GlassEffectCacheHolder() }
+    val coordsRef = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     val localOffset = remember { mutableStateOf(Offset.Zero) }
     val localSize = remember { mutableStateOf(IntSize.Zero) }
     val tintArgb = tintColor.toArgb()
@@ -629,6 +640,7 @@ fun RealLiquidGlassBackdropLayer(
     Box(
         modifier = modifier
             .onGloballyPositioned { coords ->
+                coordsRef.value = coords
                 val pos = coords.positionInWindow()
                 val prev = localOffset.value
                 if (kotlin.math.abs(pos.x - prev.x) > 0.5f || kotlin.math.abs(pos.y - prev.y) > 0.5f) {
@@ -710,9 +722,9 @@ fun RealLiquidGlassBackdropLayer(
             }
             .drawWithContent {
                 if (backdrop.isReady) {
-                    val curOffset = localOffset.value
-                    val dx = backdrop.rootOffset.x - curOffset.x
-                    val dy = backdrop.rootOffset.y - curOffset.y
+                    val livePos = coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: localOffset.value
+                    val dx = backdrop.rootOffset.x - livePos.x
+                    val dy = backdrop.rootOffset.y - livePos.y
                     translate(left = dx, top = dy) {
                         drawLayer(backdrop.layer)
                     }

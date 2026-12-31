@@ -54,7 +54,9 @@ import com.mystify.android.R
 import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.HomePageData
 import com.mystify.android.core.HomeSection
+import com.mystify.android.core.LocalIsOnline
 import com.mystify.android.core.MystifyNative
+import com.mystify.android.core.OfflinePlaylistSummary
 import com.mystify.android.ui.components.AppRoute
 import com.mystify.android.ui.components.CatalogCardTile
 import com.mystify.android.ui.components.GlassButtonStyle
@@ -109,15 +111,25 @@ fun HomeScreen(
     onOpenRoute: (AppRoute) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val isOnline = LocalIsOnline.current
     val scope = rememberCoroutineScope()
 
     var selectedFacet by remember { mutableStateOf("") }
     var homeData by remember { mutableStateOf<HomePageData?>(null) }
+    var offlinePlaylists by remember { mutableStateOf<List<OfflinePlaylistSummary>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var wasOffline by remember { mutableStateOf(!isOnline) }
 
     fun load(facet: String, allowCache: Boolean) {
         scope.launch {
+            if (!isOnline) {
+                val dl = MystifyNative.listOfflineDownloads()
+                offlinePlaylists = if (dl.ok) dl.playlists.filter { it.isComplete || it.pinnedTracks > 0 } else emptyList()
+                loading = false
+                error = null
+                return@launch
+            }
             if (allowCache) {
                 val cached = MystifyNative.loadHome(facet = facet, useCache = true)
                 if (cached.ok) {
@@ -136,12 +148,21 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(selectedFacet, sessionReady) {
+    LaunchedEffect(isOnline, selectedFacet, sessionReady) {
+        if (!isOnline) {
+            wasOffline = true
+            val dl = MystifyNative.listOfflineDownloads()
+            offlinePlaylists = if (dl.ok) dl.playlists.filter { it.isComplete || it.pinnedTracks > 0 } else emptyList()
+            loading = false
+            return@LaunchedEffect
+        }
+        val reconnected = wasOffline
+        wasOffline = false
         if (!sessionReady) {
             loading = true
             return@LaunchedEffect
         }
-        load(selectedFacet, allowCache = true)
+        load(selectedFacet, allowCache = !reconnected)
     }
 
     val data = homeData
@@ -231,7 +252,71 @@ fun HomeScreen(
             }
         }
 
-        if ((!sessionReady || loading) && data == null) {
+        if (!isOnline) {
+            item(key = "home_offline_mode_banner") {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    padding = 18.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.p910_offline_mode_title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                        )
+                        Text(
+                            text = stringResource(R.string.p910_offline_mode_desc),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.muted,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MystifyGlassButton(
+                                label = stringResource(R.string.p7_downloads),
+                                onClick = { onOpenRoute(AppRoute.Downloads) },
+                                style = GlassButtonStyle.Prominent,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MystifyGlassButton(
+                                label = stringResource(R.string.p7_local_files),
+                                onClick = { onOpenRoute(AppRoute.LocalFiles) },
+                                style = GlassButtonStyle.Glass,
+                                minHeight = 40.dp,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+            if (offlinePlaylists.isNotEmpty()) {
+                item(key = "home_offline_playlists") {
+                    val cards = offlinePlaylists.map { pl ->
+                        CatalogCard(
+                            uri = pl.uri,
+                            kind = if (pl.uri.startsWith("spotify:album:")) "album" else "playlist",
+                            title = pl.title,
+                            subtitle = "${pl.pinnedTracks}/${pl.totalTracks} tracks",
+                            artUrl = pl.artUrl,
+                            color = pl.color,
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = stringResource(R.string.p910_playable_offline),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.text,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                        QuickAccessGrid(cards = cards, onOpenCard = onOpenCard)
+                    }
+                }
+            }
+        } else if ((!sessionReady || loading) && data == null) {
             item(key = "home_glass_skeleton") {
                 HomeGlassSkeleton()
             }

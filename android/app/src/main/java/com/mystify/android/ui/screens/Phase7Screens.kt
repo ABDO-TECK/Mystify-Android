@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Refresh
@@ -57,6 +58,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.mystify.android.core.computeDownloadCompletedPercent
 import com.mystify.android.ui.components.DiscoverDeckGlassSkeleton
 import com.mystify.android.ui.components.FriendsGlassSkeleton
 import com.mystify.android.ui.components.MediaListGlassSkeleton
@@ -277,8 +279,16 @@ fun OfflineDownloadsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(pl.title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val statusText = when {
+                                    dlProgress.isPaused ->
+                                        stringResource(
+                                            R.string.p910_download_paused_percent,
+                                            computeDownloadCompletedPercent(dlProgress.done, dlProgress.total, dlProgress.fraction),
+                                        )
                                     dlProgress.isActive && dlProgress.total > 0 ->
-                                        stringResource(R.string.p91_downloading_progress, dlProgress.done, dlProgress.total)
+                                        stringResource(
+                                            R.string.p910_downloading_percent,
+                                            computeDownloadCompletedPercent(dlProgress.done, dlProgress.total, dlProgress.fraction),
+                                        )
                                     dlProgress.isActive ->
                                         stringResource(R.string.p91_downloading_preparing)
                                     else ->
@@ -288,6 +298,7 @@ fun OfflineDownloadsScreen(
                                     statusText,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = when {
+                                        dlProgress.isPaused -> colors.warning
                                         dlProgress.isActive -> colors.accent
                                         pl.isComplete -> colors.success
                                         else -> colors.muted
@@ -295,6 +306,35 @@ fun OfflineDownloadsScreen(
                                 )
                             }
                             if (dlProgress.isActive) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.warning.copy(alpha = 0.22f))
+                                        .clickable {
+                                            scope.launch {
+                                                val saved = MystifyNative.saveOfflinePlaylist(pl.uri)
+                                                val uris = if (saved.ok) saved.downloadUris else emptyList()
+                                                OfflineDownloadWorker.pause(
+                                                    context = context,
+                                                    playlistUri = pl.uri,
+                                                    playlistTitle = pl.title,
+                                                    trackUris = uris,
+                                                    done = dlProgress.done,
+                                                    total = dlProgress.total,
+                                                )
+                                                onShowMessage(context.getString(R.string.p910_download_paused_toast))
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Pause,
+                                        contentDescription = stringResource(R.string.p910_pause_download),
+                                        tint = colors.warning,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
@@ -310,6 +350,33 @@ fun OfflineDownloadsScreen(
                                         Icons.Rounded.Cancel,
                                         contentDescription = stringResource(R.string.p91_cancel_download),
                                         tint = colors.danger,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            } else if (dlProgress.isPaused) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accent.copy(alpha = 0.24f))
+                                        .clickable {
+                                            val resumed = OfflineDownloadWorker.resume(context, pl.uri)
+                                            if (!resumed) {
+                                                scope.launch {
+                                                    val saved = MystifyNative.saveOfflinePlaylist(pl.uri)
+                                                    if (saved.ok && saved.downloadUris.isNotEmpty()) {
+                                                        OfflineDownloadWorker.enqueue(context, saved.uri, saved.title, saved.downloadUris)
+                                                    }
+                                                }
+                                            }
+                                            onShowMessage(context.getString(R.string.p910_download_resumed_toast))
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.PlayArrow,
+                                        contentDescription = stringResource(R.string.p910_resume_download),
+                                        tint = colors.accent,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -350,10 +417,10 @@ fun OfflineDownloadsScreen(
                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = colors.danger, modifier = Modifier.size(18.dp))
                             }
                         }
-                        if (dlProgress.isActive) {
+                        if (dlProgress.isActive || dlProgress.isPaused) {
                             LinearProgressIndicator(
                                 progress = { if (dlProgress.total > 0) dlProgress.fraction else 0f },
-                                color = colors.accent,
+                                color = if (dlProgress.isPaused) colors.warning else colors.accent,
                                 trackColor = colors.tone(0.14f),
                                 modifier = Modifier
                                     .fillMaxWidth()

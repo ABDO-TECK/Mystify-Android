@@ -57,6 +57,7 @@ import com.mystify.android.R
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.LibraryItemData
 import com.mystify.android.core.LibraryPageData
+import com.mystify.android.core.LocalIsOnline
 import com.mystify.android.ui.theme.LocalMystifyColors
 
 import androidx.compose.foundation.layout.aspectRatio
@@ -90,34 +91,47 @@ fun LibraryScreen(
     onOpenLikedSongs: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val isOnline = LocalIsOnline.current
     var filter by remember { mutableStateOf(LibraryFilter.ALL) }
     var gridMode by remember(initialGridMode) { mutableStateOf(initialGridMode) }
     var downloadedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var wasOffline by remember { mutableStateOf(!isOnline) }
 
-    LaunchedEffect(library) {
+    LaunchedEffect(library, isOnline) {
         val dl = MystifyNative.listOfflineDownloads()
         if (dl.ok) {
-            downloadedUris = dl.playlists.filter { it.isComplete }.map { it.uri }.toSet()
+            downloadedUris = dl.playlists.filter { it.isComplete || it.pinnedTracks > 0 }.map { it.uri }.toSet()
+        }
+        if (!isOnline) {
+            wasOffline = true
+        } else if (wasOffline) {
+            wasOffline = false
+            onRefresh()
         }
     }
 
-    val filteredItems = remember(library, filter, downloadedUris) {
+    val filteredItems = remember(library, filter, downloadedUris, isOnline) {
         val raw = library?.items.orEmpty()
+        val offlineScoped = if (isOnline) raw else raw.filter { it.uri in downloadedUris }
         when (filter) {
-            LibraryFilter.ALL -> raw
-            LibraryFilter.PLAYLISTS -> raw.filter { it.kind == "playlist" || it.kind == "liked_songs" }
-            LibraryFilter.ARTISTS -> raw.filter { it.kind == "artist" }
-            LibraryFilter.ALBUMS -> raw.filter { it.kind == "album" }
-            LibraryFilter.SHOWS -> raw.filter { it.kind == "show" || it.kind == "audiobook" }
-            LibraryFilter.DOWNLOADED -> raw.filter { it.uri in downloadedUris }
+            LibraryFilter.ALL -> offlineScoped
+            LibraryFilter.PLAYLISTS -> offlineScoped.filter { it.kind == "playlist" || it.kind == "liked_songs" }
+            LibraryFilter.ARTISTS -> offlineScoped.filter { it.kind == "artist" }
+            LibraryFilter.ALBUMS -> offlineScoped.filter { it.kind == "album" }
+            LibraryFilter.SHOWS -> offlineScoped.filter { it.kind == "show" || it.kind == "audiobook" }
+            LibraryFilter.DOWNLOADED -> offlineScoped.filter { it.uri in downloadedUris }
         }
     }
 
     val hasLikedEntry = filteredItems.any { it.kind == "liked_songs" || it.uri == COLLECTION_TRACKS_URI }
     val showQuickLiked = !hasLikedEntry && (
-        filter == LibraryFilter.ALL ||
-            filter == LibraryFilter.PLAYLISTS ||
-            (filter == LibraryFilter.DOWNLOADED && COLLECTION_TRACKS_URI in downloadedUris)
+        if (!isOnline) {
+            COLLECTION_TRACKS_URI in downloadedUris
+        } else {
+            filter == LibraryFilter.ALL ||
+                filter == LibraryFilter.PLAYLISTS ||
+                (filter == LibraryFilter.DOWNLOADED && COLLECTION_TRACKS_URI in downloadedUris)
+        }
         )
 
     Column(modifier = Modifier.fillMaxSize()) {

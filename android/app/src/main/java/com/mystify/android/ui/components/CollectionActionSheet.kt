@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -45,7 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mystify.android.R
-import com.mystify.android.core.computeRemainingDownloadPercent
+import com.mystify.android.core.computeDownloadCompletedPercent
 import com.mystify.android.ui.theme.LocalMystifyColors
 
 /**
@@ -57,6 +58,7 @@ fun CollectionActionSheet(
     title: String,
     subtitle: String,
     isDownloading: Boolean,
+    isPaused: Boolean = false,
     isDownloaded: Boolean,
     hasPendingSync: Boolean,
     downloadFraction: Float = 0f,
@@ -73,6 +75,8 @@ fun CollectionActionSheet(
     onFindInList: () -> Unit,
     onOpenSort: () -> Unit,
     onDownload: () -> Unit,
+    onPauseDownload: () -> Unit = {},
+    onResumeDownload: () -> Unit = {},
     onCancelDownload: () -> Unit,
     onSyncDownload: () -> Unit,
     onRemoveDownload: () -> Unit,
@@ -120,8 +124,8 @@ fun CollectionActionSheet(
             HorizontalDivider(color = colors.tone(0.10f), modifier = Modifier.padding(vertical = 6.dp))
 
             when {
-                isDownloading -> {
-                    val remainingPct = computeRemainingDownloadPercent(
+                isDownloading || isPaused -> {
+                    val completedPct = computeDownloadCompletedPercent(
                         done = downloadDone,
                         total = downloadTotal,
                         fraction = downloadFraction,
@@ -138,13 +142,13 @@ fun CollectionActionSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (downloadTotal > 0) {
-                                    stringResource(R.string.p94_downloading_remaining, remainingPct)
-                                } else {
-                                    stringResource(R.string.p91_downloading_preparing)
+                                text = when {
+                                    isPaused -> stringResource(R.string.p910_download_paused_percent, completedPct)
+                                    downloadTotal > 0 -> stringResource(R.string.p910_downloading_percent, completedPct)
+                                    else -> stringResource(R.string.p91_downloading_preparing)
                                 },
                                 style = MaterialTheme.typography.labelLarge,
-                                color = colors.accent,
+                                color = if (isPaused) colors.warning else colors.accent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -159,13 +163,22 @@ fun CollectionActionSheet(
                         }
                         LinearProgressIndicator(
                             progress = { downloadFraction.coerceIn(0f, 1f) },
-                            color = colors.accent,
+                            color = if (isPaused) colors.warning else colors.accent,
                             trackColor = colors.tone(0.16f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(4.dp)
                                 .clip(CircleShape),
                         )
+                    }
+                    if (isPaused) {
+                        SheetRow(Icons.Rounded.PlayArrow, stringResource(R.string.p910_resume_download), colors.accent) {
+                            onDismiss(); onResumeDownload()
+                        }
+                    } else {
+                        SheetRow(Icons.Rounded.Pause, stringResource(R.string.p910_pause_download), colors.warning) {
+                            onDismiss(); onPauseDownload()
+                        }
                     }
                     SheetRow(Icons.Rounded.Close, stringResource(R.string.p91_cancel_download), colors.danger) {
                         onDismiss(); onCancelDownload()

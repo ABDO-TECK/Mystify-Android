@@ -171,7 +171,8 @@ fun MystifyBottomBar(
     val density = LocalDensity.current
     val backdrop = LocalLiquidBackdrop.current
     val barSurfaceBackdrop = rememberLiquidBackdropState()
-    val useRealBackdrop = isGlass && backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val quality = LocalGlassQuality.current
+    val useRealBackdrop = isGlass && backdrop != null && shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
     // Draggable liquid BLOB state mirroring `vendor/rust-glass/src/widgets/tab_bar.rs`.
     var held by remember { mutableStateOf(false) }

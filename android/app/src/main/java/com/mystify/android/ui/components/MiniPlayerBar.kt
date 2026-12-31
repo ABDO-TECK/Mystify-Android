@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ fun MiniPlayerBar(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     coverShapeStyle: CoverShapeStyle = CoverShapeStyle.ROUNDED,
+    onPrevious: () -> Unit = {},
 ) {
     val track = snapshot.nowPlaying ?: return
     val colors = LocalMystifyColors.current
@@ -78,7 +80,8 @@ fun MiniPlayerBar(
     }
 
     val backdrop = LocalLiquidBackdrop.current
-    val useRealBackdrop = isGlass && backdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val quality = LocalGlassQuality.current
+    val useRealBackdrop = isGlass && backdrop != null && shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
     val containerModifier = if (isGlass) {
         val base = modifier
@@ -247,44 +250,77 @@ fun MiniPlayerBar(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.playBg)
-                        .liquidPressFeedback(onClick = onTogglePlay),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.padding(end = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (snapshot.audioLoading) {
-                        CircularProgressIndicator(
-                            color = colors.playColor,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    } else {
-                        ContextualIconSwap(
-                            icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
-                            tint = colors.playColor,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
+                    MystifyIconButton(
+                        icon = Icons.Rounded.SkipPrevious,
+                        contentDescription = stringResource(R.string.action_previous),
+                        onClick = onPrevious,
+                        size = 34.dp,
+                        iconSize = 19.dp,
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .padding(end = 12.dp)
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.tone(0.10f))
-                        .liquidPressFeedback(onClick = onNext),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(colors.playBg, if (isGlass) colors.playBg.copy(alpha = 0.88f) else colors.playBg)
+                                ),
+                                CircleShape,
+                            )
+                            .then(
+                                if (isGlass) {
+                                    Modifier.border(
+                                        1.dp,
+                                        Brush.linearGradient(
+                                            listOf(Color.White.copy(alpha = 0.70f), colors.accent.copy(alpha = 0.35f))
+                                        ),
+                                        CircleShape,
+                                    )
+                                } else Modifier
+                            )
+                            .liquidPressFeedback(onClick = onTogglePlay),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isGlass) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color.White.copy(alpha = 0.32f), Color.Transparent)
+                                        ),
+                                        CircleShape,
+                                    ),
+                            )
+                        }
+                        if (snapshot.audioLoading) {
+                            CircularProgressIndicator(
+                                color = colors.playColor,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            ContextualIconSwap(
+                                icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
+                                tint = colors.playColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+
+                    MystifyIconButton(
+                        icon = Icons.Rounded.SkipNext,
                         contentDescription = stringResource(R.string.action_next),
-                        tint = colors.text,
-                        modifier = Modifier.size(20.dp),
+                        onClick = onNext,
+                        size = 34.dp,
+                        iconSize = 19.dp,
                     )
                 }
             }

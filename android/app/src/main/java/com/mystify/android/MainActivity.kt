@@ -54,6 +54,11 @@ import androidx.core.content.FileProvider
 import com.mystify.android.core.AppUpdater
 import com.mystify.android.core.AudioQualityOption
 import com.mystify.android.core.AuthProfileCache
+import com.mystify.android.core.LocalExportManager
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.NetworkMonitor
+import com.mystify.android.core.UpdateExperiencePolicy
+import com.mystify.android.core.UpdateExperiencePrefs
 import com.mystify.android.core.PlaybackStateStore
 import com.mystify.android.core.UpdateOffer
 import com.mystify.android.core.UpdateProgress
@@ -99,7 +104,9 @@ import com.mystify.android.ui.components.CreatePlaylistDialog
 import com.mystify.android.ui.components.ExpandedNowPlayingPane
 import com.mystify.android.ui.components.LiquidGlassToastOverlay
 import com.mystify.android.ui.components.LiquidGlassUpdateSheet
+import com.mystify.android.ui.components.LiquidGlassWhatsNewModal
 import com.mystify.android.ui.components.LiquidOverlayLayer
+import com.mystify.android.ui.components.defaultWhatsNewHighlights
 import com.mystify.android.ui.components.LocalBackgroundBackdrop
 import com.mystify.android.ui.components.LocalInsideContentBackdrop
 import com.mystify.android.ui.components.LocalLiquidBackdrop
@@ -281,6 +288,20 @@ class MainActivity : ComponentActivity() {
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
             var updateOffer by remember { mutableStateOf<UpdateOffer?>(null) }
             var showUpdateSheet by remember { mutableStateOf(false) }
+            var showWhatsNewModal by remember {
+                mutableStateOf(
+                    UpdateExperiencePolicy.shouldShowWhatsNew(
+                        currentVersionCode = BuildConfig.VERSION_CODE,
+                        lastSeenVersionCode = UpdateExperiencePrefs.getLastSeenVersionCode(applicationContext),
+                    )
+                )
+            }
+            val networkMonitor = remember { NetworkMonitor(applicationContext) }
+            val isOnline by networkMonitor.isOnline.collectAsState()
+            var prevOnline by remember { mutableStateOf(isOnline) }
+            androidx.compose.runtime.DisposableEffect(networkMonitor) {
+                onDispose { networkMonitor.close() }
+            }
             var updateChecking by remember { mutableStateOf(false) }
             var updateDownloading by remember { mutableStateOf(false) }
             var updateProgress by remember { mutableStateOf<UpdateProgress?>(null) }
@@ -839,13 +860,32 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Quiet Beta-only update check shortly after sign-in (never auto-downloads).
-            LaunchedEffect(signedInProfile != null) {
-                if (signedInProfile == null) return@LaunchedEffect
-                delay(2500L)
+            // Instant auto-reconnect when internet comes back online.
+            LaunchedEffect(isOnline) {
+                val reconnected = !prevOnline && isOnline
+                prevOnline = isOnline
+                if (reconnected) {
+                    if (signedInProfile != null && !sessionReady) {
+                        restoreAccount()
+                    } else if (sessionReady) {
+                        loadLibrary(allowCache = false)
+                    }
+                }
+            }
+
+            // Instant Beta-only update check on launch (auto-opens sheet once per new version).
+            LaunchedEffect(isOnline) {
+                if (!isOnline) return@LaunchedEffect
                 val res = AppUpdater.checkForBetaUpdate(applicationContext)
                 if (res.ok && res.offer != null) {
                     updateOffer = res.offer
+                    if (UpdateExperiencePolicy.shouldAutoPromptUpdate(
+                            offerTag = res.offer.tag,
+                            lastDismissedTag = UpdateExperiencePrefs.getLastDismissedTag(applicationContext),
+                        )
+                    ) {
+                        showUpdateSheet = true
+                    }
                 }
             }
 
@@ -923,6 +963,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 CompositionLocalProvider(
                     LocalGlassQuality provides glassQuality,
+                    LocalIsOnline provides isOnline,
                     LocalLiquidOverlayHost provides rootOverlayHost,
                     LocalLiquidToastHost provides rootToastHost,
                 ) {
@@ -1409,6 +1450,7 @@ class MainActivity : ComponentActivity() {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
                                         onOpenStage = { stageOpen = true },
+                                        onPrevious = { dispatchPlayerCommand("previous", 0L) },
                                         onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
                                         onNext = { dispatchPlayerCommand("next", 0L) },
                                         coverShapeStyle = coverShapeStyle,
@@ -1487,13 +1529,36 @@ class MainActivity : ComponentActivity() {
                                     showToast(getString(R.string.p9_install_perm_needed))
                                     AppUpdater.openInstallPermissionSettings(this@MainActivity)
                                 } else {
+                                    updateOffer?.let { off ->
+                                        UpdateExperiencePrefs.savePendingReleaseNotes(
+                                            applicationContext,
+                                            off.version,
+                                            off.releaseNotes,
+                                        )
+                                    }
                                     AppUpdater.launchApkInstaller(this@MainActivity, apk)
                                         .onFailure { err -> updateError = err.message ?: "Install failed" }
                                 }
                             },
                             onDismiss = {
+                                updateOffer?.let { off ->
+                                    UpdateExperiencePrefs.markDismissedTag(applicationContext, off.tag)
+                                }
                                 showUpdateSheet = false
                                 updateError = null
+                            },
+                        )
+                    } else if (showWhatsNewModal) {
+                        LiquidGlassWhatsNewModal(
+                            versionName = BuildConfig.VERSION_NAME,
+                            highlights = defaultWhatsNewHighlights(BuildConfig.VERSION_NAME),
+                            customNotes = UpdateExperiencePrefs.getPendingReleaseNotes(
+                                applicationContext,
+                                BuildConfig.VERSION_NAME,
+                            ),
+                            onDismiss = {
+                                UpdateExperiencePrefs.markSeenVersionCode(applicationContext, BuildConfig.VERSION_CODE)
+                                showWhatsNewModal = false
                             },
                         )
                     }
@@ -1536,17 +1601,10 @@ class MainActivity : ComponentActivity() {
                             onExportTrack = if (t.uri.startsWith("spotify:track:")) {
                                 {
                                     scope.launch {
-                                        val exportDir = File(applicationContext.cacheDir, "exports").apply { mkdirs() }
-                                        val res = MystifyNative.exportTrack(t.uri, exportDir.absolutePath)
-                                        if (res.ok && res.path.isNotEmpty()) {
-                                            val f = File(res.path)
-                                            val uri = FileProvider.getUriForFile(
-                                                applicationContext,
-                                                "${applicationContext.packageName}.fileprovider",
-                                                f,
-                                            )
-                                            val mime = if (f.extension.equals("flac", true)) "audio/flac" else "audio/ogg"
-                                            StatsCardRenderer.shareFileUri(this@MainActivity, uri, mime, getString(R.string.p7_export_audio))
+                                        showToast(getString(R.string.p910_saving_audio))
+                                        val res = LocalExportManager.exportTrackToPermanentFolder(applicationContext, t)
+                                        if (res.ok) {
+                                            showToast(getString(R.string.p910_saved_to_folder, res.folderLabel))
                                         } else {
                                             showToast(getString(R.string.toast_action_failed, res.error ?: ""))
                                         }
@@ -1690,6 +1748,25 @@ class MainActivity : ComponentActivity() {
                             onEqChange = { updated -> applyAndPersistEq(updated) },
                             onTransitionsChange = { updated -> applyAndPersistTransitions(updated) },
                             onSetSleepTimer = { mode -> sleepTimer = mode },
+                            onToggleCanvas = {
+                                val next = !canvasEnabled
+                                canvasEnabled = next
+                                prefs.edit().putBoolean("canvas_enabled", next).apply()
+                            },
+                            onExportTrack = {
+                                val current = snapshot.nowPlaying ?: return@StageScreen
+                                if (current.uri.startsWith("spotify:track:")) {
+                                    scope.launch {
+                                        showToast(getString(R.string.p910_saving_audio))
+                                        val res = LocalExportManager.exportTrackToPermanentFolder(applicationContext, current)
+                                        if (res.ok) {
+                                            showToast(getString(R.string.p910_saved_to_folder, res.folderLabel))
+                                        } else {
+                                            showToast(getString(R.string.toast_action_failed, res.error ?: ""))
+                                        }
+                                    }
+                                }
+                            },
                         )
                         }
                     }

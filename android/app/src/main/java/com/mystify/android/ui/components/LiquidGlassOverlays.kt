@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +68,7 @@ import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -152,9 +155,15 @@ fun LiquidOverlayLayer(
 ) {
     if (state.entries.isEmpty()) return
     Box(modifier = modifier.fillMaxSize()) {
-        state.entries.forEach { entry ->
-            androidx.compose.runtime.key(entry.key) {
-                entry.contentState.value.invoke()
+        // Always refract the LIVE full scene pixels beneath sheets/modals (never empty background).
+        CompositionLocalProvider(
+            LocalInsideContentBackdrop provides false,
+            LocalInsideGlassSurface provides false,
+        ) {
+            state.entries.forEach { entry ->
+                androidx.compose.runtime.key(entry.key) {
+                    entry.contentState.value.invoke()
+                }
             }
         }
     }
@@ -182,15 +191,29 @@ fun LiquidGlassModal(
         key = overlayKey,
         onDismiss = { if (dismissible) onDismissRequest() },
     ) {
+        val sceneBackdrop = LocalLiquidBackdrop.current
+        val scope = rememberCoroutineScope()
         var visible by remember { mutableStateOf(false) }
+        var isDismissing by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { visible = true }
+
+        fun triggerAnimatedDismiss() {
+            if (!dismissible || isDismissing) return
+            isDismissing = true
+            visible = false
+            scope.launch {
+                delay(180L)
+                onDismissRequest()
+            }
+        }
+
         val scrimAlpha by animateFloatAsState(
             targetValue = if (visible) (if (isGlass) 0.42f else 0.56f) else 0f,
-            animationSpec = tween(160),
+            animationSpec = tween(180),
             label = "modalScrimAlpha",
         )
 
-        BackHandler(enabled = dismissible) { onDismissRequest() }
+        BackHandler(enabled = dismissible) { triggerAnimatedDismiss() }
 
         Box(
             modifier = Modifier
@@ -200,7 +223,7 @@ fun LiquidGlassModal(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) {
-                    if (dismissible) onDismissRequest()
+                    triggerAnimatedDismiss()
                 }
                 .safeDrawingPadding()
                 .imePadding()
@@ -210,7 +233,7 @@ fun LiquidGlassModal(
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn(tween(170)) + scaleIn(initialScale = 1.06f, animationSpec = MystifySprings.bouncy()),
-                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+                exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150)),
             ) {
                 LiquidGlassSurface(
                     modifier = modifier
@@ -223,8 +246,9 @@ fun LiquidGlassModal(
                         ),
                     cornerRadius = if (isGlass) 30.dp else 14.dp,
                     padding = 20.dp,
-                    material = GlassMaterialPreset.THICK,
+                    material = GlassMaterialPreset.REGULAR,
                     useBackdrop = true,
+                    explicitBackdrop = sceneBackdrop,
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -267,9 +291,22 @@ fun LiquidGlassSheet(
         key = overlayKey,
         onDismiss = { if (dismissible) onDismissRequest() },
     ) {
+        val sceneBackdrop = LocalLiquidBackdrop.current
+        val scope = rememberCoroutineScope()
         var visible by remember { mutableStateOf(false) }
+        var isDismissing by remember { mutableStateOf(false) }
         var dragOffsetPx by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(Unit) { visible = true }
+
+        fun triggerAnimatedDismiss() {
+            if (!dismissible || isDismissing) return
+            isDismissing = true
+            visible = false
+            scope.launch {
+                delay(220L)
+                onDismissRequest()
+            }
+        }
 
         val animDragY by animateFloatAsState(
             targetValue = dragOffsetPx,
@@ -278,13 +315,13 @@ fun LiquidGlassSheet(
         )
         val scrimAlpha by animateFloatAsState(
             targetValue = if (visible) (if (isGlass) 0.36f else 0.52f) else 0f,
-            animationSpec = tween(160),
+            animationSpec = tween(200),
             label = "sheetScrimAlpha",
         )
         val dismissThresholdPx = with(density) { 120.dp.toPx() }
         val pullLimitPx = with(density) { 26.dp.toPx() }
 
-        BackHandler(enabled = dismissible) { onDismissRequest() }
+        BackHandler(enabled = dismissible) { triggerAnimatedDismiss() }
 
         Box(
             modifier = Modifier
@@ -294,7 +331,7 @@ fun LiquidGlassSheet(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) {
-                    if (dismissible) onDismissRequest()
+                    triggerAnimatedDismiss()
                 }
                 .safeDrawingPadding()
                 .imePadding()
@@ -303,8 +340,8 @@ fun LiquidGlassSheet(
         ) {
             AnimatedVisibility(
                 visible = visible,
-                enter = slideInVertically(initialOffsetY = { it / 2 + 120 }, animationSpec = MystifySprings.smooth()) + fadeIn(tween(140)),
-                exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(150)) + fadeOut(tween(120)),
+                enter = slideInVertically(initialOffsetY = { it }, animationSpec = MystifySprings.smooth()) + fadeIn(tween(170)),
+                exit = slideOutVertically(targetOffsetY = { it + 80 }, animationSpec = tween(210)) + fadeOut(tween(170)),
             ) {
                 LiquidGlassSurface(
                     modifier = modifier
@@ -319,8 +356,9 @@ fun LiquidGlassSheet(
                         ),
                     cornerRadius = if (isGlass) 34.dp else 16.dp,
                     padding = 0.dp,
-                    material = GlassMaterialPreset.THICK,
+                    material = GlassMaterialPreset.REGULAR,
                     useBackdrop = true,
+                    explicitBackdrop = sceneBackdrop,
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Swipeable grab handle area
@@ -332,7 +370,7 @@ fun LiquidGlassSheet(
                                     detectVerticalDragGestures(
                                         onDragEnd = {
                                             if (dragOffsetPx > dismissThresholdPx) {
-                                                onDismissRequest()
+                                                triggerAnimatedDismiss()
                                             }
                                             dragOffsetPx = 0f
                                         },

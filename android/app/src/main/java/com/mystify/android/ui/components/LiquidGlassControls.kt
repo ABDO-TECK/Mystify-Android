@@ -53,7 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.mystify.android.core.computeRemainingDownloadPercent
+import com.mystify.android.core.computeDownloadCompletedPercent
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -769,11 +769,12 @@ fun LiquidGlassTextField(
     val insideGlass = LocalInsideGlassSurface.current
     val density = LocalDensity.current
     val backdrop = resolveActiveLiquidBackdrop()
+    val quality = LocalGlassQuality.current
     val canRefract = isGlass &&
         !insideGlass &&
         singleLine &&
         backdrop != null &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
     val shape = remember(isGlass, singleLine) {
         when {
@@ -929,6 +930,7 @@ fun MystifyIconButton(
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val insideGlass = LocalInsideGlassSurface.current
+    val quality = LocalGlassQuality.current
     val density = LocalDensity.current
     val backdrop = resolveActiveLiquidBackdrop()
     val useRealBackdrop = floatingGlass &&
@@ -936,7 +938,7 @@ fun MystifyIconButton(
         !insideGlass &&
         !prominent &&
         backdrop != null &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
     val shape = remember(isGlass) { if (isGlass) SquircleShape(999.dp, isCapsule = true) else CircleShape }
     val resolvedTint = when {
@@ -948,38 +950,60 @@ fun MystifyIconButton(
 
     val bgBrush = when {
         prominent -> Brush.verticalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0.88f)))
-        isModeToggle && active -> Brush.verticalGradient(
-            listOf(colors.accent.copy(alpha = 0.34f), colors.accent.copy(alpha = 0.16f))
+        active -> Brush.verticalGradient(
+            listOf(
+                colors.accent.copy(alpha = 0.40f),
+                colors.accent.copy(alpha = 0.18f),
+            )
+        )
+        isModeToggle && isGlass -> Brush.verticalGradient(
+            listOf(colors.tone(0.16f), colors.tone(0.06f))
         )
         isModeToggle -> Brush.verticalGradient(
             listOf(colors.tone(0.08f), colors.tone(0.04f))
         )
-        active && !floatingGlass -> Brush.verticalGradient(
-            listOf(colors.accent.copy(alpha = 0.24f), colors.accent.copy(alpha = 0.14f))
-        )
-        active -> Brush.verticalGradient(
-            listOf(colors.accent.copy(alpha = 0.30f), colors.accent.copy(alpha = 0.18f))
-        )
         isGlass -> Brush.verticalGradient(
-            listOf(colors.tone(0.13f), colors.tone(0.06f))
+            listOf(colors.tone(0.20f), colors.tone(0.07f))
         )
         else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
     }
 
-    val borderWidth = if (isModeToggle && active) 1.25.dp else 0.85.dp
+    val specularSheen = if (isGlass && !prominent) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (active) 0.34f else (if (colors.isLight) 0.55f else 0.22f)),
+                Color.White.copy(alpha = 0.04f),
+                Color.Transparent,
+            ),
+            start = Offset.Zero,
+            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+        )
+    } else null
+
+    val borderWidth = when {
+        active && isGlass -> 1.35.dp
+        isModeToggle && active -> 1.25.dp
+        isGlass -> 0.95.dp
+        else -> 0.85.dp
+    }
     val borderBrush = when {
-        prominent -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.10f)))
+        prominent -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.12f)))
+        active && isGlass -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.62f),
+                (activeTint ?: colors.accent).copy(alpha = 0.92f),
+                (activeTint ?: colors.accent).copy(alpha = 0.46f),
+            )
+        )
         isModeToggle && active -> Brush.verticalGradient(
-            listOf(colors.accent.copy(alpha = 0.82f), colors.accent.copy(alpha = 0.48f))
+            listOf(colors.accent.copy(alpha = 0.85f), colors.accent.copy(alpha = 0.50f))
         )
-        isModeToggle -> Brush.verticalGradient(
-            listOf(colors.tone(0.18f), colors.tone(0.10f))
-        )
-        active -> Brush.verticalGradient(
-            listOf(colors.accent.copy(alpha = 0.50f), colors.accent.copy(alpha = 0.22f))
-        )
-        isGlass -> Brush.verticalGradient(
-            listOf(colors.tone(0.28f), colors.tone(0.08f))
+        isGlass -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.38f),
+                colors.tone(0.10f),
+                colors.accent.copy(alpha = 0.18f),
+            )
         )
         else -> null
     }
@@ -987,6 +1011,17 @@ fun MystifyIconButton(
     Box(
         modifier = modifier
             .size(size)
+            .then(
+                if (isGlass && active && quality == GlassQuality.HIGH) {
+                    Modifier.liquidOuterShadow(
+                        shape = shape,
+                        shadowColor = activeTint ?: colors.accent,
+                        alpha = 0.36f,
+                        radiusPx = with(density) { 8.dp.toPx() },
+                        offsetYPx = with(density) { 2.dp.toPx() },
+                    )
+                } else Modifier
+            )
             .clip(shape)
             .then(if (useRealBackdrop) Modifier else Modifier.background(bgBrush, shape))
             .then(
@@ -1000,12 +1035,20 @@ fun MystifyIconButton(
             RealLiquidGlassBackdropLayer(
                 modifier = Modifier.matchParentSize(),
                 cornerRadiusPx = with(density) { (size * 0.5f).toPx() },
-                tintColor = if (active) colors.accent.copy(alpha = 0.28f) else colors.panel.copy(alpha = 0.38f),
-                opacity = 0.86f,
+                tintColor = if (active) (activeTint ?: colors.accent).copy(alpha = 0.34f) else colors.panel.copy(alpha = 0.34f),
+                opacity = if (active) 0.90f else 0.84f,
                 preset = GlassMaterialPreset.REGULAR,
                 isCapsule = true,
                 isLight = colors.isLight,
                 explicitBackdrop = backdrop,
+            )
+        }
+
+        if (specularSheen != null) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(specularSheen, shape),
             )
         }
 
@@ -1054,6 +1097,7 @@ fun MystifyPlayButton(
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val quality = LocalGlassQuality.current
     val density = LocalDensity.current
     val bottomTint = remember(colors.playBg, isGlass) {
         if (isGlass) lerp(colors.playBg, Color(0xFFD0C4FF), 0.25f) else colors.playBg
@@ -1062,12 +1106,16 @@ fun MystifyPlayButton(
     Box(
         modifier = modifier
             .size(size)
-            .liquidOuterShadow(
-                shape = CircleShape,
-                shadowColor = colors.scrim,
-                alpha = 0.28f,
-                radiusPx = with(density) { 10.dp.toPx() },
-                offsetYPx = with(density) { 4.dp.toPx() },
+            .then(
+                if (quality == GlassQuality.HIGH) {
+                    Modifier.liquidOuterShadow(
+                        shape = CircleShape,
+                        shadowColor = lerp(colors.scrim, colors.accent, 0.28f),
+                        alpha = 0.34f,
+                        radiusPx = with(density) { 12.dp.toPx() },
+                        offsetYPx = with(density) { 4.dp.toPx() },
+                    )
+                } else Modifier
             )
             .clip(CircleShape)
             .background(
@@ -1081,9 +1129,13 @@ fun MystifyPlayButton(
             .then(
                 if (isGlass) {
                     Modifier.border(
-                        width = 0.85.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))
+                        width = 1.15.dp,
+                        brush = Brush.linearGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.72f),
+                                Color.White.copy(alpha = 0.16f),
+                                colors.accent.copy(alpha = 0.38f),
+                            )
                         ),
                         shape = CircleShape,
                     )
@@ -1092,6 +1144,24 @@ fun MystifyPlayButton(
             .liquidPressFeedback(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        if (isGlass) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.34f),
+                                Color.White.copy(alpha = 0.04f),
+                                Color.Transparent,
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
+                        ),
+                        CircleShape,
+                    ),
+            )
+        }
         if (loading) {
             CircularProgressIndicator(
                 color = colors.playColor,
@@ -1124,8 +1194,11 @@ fun DownloadProgressRing(
     size: Dp = 48.dp,
     doneCount: Int = 0,
     totalCount: Int = 0,
+    isPaused: Boolean = false,
 ) {
     val colors = LocalMystifyColors.current
+    val skin = LocalMystifySkin.current
+    val isGlass = skin == MystifySkin.LIQUID_GLASS
     val context = LocalContext.current
     val powerSaver = remember(context) {
         context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
@@ -1135,12 +1208,13 @@ fun DownloadProgressRing(
         animationSpec = tween(durationMillis = 220),
         label = "dlSweep",
     )
-    val remainingPct = computeRemainingDownloadPercent(
+    // Counts UPWARD 0% → 100% matching user expectation!
+    val completedPct = computeDownloadCompletedPercent(
         done = doneCount,
         total = totalCount,
         fraction = progressFraction,
     )
-    val spinDeg = if (isDownloading && !totalKnown && !powerSaver) {
+    val spinDeg = if (isDownloading && !isPaused && !totalKnown && !powerSaver) {
         val tr = rememberInfiniteTransition(label = "dlRingSpin")
         val deg by tr.animateFloat(
             initialValue = 0f,
@@ -1153,8 +1227,9 @@ fun DownloadProgressRing(
         -90f
     }
 
+    val showRing = isDownloading || isPaused
     Box(
-        modifier = modifier.size(size + if (isDownloading && totalKnown) 6.dp else 0.dp),
+        modifier = modifier.size(size + if (showRing && totalKnown) 6.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -1163,30 +1238,33 @@ fun DownloadProgressRing(
                 .clip(CircleShape)
                 .background(
                     when {
-                        isDownloading -> colors.accent.copy(alpha = 0.20f)
-                        isDownloaded && !hasPendingSync -> colors.success
-                        isDownloaded && hasPendingSync -> colors.accent.copy(alpha = 0.22f)
-                        else -> colors.tone(0.08f)
+                        isDownloading -> Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.30f), colors.accent.copy(alpha = 0.14f)))
+                        isPaused -> Brush.verticalGradient(listOf(colors.warning.copy(alpha = 0.30f), colors.warning.copy(alpha = 0.14f)))
+                        isDownloaded && !hasPendingSync -> Brush.verticalGradient(listOf(colors.success, colors.success.copy(alpha = 0.85f)))
+                        isDownloaded && hasPendingSync -> Brush.verticalGradient(listOf(colors.accent.copy(alpha = 0.32f), colors.accent.copy(alpha = 0.16f)))
+                        isGlass -> Brush.verticalGradient(listOf(colors.tone(0.18f), colors.tone(0.06f)))
+                        else -> Brush.verticalGradient(listOf(colors.tone(0.08f), colors.tone(0.08f)))
                     }
                 )
                 .border(
                     width = when {
-                        isDownloading -> 0.dp
-                        hasPendingSync -> 1.5.dp
-                        isDownloaded -> 0.dp
-                        else -> 0.9.dp
+                        showRing -> 0.dp
+                        hasPendingSync -> 1.4.dp
+                        isDownloaded -> 0.85.dp
+                        else -> 0.95.dp
                     },
-                    color = when {
-                        hasPendingSync -> colors.accent
-                        isDownloaded -> Color.Transparent
-                        else -> colors.tone(0.18f)
+                    brush = when {
+                        hasPendingSync -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.50f), colors.accent))
+                        isDownloaded -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent))
+                        isGlass -> Brush.linearGradient(listOf(Color.White.copy(alpha = 0.36f), colors.tone(0.10f)))
+                        else -> Brush.verticalGradient(listOf(colors.tone(0.18f), colors.tone(0.18f)))
                     },
                     shape = CircleShape,
                 )
                 .liquidPressFeedback(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            if (isDownloading) {
+            if (showRing) {
                 Canvas(modifier = Modifier.fillMaxSize().padding(2.dp)) {
                     val strokeW = 3.4.dp.toPx()
                     val inset = strokeW * 0.5f
@@ -1202,7 +1280,7 @@ fun DownloadProgressRing(
                     )
                     val sweep = if (totalKnown) (smoothProgress.coerceIn(0.03f, 1f) * 356f) else 92f
                     drawArc(
-                        color = colors.accent,
+                        color = if (isPaused) colors.warning else colors.accent,
                         startAngle = if (totalKnown) -90f else spinDeg,
                         sweepAngle = sweep,
                         useCenter = false,
@@ -1214,36 +1292,38 @@ fun DownloadProgressRing(
             }
 
             val icon = when {
-                isDownloading -> Icons.Rounded.Close
+                isDownloading -> Icons.Rounded.Pause
+                isPaused -> Icons.Rounded.PlayArrow
                 isDownloaded && !hasPendingSync -> Icons.Rounded.DownloadDone
                 isDownloaded && hasPendingSync -> Icons.Rounded.Sync
                 else -> Icons.Rounded.DownloadForOffline
             }
             val iconTint = when {
                 isDownloading -> colors.accent
+                isPaused -> colors.warning
                 isDownloaded && !hasPendingSync -> colors.ink
                 isDownloaded && hasPendingSync -> colors.accent
-                else -> colors.muted
+                else -> colors.text
             }
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(if (isDownloading) 18.dp else 22.dp),
+                modifier = Modifier.size(if (showRing) 19.dp else 22.dp),
             )
         }
 
-        if (isDownloading && totalKnown) {
+        if (showRing && totalKnown) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .clip(CircleShape)
-                    .background(colors.accent)
+                    .background(if (isPaused) colors.warning else colors.accent)
                     .padding(horizontal = 5.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "$remainingPct%",
+                    text = "$completedPct%",
                     color = colors.ink,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,

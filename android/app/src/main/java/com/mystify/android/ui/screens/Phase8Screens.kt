@@ -111,6 +111,7 @@ import com.mystify.android.core.COVER_CACHE_LIMIT_OPTIONS_MB
 import com.mystify.android.core.ExtensionLogEntry
 import com.mystify.android.core.ExtensionLogLevel
 import com.mystify.android.core.JamSessionInfo
+import com.mystify.android.core.LocalExportManager
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.core.MystifyPlugin
 import com.mystify.android.core.StorageBreakdown
@@ -2090,6 +2091,69 @@ fun SettingsHubScreen(
                         onSelect = { idx -> onCoverCacheLimitChange(COVER_CACHE_LIMIT_OPTIONS_MB[idx]) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    // Permanent local song downloads folder selector (SAF)
+                    var exportFolderLabel by remember {
+                        mutableStateOf(LocalExportManager.friendlyFolderLabel(LocalExportManager.getSavedTreeUri(context)))
+                    }
+                    var hasCustomExportFolder by remember {
+                        mutableStateOf(LocalExportManager.getSavedTreeUri(context) != null)
+                    }
+                    val folderSavedMsg = stringResource(R.string.p910_export_folder_saved)
+                    val folderResetMsg = stringResource(R.string.p910_export_folder_reset)
+                    val folderErrMsg = stringResource(R.string.p910_export_folder_error)
+                    val exportFolderPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+                    ) { uri ->
+                        if (uri != null) {
+                            if (LocalExportManager.saveTreeUri(context, uri)) {
+                                exportFolderLabel = LocalExportManager.friendlyFolderLabel(uri.toString())
+                                hasCustomExportFolder = true
+                                onShowMessage(folderSavedMsg)
+                            } else {
+                                onShowMessage(folderErrMsg)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.p910_export_folder_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    Text(
+                        text = exportFolderLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.accent,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MystifyGlassButton(
+                            label = stringResource(R.string.p910_choose_folder),
+                            onClick = { exportFolderPicker.launch(null) },
+                            style = GlassButtonStyle.Prominent,
+                            minHeight = 38.dp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (hasCustomExportFolder) {
+                            MystifyGlassButton(
+                                label = stringResource(R.string.p910_reset_folder),
+                                onClick = {
+                                    LocalExportManager.clearSavedTreeUri(context)
+                                    exportFolderLabel = LocalExportManager.DEFAULT_FOLDER_LABEL
+                                    hasCustomExportFolder = false
+                                    onShowMessage(folderResetMsg)
+                                },
+                                style = GlassButtonStyle.Glass,
+                                minHeight = 38.dp,
+                            )
+                        }
+                    }
                 }
             }
 

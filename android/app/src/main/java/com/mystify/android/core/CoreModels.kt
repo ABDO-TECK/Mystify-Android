@@ -422,3 +422,15 @@ fun computeRemainingDownloadPercent(done: Int, total: Int, fraction: Float): Int
     }
     return ((1f - f) * 100f).roundToInt().coerceIn(0, 100)
 }
+
+/**
+ * Computes forward download completion percentage counting **upward `0% → 100%`**.
+ */
+fun computeDownloadCompletedPercent(done: Int, total: Int, fraction: Float): Int {
+    val f = when {
+        total > 0 -> (done.coerceIn(0, total).toFloat() / total.toFloat()).coerceIn(0f, 1f)
+        fraction.isFinite() -> fraction.coerceIn(0f, 1f)
+        else -> 0f
+    }
+    return (f * 100f).roundToInt().coerceIn(0, 100)
+}
