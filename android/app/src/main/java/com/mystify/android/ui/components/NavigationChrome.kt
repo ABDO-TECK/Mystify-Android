@@ -528,7 +528,7 @@ fun MystifyBottomBar(
                     // Keep fixed layout size so RealLiquidGlassBackdropLayer never rebuilds its
                     // RenderEffect shader during drag/fling; animate stretch purely via graphicsLayer.
                     val baseDropletW = slotWidth.coerceAtLeast(1.dp)
-                    val baseDropletH = (maxHeight - 4.dp).coerceAtLeast(1.dp)
+                    val baseDropletH = (this@BoxWithConstraints.maxHeight - 4.dp).coerceAtLeast(1.dp)
                     val baseDropletWPx = with(density) { baseDropletW.toPx() }.coerceAtLeast(1f)
                     val baseDropletHPx = with(density) { baseDropletH.toPx() }.coerceAtLeast(1f)
                     val sx = (geom.widthPx / baseDropletWPx).coerceIn(0.92f, 1.34f)
