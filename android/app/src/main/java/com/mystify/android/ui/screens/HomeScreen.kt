@@ -82,6 +82,7 @@ import com.mystify.android.ui.components.liquidPressFeedback
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import androidx.compose.ui.graphics.Brush
 import kotlinx.coroutines.launch
 
@@ -629,7 +630,7 @@ private fun HomeFeaturedBannerCard(
                 ) {
                     Text(
                         text = card.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).withArabicScriptFallback(card.title, isTitle = true),
                         color = colors.text,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -637,7 +638,7 @@ private fun HomeFeaturedBannerCard(
                     if (card.subtitle.isNotEmpty()) {
                         Text(
                             text = card.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.withArabicScriptFallback(card.subtitle),
                             color = colors.muted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -749,7 +750,7 @@ private fun HomeTwoColumnSection(
                     }
                     Text(
                         text = card.title,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold).withArabicScriptFallback(card.title, isTitle = true),
                         color = colors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -757,7 +758,7 @@ private fun HomeTwoColumnSection(
                     if (card.subtitle.isNotEmpty()) {
                         Text(
                             text = card.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.withArabicScriptFallback(card.subtitle),
                             color = colors.muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -856,7 +857,7 @@ private fun QuickAccessTile(
         }
         Text(
             text = card.title,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold).withArabicScriptFallback(card.title, isTitle = true),
             color = colors.text,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

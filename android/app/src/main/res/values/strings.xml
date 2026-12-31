@@ -527,4 +527,14 @@
     <string name="search_cat_chill">Chill</string>
     <string name="search_cat_workout">Workout</string>
     <string name="search_cat_focus">Focus</string>
+    <string name="wn_098_glass_title">Silky Glass Overlays &amp; Crisp Forms</string>
+    <string name="wn_098_glass_desc">Much smoother modal animations and clearly visible inputs and buttons inside every frosted popup.</string>
+    <string name="wn_098_colors_title">Smart Multi-Color Cover Themes</string>
+    <string name="wn_098_colors_desc">Every song from playlists, liked songs, albums, and search now blends multiple colors from its artwork.</string>
+    <string name="wn_098_lyrics_title">Precise Lyrics Sync &amp; Arabic Font</string>
+    <string name="wn_098_lyrics_desc">Tighter real-time lyric timing across every song, plus clean iOS-style Arabic typography for titles and lyrics in any app language.</string>
+    <string name="wn_098_search_title">Split Glass Bar &amp; Rich Search Browse</string>
+    <string name="wn_098_search_desc">New floating separated Search button, colorful browse categories, and discovery playlists right inside Search.</string>
+    <string name="wn_098_rtl_title">Swipe-Down Player &amp; Arabic RTL Fixes</string>
+    <string name="wn_098_rtl_desc">Drag Now Playing down smoothly with glass edges, plus fixed RTL sliders, transport buttons, and sliding navigation droplet.</string>
 </resources>

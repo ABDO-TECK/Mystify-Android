@@ -527,4 +527,14 @@
     <string name="search_cat_chill">Entspannung</string>
     <string name="search_cat_workout">Workout</string>
     <string name="search_cat_focus">Fokus</string>
+    <string name="wn_098_glass_title">Flüssigere Glasmenüs &amp; klare Felder</string>
+    <string name="wn_098_glass_desc">Deutlich geschmeidigere Animationen und gut lesbare Eingabefelder sowie Tasten in jedem Glasdialog.</string>
+    <string name="wn_098_colors_title">Smarte Mehrfarben-Coverthemes</string>
+    <string name="wn_098_colors_desc">Jeder Titel aus Playlists, Lieblingssongs, Alben und Suche mischt mehrere Farben seines Covers.</string>
+    <string name="wn_098_lyrics_title">Präzise Songtexte &amp; arabische Schrift</string>
+    <string name="wn_098_lyrics_desc">Genaueres Echtzeit-Timing auf allen Songs sowie elegante arabische Schrift für Titel und Texte in jeder App-Sprache.</string>
+    <string name="wn_098_search_title">Getrennte Glasleiste &amp; reiche Suche</string>
+    <string name="wn_098_search_desc">Eigener schwebender Suchkreis, bunte Kategorien und Entdeckungs-Playlists direkt in der Suche.</string>
+    <string name="wn_098_rtl_title">Player herunterziehen &amp; RTL-Feinschliff</string>
+    <string name="wn_098_rtl_desc">Ziehe die Wiedergabe sanft mit Glasrand nach unten, dazu korrigierte RTL-Regler, Medientasten und Navigationslinse.</string>
 </resources>

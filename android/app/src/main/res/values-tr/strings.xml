@@ -529,4 +529,14 @@
     <string name="search_cat_chill">Dinlen</string>
     <string name="search_cat_workout">Antrenman</string>
     <string name="search_cat_focus">Odaklan</string>
+    <string name="wn_098_glass_title">Akıcı Cam ve Net Form Alanları</string>
+    <string name="wn_098_glass_desc">Çok daha akıcı pencere animasyonları ve her cam pencere içinde net görünen giriş alanları ve düğmeler.</string>
+    <string name="wn_098_colors_title">Akıllı Çok Renkli Kapak Temaları</string>
+    <string name="wn_098_colors_desc">Çalma listeleri, beğenilenler, albümler ve aramadan çalan her şarkı kapağından birden fazla rengi harmanlar.</string>
+    <string name="wn_098_lyrics_title">Hassas Söz Eşlemesi ve Arapça Yazı Tipi</string>
+    <string name="wn_098_lyrics_desc">Tüm şarkılarda daha doğru gerçek zamanlı zamanlama ve her uygulama dilinde şık Arapça başlık ve söz yazı tipi.</string>
+    <string name="wn_098_search_title">Ayrık Cam Çubuk ve Zengin Arama</string>
+    <string name="wn_098_search_desc">Ayrı yüzen Arama düğmesi, renkli kategori kartları ve keşfet çalma listeleri.</string>
+    <string name="wn_098_rtl_title">Kaydırarak Kapatma ve RTL Düzeltmeleri</string>
+    <string name="wn_098_rtl_desc">Çalma ekranını cam kenarla aşağı kaydırarak kapatın; RTL kaydırıcılar, düğmeler ve alt çubuk damlası düzeltildi.</string>
 </resources>

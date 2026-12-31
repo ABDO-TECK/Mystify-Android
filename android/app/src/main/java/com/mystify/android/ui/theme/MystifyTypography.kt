@@ -41,6 +41,31 @@ val ArabicTitleFontFamily = FontFamily(
 )
 
 /**
+ * Returns `true` when [text] contains any Arabic script characters (including presentation forms).
+ */
+fun hasArabicScript(text: String): Boolean =
+    text.any { ch ->
+        val code = ch.code
+        code in 0x0600..0x06FF ||
+            code in 0x0750..0x077F ||
+            code in 0x08A0..0x08FF ||
+            code in 0xFB50..0xFDFF ||
+            code in 0xFE70..0xFEFF
+    }
+
+/**
+ * Automatically switches any media title/artist/playlist/lyric [TextStyle] to the crisp
+ * iPhone-style `IBM Plex Sans Arabic` font when [text] contains Arabic characters, even
+ * if the app UI language is set to English or any other language.
+ */
+fun TextStyle.withArabicScriptFallback(text: String, isTitle: Boolean = false): TextStyle =
+    if (hasArabicScript(text)) {
+        copy(fontFamily = if (isTitle) ArabicTitleFontFamily else ArabicUiFontFamily)
+    } else {
+        this
+    }
+
+/**
  * Returns `true` when [languageTag] uses Arabic script (e.g. `"ar"`, `"ar-EG"`, `"ar_SA"`).
  */
 fun shouldUseArabicTypography(languageTag: String?): Boolean {

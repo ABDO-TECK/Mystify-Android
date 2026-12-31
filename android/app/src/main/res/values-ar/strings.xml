@@ -527,4 +527,14 @@
     <string name="search_cat_chill">استرخاء</string>
     <string name="search_cat_workout">تمارين</string>
     <string name="search_cat_focus">تركيز</string>
+    <string name="wn_098_glass_title">نوافذ زجاجية أسرع وحقول واضحة</string>
+    <string name="wn_098_glass_desc">حركة أكثر سلاسة للقوائم والنوافذ المنبثقة، وحقول إدخال وأزرار واضحة تماماً داخل كل نافذة زجاجية.</string>
+    <string name="wn_098_colors_title">مزج ألوان ذكي من كل أغنية</string>
+    <string name="wn_098_colors_desc">تُستخرج الآن عدة ألوان متناسقة من غلاف أي أغنية سواء من قوائم التشغيل أو المفضلة أو الألبومات أو البحث.</string>
+    <string name="wn_098_lyrics_title">مزامنة كلمات أدق وخط عربي أنيق</string>
+    <string name="wn_098_lyrics_desc">ضبط توقيت الكلمات لحظياً بدقة أعلى على كل الأغاني، وتطبيق الخط العربي بأسلوب iPhone على أسماء الأغاني والكلمات حتى عند استخدام الإنجليزية.</string>
+    <string name="wn_098_search_title">شريط سفلي جديد وبحث غني بالتصنيفات</string>
+    <string name="wn_098_search_desc">فصل زر البحث في دائرة زجاجية مستقلة، وإضافة بطاقات تصنيفات ملونة وقوائم اكتشاف داخل شاشة البحث.</string>
+    <string name="wn_098_rtl_title">سحب صفحة الأغنية وإصلاحات العربية</string>
+    <string name="wn_098_rtl_desc">اسحب شاشة الأغنية للأسفل بإصبعك بإنيميشن زجاجي، مع إصلاح أزرار التالية والسابقة وأشرطة التمرير وقطرة الشريط السفلي.</string>
 </resources>

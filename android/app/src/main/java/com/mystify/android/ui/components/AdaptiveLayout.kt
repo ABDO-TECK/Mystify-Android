@@ -25,7 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -186,17 +190,19 @@ fun ExpandedNowPlayingPane(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val displayTitle = track?.title?.ifBlank { stringResource(R.string.app_name) }
+                    ?: stringResource(R.string.notification_ready)
                 Text(
-                    text = track?.title?.ifBlank { stringResource(R.string.app_name) }
-                        ?: stringResource(R.string.notification_ready),
-                    style = MaterialTheme.typography.titleMedium,
+                    text = displayTitle,
+                    style = MaterialTheme.typography.titleMedium.withArabicScriptFallback(displayTitle, isTitle = true),
                     color = colors.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val displayArtist = track?.artists.orEmpty()
                 Text(
-                    text = track?.artists.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
+                    text = displayArtist,
+                    style = MaterialTheme.typography.bodySmall.withArabicScriptFallback(displayArtist),
                     color = colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -205,6 +211,7 @@ fun ExpandedNowPlayingPane(
 
             Spacer(modifier = Modifier.height(2.dp))
 
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             androidx.compose.foundation.layout.Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -230,6 +237,7 @@ fun ExpandedNowPlayingPane(
                     size = 40.dp,
                     iconSize = 20.dp,
                 )
+            }
             }
         }
     }

@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.mystify.android.ui.theme.ExtractedCoverPalette
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import androidx.activity.compose.BackHandler
 import android.os.PowerManager
 import android.widget.Toast
@@ -1070,9 +1073,10 @@ fun StageScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
+                                    val lyricsStripTitle = track?.title ?: stringResource(R.string.app_name)
                                     Text(
-                                        text = track?.title ?: stringResource(R.string.app_name),
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        text = lyricsStripTitle,
+                                        style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(lyricsStripTitle, isTitle = true),
                                         color = colors.text,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -1083,6 +1087,7 @@ fun StageScreen(
                                         color = colors.muted,
                                     )
                                 }
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1107,6 +1112,7 @@ fun StageScreen(
                                         size = 38.dp,
                                         iconSize = 22.dp,
                                     )
+                                }
                                 }
                             }
                         }
@@ -1225,14 +1231,14 @@ fun StageScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 item.track.title,
-                                                style = MaterialTheme.typography.bodyLarge,
+                                                style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(item.track.title, isTitle = true),
                                                 color = if (playable) colors.text else colors.muted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
                                                 item.track.artists,
-                                                style = MaterialTheme.typography.bodyMedium,
+                                                style = MaterialTheme.typography.bodyMedium.withArabicScriptFallback(item.track.artists),
                                                 color = colors.muted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -1313,21 +1319,23 @@ fun StageScreen(
                         }
                     }
 
+                    val stageTitle = track?.title ?: stringResource(R.string.app_name)
                     Text(
-                        text = track?.title ?: stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = stageTitle,
+                        style = MaterialTheme.typography.headlineMedium.withArabicScriptFallback(stageTitle, isTitle = true),
                         color = colors.text,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(modifier = Modifier.height(4.dp))
+                    val stageSub = listOfNotNull(
+                        track?.artists?.takeIf { it.isNotEmpty() },
+                        track?.album?.takeIf { it.isNotEmpty() },
+                    ).joinToString(" · ")
                     Text(
-                        text = listOfNotNull(
-                            track?.artists?.takeIf { it.isNotEmpty() },
-                            track?.album?.takeIf { it.isNotEmpty() },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = stageSub,
+                        style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(stageSub),
                         color = colors.muted,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -1396,7 +1404,8 @@ fun StageScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
 
-                    // Main transport controls
+                    // Main transport controls (always left-to-right even in Arabic RTL)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1447,6 +1456,7 @@ fun StageScreen(
                             floatingGlass = true,
                             tint = colors.muted,
                         )
+                    }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))

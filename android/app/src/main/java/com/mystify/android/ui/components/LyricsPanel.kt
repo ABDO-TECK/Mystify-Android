@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,19 +94,26 @@ import com.mystify.android.core.splitRubySegments
 import com.mystify.android.ui.theme.ArabicTitleFontFamily
 import com.mystify.android.ui.theme.ArabicUiFontFamily
 import com.mystify.android.ui.theme.LocalMystifyColors
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-private const val MAX_ESTIMATED_LINE_MS = 5400L
+private const val MAX_ESTIMATED_LINE_MS = 3800L
 private const val AUTO_RESUME_DELAY_MS = 3000L
 private const val GAP_MIN_MS = 3000L
 private const val HELD_MIN_MS = 750L
 private const val HELD_PER_LETTER_MS = 90L
 private const val SETTLE_MS = 700f
 private const val RISE_MS = 140f
+
+/**
+ * Default visual lead compensating for audio output buffer latency and scroll animation lag
+ * so synced lyric lines light up right on the beat across all songs.
+ */
+const val LYRIC_VISUAL_LEAD_MS = 160L
 
 private fun smoothstep(x: Float): Float {
     val c = x.coerceIn(0f, 1f)
@@ -187,12 +195,14 @@ fun computeUpstreamWordVisual(
 
 /**
  * Pure monotonic clock helper mirroring upstream `crates/mystify/src/verse.rs::steady`.
- * Smooths between player snapshots without stepping backward on minor jitter (< 250ms),
- * while snapping immediately on seeks (>= 250ms).
+ * Smooths between player snapshots without stepping backward on minor jitter (< 180ms),
+ * while snapping immediately on seeks (>= 180ms).
  */
 fun steadyLyricClock(shownMs: Double, elapsedMs: Double, reportedMs: Double): Double {
-    val off = reportedMs - shownMs - elapsedMs
-    return if (abs(off) > 250.0) reportedMs else maxOf(shownMs + elapsedMs + off * 0.12, shownMs)
+    if (!shownMs.isFinite() || !elapsedMs.isFinite() || !reportedMs.isFinite()) return 0.0
+    val safeElapsed = elapsedMs.coerceIn(0.0, 250.0)
+    val off = reportedMs - shownMs - safeElapsed
+    return if (abs(off) > 180.0) reportedMs else maxOf(shownMs + safeElapsed + off * 0.35, shownMs)
 }
 
 /**
@@ -228,7 +238,7 @@ fun computeEstimatedWords(line: LyricLineItem, lineDurationMs: Long): List<Karao
         if (raw.isNotEmpty()) return raw
     }
 
-    val sungWindow = minOf((safeLen * 0.90).toLong(), MAX_ESTIMATED_LINE_MS).coerceAtLeast(250L)
+    val sungWindow = minOf((safeLen * 0.78).toLong(), MAX_ESTIMATED_LINE_MS).coerceAtLeast(250L)
     val charTotal = text.length.coerceAtLeast(1)
     val out = ArrayList<KaraokeWordSpan>()
     var i = 0
@@ -360,33 +370,46 @@ fun LyricsPanel(
         context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
     }
 
-    // Smooth monotonic clock matching upstream `verse.rs::steady`.
-    var livePosMs by remember { mutableLongStateOf(positionMs) }
-    var lastShownDouble by remember { mutableStateOf(positionMs.toDouble()) }
-    var lastClockMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    // Continuous real-time monotonic clock — never cancels/restarts on every positionMs snapshot!
+    var livePosMs by remember(lyrics) { mutableLongStateOf(positionMs) }
+    val reportedPosRef = remember { doubleArrayOf(positionMs.toDouble()) }
+    val reportedWallRef = remember { longArrayOf(SystemClock.elapsedRealtime()) }
+    val shownPosRef = remember(lyrics) { doubleArrayOf(positionMs.toDouble()) }
 
-    LaunchedEffect(positionMs, isPlaying, durationMs) {
-        val nowClock = SystemClock.elapsedRealtime()
-        val elapsed = (nowClock - lastClockMs).coerceIn(0L, 5000L).toDouble()
-        val next = if (isPlaying) steadyLyricClock(lastShownDouble, elapsed, positionMs.toDouble()) else positionMs.toDouble()
-        lastShownDouble = next
-        lastClockMs = nowClock
-        livePosMs = if (durationMs > 0L) next.toLong().coerceIn(0L, durationMs) else next.toLong().coerceAtLeast(0L)
-        if (!isPlaying) return@LaunchedEffect
-        val anchorReported = positionMs.toDouble()
-        val anchorWall = nowClock
-        while (true) {
-            withFrameMillis {
-                val dt = (SystemClock.elapsedRealtime() - anchorWall).coerceAtLeast(0L).toDouble()
-                val extrapolated = steadyLyricClock(lastShownDouble, 16.0, anchorReported + dt)
-                lastShownDouble = extrapolated
-                lastClockMs = SystemClock.elapsedRealtime()
-                livePosMs = if (durationMs > 0L) extrapolated.toLong().coerceIn(0L, durationMs) else extrapolated.toLong().coerceAtLeast(0L)
+    SideEffect {
+        val now = SystemClock.elapsedRealtime()
+        if (abs(positionMs.toDouble() - reportedPosRef[0]) > 0.5 || !isPlaying) {
+            reportedPosRef[0] = positionMs.toDouble()
+            reportedWallRef[0] = now
+            if (!isPlaying || abs(positionMs.toDouble() - shownPosRef[0]) > 600.0) {
+                shownPosRef[0] = positionMs.toDouble()
+                livePosMs = if (durationMs > 0L) positionMs.coerceIn(0L, durationMs) else positionMs.coerceAtLeast(0L)
             }
         }
     }
 
-    val effectivePosMs = (livePosMs + offsetMs).coerceAtLeast(0L)
+    LaunchedEffect(isPlaying, durationMs, lyrics) {
+        if (!isPlaying) {
+            val snapped = if (durationMs > 0L) reportedPosRef[0].toLong().coerceIn(0L, durationMs) else reportedPosRef[0].toLong().coerceAtLeast(0L)
+            shownPosRef[0] = snapped.toDouble()
+            livePosMs = snapped
+            return@LaunchedEffect
+        }
+        var prevWall = SystemClock.elapsedRealtime()
+        while (true) {
+            withFrameMillis {
+                val nowWall = SystemClock.elapsedRealtime()
+                val frameDt = (nowWall - prevWall).coerceIn(1L, 80L).toDouble()
+                prevWall = nowWall
+                val targetPos = reportedPosRef[0] + (nowWall - reportedWallRef[0]).coerceAtLeast(0L).toDouble()
+                val next = steadyLyricClock(shownPosRef[0], frameDt, targetPos)
+                shownPosRef[0] = next
+                livePosMs = if (durationMs > 0L) next.toLong().coerceIn(0L, durationMs) else next.toLong().coerceAtLeast(0L)
+            }
+        }
+    }
+
+    val effectivePosMs = (livePosMs + (if (isPlaying) LYRIC_VISUAL_LEAD_MS else 0L) + offsetMs).coerceAtLeast(0L)
     val displayRows = remember(lyrics?.lines, lyrics?.isSynced, durationMs) {
         if (lyrics == null) emptyList() else buildLyricDisplayRows(lyrics.lines, lyrics.isSynced, durationMs)
     }
@@ -558,7 +581,7 @@ fun LyricsPanel(
                                         }
                                         Text(
                                             text = line.words,
-                                            style = MaterialTheme.typography.bodyLarge,
+                                            style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(line.words),
                                             color = colors.text,
                                             modifier = Modifier.weight(1f),
                                         )
@@ -568,7 +591,8 @@ fun LyricsPanel(
                         }
                     }
                     else -> {
-                        val direction = if (lyrics.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                        val effectiveRtl = lyrics.isRtl || lyrics.lines.any { hasArabicOrCursiveScript(it.words) }
+                        val direction = if (effectiveRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
                         CompositionLocalProvider(LocalLayoutDirection provides direction) {
                             LazyColumn(
                                 state = listState,

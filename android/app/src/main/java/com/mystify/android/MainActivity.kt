@@ -902,7 +902,13 @@ class MainActivity : ComponentActivity() {
                         ) {
                             MystifyPlaybackService.startIfNeeded(applicationContext)
                         }
-                        delay(if (stageOpen || next.playing || next.audioLoading) 250L else 1000L)
+                        delay(
+                            when {
+                                stageOpen && (next.playing || next.audioLoading) -> 80L
+                                next.playing || next.audioLoading -> 250L
+                                else -> 1000L
+                            },
+                        )
                     }
                 }
             }

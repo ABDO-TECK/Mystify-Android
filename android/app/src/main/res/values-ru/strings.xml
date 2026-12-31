@@ -527,4 +527,14 @@
     <string name="search_cat_chill">Спокойствие</string>
     <string name="search_cat_workout">Тренировка</string>
     <string name="search_cat_focus">Фокус</string>
+    <string name="wn_098_glass_title">Плавное стекло и чёткие поля</string>
+    <string name="wn_098_glass_desc">Намного более лёгкая анимация окон и хорошо заметные поля ввода и кнопки внутри.</string>
+    <string name="wn_098_colors_title">Умные многоцветные темы обложек</string>
+    <string name="wn_098_colors_desc">Каждая песня из плейлистов, избранного, альбомов и поиска смешивает несколько оттенков обложки.</string>
+    <string name="wn_098_lyrics_title">Точная синхронизация текста и шрифт</string>
+    <string name="wn_098_lyrics_desc">Более точный тайминг на всех треках и красивый арабский шрифт для названий и строк на любом языке приложения.</string>
+    <string name="wn_098_search_title">Раздельная панель и новый поиск</string>
+    <string name="wn_098_search_desc">Отдельная круглая кнопка поиска, яркие категории и подборки плейлистов прямо в поиске.</string>
+    <string name="wn_098_rtl_title">Свайп плеера вниз и правки RTL</string>
+    <string name="wn_098_rtl_desc">Закрывайте экран трека свайпом вниз с эффектом стекла, исправлены кнопки и ползунки RTL.</string>
 </resources>

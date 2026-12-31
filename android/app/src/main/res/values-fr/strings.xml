@@ -527,4 +527,14 @@
     <string name="search_cat_chill">Détente</string>
     <string name="search_cat_workout">Sport</string>
     <string name="search_cat_focus">Concentration</string>
+    <string name="wn_098_glass_title">Verre fluide et formulaires nets</string>
+    <string name="wn_098_glass_desc">Animations plus rapides et champs/boutons parfaitement visibles dans chaque fenêtre en verre.</string>
+    <string name="wn_098_colors_title">Thèmes multicolores intelligents</string>
+    <string name="wn_098_colors_desc">Chaque titre des playlists, favoris, albums et recherche mélange plusieurs teintes de sa pochette.</string>
+    <string name="wn_098_lyrics_title">Paroles précises et police arabe</string>
+    <string name="wn_098_lyrics_desc">Synchronisation en temps réel affinée et typographie arabe soignée pour titres et paroles dans toute langue.</string>
+    <string name="wn_098_search_title">Barre séparée et recherche enrichie</string>
+    <string name="wn_098_search_desc">Bouton de recherche circulaire indépendant, catégories colorées et sélections à découvrir.</string>
+    <string name="wn_098_rtl_title">Glisser le lecteur et correctifs RTL</string>
+    <string name="wn_098_rtl_desc">Fermez le lecteur par glissement vers le bas avec effet verre, plus curseurs et boutons RTL corrigés.</string>
 </resources>

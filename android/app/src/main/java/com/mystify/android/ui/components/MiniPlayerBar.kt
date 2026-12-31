@@ -29,7 +29,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -215,7 +219,7 @@ fun MiniPlayerBar(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(track.title, isTitle = true),
                         color = colors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -240,9 +244,10 @@ fun MiniPlayerBar(
                             )
                         }
                     } else {
+                        val sub = track.artists.ifEmpty { track.album }
                         Text(
-                            text = track.artists.ifEmpty { track.album },
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = sub,
+                            style = MaterialTheme.typography.bodyMedium.withArabicScriptFallback(sub),
                             color = colors.muted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -250,6 +255,7 @@ fun MiniPlayerBar(
                     }
                 }
 
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(
                     modifier = Modifier.padding(end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -322,6 +328,7 @@ fun MiniPlayerBar(
                         size = 34.dp,
                         iconSize = 19.dp,
                     )
+                }
                 }
             }
 

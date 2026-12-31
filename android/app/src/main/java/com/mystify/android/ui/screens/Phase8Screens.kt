@@ -70,7 +70,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -729,6 +732,7 @@ fun CastConnectScreen(
                             }
 
                             if (dev.isActive && !dev.isRestricted) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -748,6 +752,7 @@ fun CastConnectScreen(
                                     }
                                     Spacer(modifier = Modifier.weight(1f))
                                     Text("${dev.volumePercent}%", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                }
                                 }
                             }
                         }

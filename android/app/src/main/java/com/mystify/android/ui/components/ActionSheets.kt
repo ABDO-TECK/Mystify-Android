@@ -66,6 +66,7 @@ import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifyLook
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
+import com.mystify.android.ui.theme.withArabicScriptFallback
 
 @Composable
 fun CatalogCardTile(
@@ -128,7 +129,7 @@ fun CatalogCardTile(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = card.title,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(card.title, isTitle = true),
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -136,7 +137,7 @@ fun CatalogCardTile(
         if (card.subtitle.isNotEmpty()) {
             Text(
                 text = card.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.withArabicScriptFallback(card.subtitle),
                 color = colors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -249,7 +250,7 @@ fun TrackRowItem(
             ) {
                 Text(
                     text = track.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(track.title, isTitle = true),
                     color = when {
                         !playable -> colors.muted
                         isCurrent -> colors.accent
@@ -277,7 +278,7 @@ fun TrackRowItem(
             if (track.artists.isNotEmpty()) {
                 Text(
                     text = track.artists,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.withArabicScriptFallback(track.artists),
                     color = colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -366,14 +367,14 @@ fun TrackContextMenuSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = track.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.withArabicScriptFallback(track.title, isTitle = true),
                         color = colors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = track.artists,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.withArabicScriptFallback(track.artists),
                         color = colors.muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -557,9 +558,9 @@ fun SaveToPlaylistSheet(
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.name, style = MaterialTheme.typography.bodyLarge.withArabicScriptFallback(item.name, isTitle = true), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (item.subtitle.isNotEmpty()) {
-                                    Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.subtitle, style = MaterialTheme.typography.bodyMedium.withArabicScriptFallback(item.subtitle), color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

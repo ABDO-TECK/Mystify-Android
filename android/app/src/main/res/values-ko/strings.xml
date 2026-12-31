@@ -529,4 +529,14 @@
     <string name="search_cat_chill">휴식</string>
     <string name="search_cat_workout">운동</string>
     <string name="search_cat_focus">집중</string>
+    <string name="wn_098_glass_title">부드러운 유리 효과와 선명한 입력창</string>
+    <string name="wn_098_glass_desc">팝업 애니메이션을 가볍게 개선하고 유리 모달 안의 입력창과 버튼을 뚜렷하게 표시합니다.</string>
+    <string name="wn_098_colors_title">스마트 다중 색상 커버 테마</string>
+    <string name="wn_098_colors_desc">플레이리스트, 좋아요, 앨범, 검색 등 모든 곡의 커버에서 여러 색상을 추출해 조화롭게 섞습니다.</string>
+    <string name="wn_098_lyrics_title">정확한 가사 싱크 및 아랍어 글꼴</string>
+    <string name="wn_098_lyrics_desc">모든 곡의 가사 타이밍을 더 정밀하게 맞추고 앱 언어와 관계없이 아랍어 제목과 가사에 깔끔한 글꼴을 적용합니다.</string>
+    <string name="wn_098_search_title">분리형 하단 바와 풍부한 검색</string>
+    <string name="wn_098_search_desc">독립된 원형 검색 버튼, 컬러 카테고리 카드, 추천 플레이리스트를 검색 화면에 제공합니다.</string>
+    <string name="wn_098_rtl_title">아래로 스와이프 및 RTL 수정</string>
+    <string name="wn_098_rtl_desc">재생 화면을 아래로 끌어 유리 효과와 함께 닫고, RTL 슬라이더·버튼·하단 바 물방울 문제를 수정했습니다.</string>
 </resources>

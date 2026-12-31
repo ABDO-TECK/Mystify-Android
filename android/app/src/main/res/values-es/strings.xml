@@ -527,4 +527,14 @@
     <string name="search_cat_chill">Relax</string>
     <string name="search_cat_workout">Entrenamiento</string>
     <string name="search_cat_focus">Concentración</string>
+    <string name="wn_098_glass_title">Cristal fluido y formularios nítidos</string>
+    <string name="wn_098_glass_desc">Animaciones mucho más suaves y campos y botones claramente visibles dentro de cada ventana.</string>
+    <string name="wn_098_colors_title">Temas multicolor inteligentes</string>
+    <string name="wn_098_colors_desc">Cada canción de playlists, favoritas, álbumes y búsqueda mezcla varios colores de su portada.</string>
+    <string name="wn_098_lyrics_title">Letras precisas y fuente árabe</string>
+    <string name="wn_098_lyrics_desc">Sincronización más exacta en todas las canciones y tipografía árabe elegante en títulos y letras en cualquier idioma.</string>
+    <string name="wn_098_search_title">Barra dividida y búsqueda enriquecida</string>
+    <string name="wn_098_search_desc">Botón de búsqueda circular separado, categorías coloridas y listas para descubrir al abrir Buscar.</string>
+    <string name="wn_098_rtl_title">Deslizar reproductor y mejoras RTL</string>
+    <string name="wn_098_rtl_desc">Desliza hacia abajo para cerrar la canción con bordes de cristal, además de controles y barra corregidos en RTL.</string>
 </resources>

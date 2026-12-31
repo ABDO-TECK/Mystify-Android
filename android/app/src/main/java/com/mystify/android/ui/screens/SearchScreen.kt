@@ -89,6 +89,7 @@ import com.mystify.android.ui.components.SearchGlassSkeleton
 import com.mystify.android.ui.components.SquircleShape
 import com.mystify.android.ui.components.TrackRowItem
 import com.mystify.android.ui.theme.LocalMystifyColors
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import kotlinx.coroutines.delay
 
 enum class SearchFilter(val labelRes: Int) {
@@ -826,7 +827,7 @@ private fun SearchGridCard(
         }
         Text(
             text = card.title,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold).withArabicScriptFallback(card.title, isTitle = true),
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -834,7 +835,7 @@ private fun SearchGridCard(
         if (card.subtitle.isNotEmpty()) {
             Text(
                 text = card.subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.withArabicScriptFallback(card.subtitle),
                 color = colors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -988,7 +989,7 @@ private fun SearchPortraitDiscoveryCard(
             ) {
                 Text(
                     text = card.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).withArabicScriptFallback(card.title, isTitle = true),
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -996,7 +997,7 @@ private fun SearchPortraitDiscoveryCard(
                 if (card.subtitle.isNotEmpty()) {
                     Text(
                         text = card.subtitle,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.withArabicScriptFallback(card.subtitle),
                         color = Color.White.copy(alpha = 0.78f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

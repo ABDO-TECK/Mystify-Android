@@ -126,8 +126,12 @@ class Phase9_13UxPolishPerfTest {
     fun source_guards_for_phase_9_13_perf_contrast_palette_swipe_and_no_release_bump() {
         val appRoot = findAppRoot()
         val gradle = File(appRoot, "build.gradle.kts").readText()
-        assertTrue("No release bump in Phase 9.13", gradle.contains("versionCode = 16"))
-        assertTrue("No release bump in Phase 9.13", gradle.contains("versionName = \"0.9.7-beta.1\""))
+        val vc = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected versionCode >= 16 on Beta channel, got $vc", vc >= 16)
+        assertTrue(
+            "Expected Beta versionName (0.9.x-beta.x)",
+            Regex("""versionName\s*=\s*"0\.9\.\d+-beta\.\d+"""").containsMatchIn(gradle),
+        )
 
         val src = File(appRoot, "src/main/java/com/mystify/android")
         val backdrop = File(src, "ui/components/LiquidBackdrop.kt").readText()

@@ -529,4 +529,14 @@
     <string name="search_cat_chill">放松</string>
     <string name="search_cat_workout">运动</string>
     <string name="search_cat_focus">专注</string>
+    <string name="wn_098_glass_title">流畅玻璃动画与清晰表单</string>
+    <string name="wn_098_glass_desc">显著提升弹窗动画流畅度，并让每个玻璃弹窗中的输入框和按钮清晰可见。</string>
+    <string name="wn_098_colors_title">智能多色封面主题</string>
+    <string name="wn_098_colors_desc">来自歌单、喜欢的歌曲、专辑和搜索的每首歌都会融合封面的多种色彩。</string>
+    <string name="wn_098_lyrics_title">精准歌词同步与阿拉伯语字体</string>
+    <string name="wn_098_lyrics_desc">全曲歌词实时同步更精准，任何语言界面下阿拉伯语歌名与歌词都使用优雅字体。</string>
+    <string name="wn_098_search_title">分离式玻璃底栏与丰富搜索页</string>
+    <string name="wn_098_search_desc">独立圆形搜索按钮、多彩分类卡片以及搜索页推荐歌单。</string>
+    <string name="wn_098_rtl_title">下拉关闭播放页与 RTL 修复</string>
+    <string name="wn_098_rtl_desc">支持带玻璃边缘的下拉关闭播放页，并修复 RTL 滑块、切歌按钮和底栏水滴消失问题。</string>
 </resources>

@@ -529,4 +529,14 @@
     <string name="search_cat_chill">チル</string>
     <string name="search_cat_workout">ワークアウト</string>
     <string name="search_cat_focus">集中</string>
+    <string name="wn_098_glass_title">滑らかなガラスと明瞭な入力欄</string>
+    <string name="wn_098_glass_desc">モーダル動作を大幅に軽量化し、ガラス内の入力欄やボタンをはっきり見やすくしました。</string>
+    <string name="wn_098_colors_title">ジャケット多色ブレンドテーマ</string>
+    <string name="wn_098_colors_desc">プレイリスト・お気に入り・アルバム・検索のどの曲でもジャケットから複数色を自動抽出します。</string>
+    <string name="wn_098_lyrics_title">高精度な歌詞同期とアラビア語フォント</string>
+    <string name="wn_098_lyrics_desc">全曲の歌詞タイミングをより正確に調整し、どの言語設定でもアラビア語の曲名と歌詞を美しく表示します。</string>
+    <string name="wn_098_search_title">分離型ガラスバーと充実した検索</string>
+    <string name="wn_098_search_desc">独立した検索円ボタン、カラフルなカテゴリ、おすすめプレイリストを検索画面に追加しました。</string>
+    <string name="wn_098_rtl_title">スワイプで閉じる＆RTL修正</string>
+    <string name="wn_098_rtl_desc">再生画面を下スワイプでガラス演出付きで閉じられ、RTL時のスライダーやボタン配置も修正しました。</string>
 </resources>

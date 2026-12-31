@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -352,7 +353,7 @@ fun MystifyBottomBar(
                                 dragVelocityRatio = (stepDx / 28f).coerceIn(0f, 1f)
                                 if (abs(change.position.x - startX) > 10f || moved) {
                                     moved = true
-                                    dragFraction = xToSlot(change.position.x)
+                                    dragFraction = xToSlot(change.position.x).coerceIn(0f, (count - 1).toFloat())
                                     change.consume()
                                 }
                             }
@@ -455,6 +456,7 @@ fun MystifyBottomBar(
                     )
                     Box(
                         modifier = Modifier
+                            .align(AbsoluteAlignment.TopLeft)
                             .absoluteOffset { IntOffset(geom.leftPx.roundToInt(), geom.topPx.roundToInt()) }
                             .width(with(density) { geom.widthPx.toDp() })
                             .height(with(density) { geom.heightPx.toDp() })

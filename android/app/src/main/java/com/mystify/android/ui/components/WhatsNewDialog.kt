@@ -19,9 +19,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SwipeDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,29 +45,29 @@ data class WhatsNewItem(
 @Composable
 fun defaultWhatsNewHighlights(versionName: String): List<WhatsNewItem> = listOf(
     WhatsNewItem(
-        icon = Icons.Rounded.QueueMusic,
-        title = stringResource(R.string.wn_097_queue_title),
-        description = stringResource(R.string.wn_097_queue_desc),
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.wn_098_glass_title),
+        description = stringResource(R.string.wn_098_glass_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Movie,
-        title = stringResource(R.string.wn_097_canvas_title),
-        description = stringResource(R.string.wn_097_canvas_desc),
-    ),
-    WhatsNewItem(
-        icon = Icons.Rounded.Speed,
-        title = stringResource(R.string.wn_097_perf_title),
-        description = stringResource(R.string.wn_097_perf_desc),
+        icon = Icons.Rounded.Palette,
+        title = stringResource(R.string.wn_098_colors_title),
+        description = stringResource(R.string.wn_098_colors_desc),
     ),
     WhatsNewItem(
         icon = Icons.Rounded.Lyrics,
-        title = stringResource(R.string.wn_097_lyrics_title),
-        description = stringResource(R.string.wn_097_lyrics_desc),
+        title = stringResource(R.string.wn_098_lyrics_title),
+        description = stringResource(R.string.wn_098_lyrics_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.AutoAwesome,
-        title = stringResource(R.string.wn_097_polish_title),
-        description = stringResource(R.string.wn_097_polish_desc),
+        icon = Icons.Rounded.Search,
+        title = stringResource(R.string.wn_098_search_title),
+        description = stringResource(R.string.wn_098_search_desc),
+    ),
+    WhatsNewItem(
+        icon = Icons.Rounded.SwipeDown,
+        title = stringResource(R.string.wn_098_rtl_title),
+        description = stringResource(R.string.wn_098_rtl_desc),
     ),
 )
 
