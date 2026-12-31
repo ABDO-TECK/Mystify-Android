@@ -5,11 +5,12 @@
 - **تغييرات مُتحقَّق منها على `main` (غير منشورة بعد):**
   - **المرحلة 9.6** (توافق `v0.9.10`–`v0.9.12`) — Issues `#29`–`#32` مغلقة، CI أخضر 100% (Run `52870549632`، Commit `1025a4e`) ✅
   - **المرحلة 9.7** (توافق `v0.10.0`) — Issues `#33`–`#35` مغلقة، CI أخضر 100% (Run `52872758145`، Commit `65b0258`) ✅
+  - **المرحلة 9.8** (إصلاح بصريات Liquid Glass وشريط التنقل السفلي والقطرة الممسوكة) — Issue `#36` مغلقة، CI أخضر 100% (Run `52875377016`، Commit `224e18d`) ✅
   - **بدون إصدار GitHub Release جديد أو Tag أو رفع `versionCode`** بناءً على طلب المستخدم.
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.5:** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.5-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52872758145`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `52875377016`)
 - **حالة Release (آخر إصدار منشور `v0.9.5-beta.1`):** ✅ منشور (Run `52768913091`، 11m33s — `Permanent Beta keystore configured.`):
   - `Mystify-Android-0.9.5-beta.1-release.apk` (**موقَّعة رسمياً** — `79.10 MiB`)
   - `Mystify-Android-0.9.5-beta.1-debug.apk` (**موقَّعة رسمياً** — `85.45 MiB`)
@@ -17,6 +18,17 @@
   - `Mystify-Android-0.9.4-beta.1-to-0.9.5-beta.1-debug.delta` (`2.82 MiB` — **توفير 96.7%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.8 — Staged on `main` (Unpublished — Liquid Glass Bottom-Bar Optics & Droplet Fix)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issue `#36` مغلقة) — **بانتظار الإصدار القادم** (لم يُنشأ Release أو Tag؛ النسخة ما زالت `0.9.5-beta.1` / `versionCode = 14`)
+- **CI:** Run `52875377016` ✅ (أخضر 100% من المحاولة الأولى عبر جميع الوظائف الثلاث!)
+- **Commit:** `224e18d`
+- **ما تم إصلاحه:**
+  - `LiquidBackdrop.kt`: إضافة `BoundedGlassOptics` و`computeBoundedGlassOptics` وتقييد `REAL_LIQUID_GLASS_AGSL`: منع انعكاس القناة الزرقاء وتشويه الألوان (`rgbSplit` مقيّد بالبكسل `±2.2px`)، تقليل التكبير لنطاق طبيعي (`1.0..1.055`)، تقييد الانكسار (`maxSafeShift = min(halfDim * 0.26, 22px)`) و`spillReach` لمنع عكس بيانات المربعات المجاورة، وتحويل `localOffset` إلى `State<Offset>` يُقرأ في مرحلة الرسم فقط لمنع تجمّد الخلفية أثناء السحب.
+  - `NavigationChrome.kt`: إضافة `computeDropletGeometry` وفصل `MystifyBottomBar` إلى طبقتين غير متداخلتين (`barSurfaceBackdrop` تلتقط الخلفية + الأيقونات + الكبسولة الساكنة، وقطرة `BLOB` صافية فوقها عند الإمساك تعكس الأيقونات والصفحة خلفها بسلاسة ومطّة طبيعية دون `scaleX/scaleY`).
+  - إضافة اختبارات الوحدة والضغط (`10,000` دورة) في `Phase9_8LiquidGlassOpticsFixTest.kt`.
 
 ---
 
