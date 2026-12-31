@@ -627,7 +627,7 @@ fun RealLiquidGlassBackdropLayer(
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     val quality = LocalGlassQuality.current
-    if (!shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)) return
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || quality == GlassQuality.LOW) return
 
     val density = LocalDensity.current.density
     val shader = remember { RuntimeShader(REAL_LIQUID_GLASS_AGSL) }
