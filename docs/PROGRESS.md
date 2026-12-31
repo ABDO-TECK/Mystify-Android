@@ -1,18 +1,34 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.14 (`v0.9.8-beta.1` / `versionCode = 17`, `Pre-release`) — يشمل جميع إصلاحات وتحسينات المراحل 9.13–9.14 (تسريع وتنعيم أنيميشن النوافذ والقوائم الزجاجية، تقوية تباين الحقول والأزرار داخل النوافذ الزجاجية، استخراج لوحة ألوان ذكية متعددة الألوان من غلاف كل أغنية، إصلاح انعكاس شرائط التقدّم والصوت والمفاتيح في العربية RTL، تطبيق خط الآيفون العربي `IBM Plex Sans Arabic` على أسماء الأغاني والفنانين والكلمات العربية حتى عند استخدام واجهة إنجليزية أو أي لغة أخرى، معالجة تأخر مزامنة الكلمات في كل الأغاني بساعة إطار متصلة وتصحيح استطلاع `80ms` ومقدّم عرض `160ms`، إصلاح انعكاس زري الأغنية التالية والسابقة في RTL، إصلاح اختفاء قطرة الشريط السفلي الزجاجية أثناء السحب في RTL، سحب شاشة الأغنية للأسفل بإصبعك بإنيميشن زجاجي، شريط تنقل سفلي منفصل البحث بنمط iOS 26، وشاشة بحث غنية بالتصنيفات والاقتراحات مع اكتمال جميع الترجمات الـ 12 بمجموع **521/521 مفتاح**) ✅
+- **آخر إصدار منشور:** المرحلة 9.15 (`v0.9.9-beta.1` / `versionCode = 18`, `Pre-release`) — يشمل جميع إصلاحات وتحسينات الأداء والسلاسة (تحويل جميع القوائم المنزلقة والنوافذ الزجاجية إلى حركات GPU عبر `Animatable` مع `computeOverlayPreBlurRadiusPx` ثابت وتجميد الخلفيات لمنع إعادة التصيير وإزالة الثقل، تقوية تباين النوافذ الزجاجية و`WhatsNewDialog` و`UpdateSheet` لمنع ذوبان المحتوى في المنتصف، توحيد سحب شاشة الأغنية للأسفل وسحب `MiniPlayerBar` للأعلى عبر حاوية GPU واحدة تمنع تعليق الشاشة، إصلاح خروج أزرار المشغّل المصغّر عن الإطار في العربية RTL، تثبيت شريط التقدّم ومستوى الصوت من اليسار لليمين في العربية، وإصلاح بقايا اللغة العربية في الإعدادات عند التبديل إلى الإنجليزية عبر `LocaleHelper.applyLocaleToApplication` وسياق Activity، مع اكتمال جميع الترجمات الـ 12 بمجموع **531/531 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.14 (`v0.9.8-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.8-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m25s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 6m36s — Run `52924477947`)
-- **حالة Release (آخر إصدار منشور `v0.9.8-beta.1`):** ✅ منشور (Run `52925868013` — 10m48s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.8-beta.1-release.apk` (**موقَّعة رسمياً** — `80.54 MiB`)
-  - `Mystify-Android-0.9.8-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.04 MiB`)
-  - `Mystify-Android-0.9.7-beta.1-to-0.9.8-beta.1-release.delta` (`11.79 MiB` — **توفير 85.4%!**)
-  - `Mystify-Android-0.9.7-beta.1-to-0.9.8-beta.1-debug.delta` (`2.06 MiB` — **توفير 97.6%!**)
-  - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
+- **إصدار المرحلة 9.15 (`v0.9.9-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.9-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m30s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 8m35s — Run `52933004207`)
+- **حالة Release (آخر إصدار منشور `v0.9.9-beta.1`):** ✅ منشور (Run `52934753462` — 13m43s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.9-beta.1-release.apk` (**موقَّعة رسمياً** — `80.57 MiB`)
+  - `Mystify-Android-0.9.9-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.07 MiB`)
+  - `Mystify-Android-0.9.8-beta.1-to-0.9.9-beta.1-release.delta` (`4.12 MiB` — **توفير 94.9%!**)
+  - `Mystify-Android-0.9.8-beta.1-to-0.9.9-beta.1-debug.delta` (`1.99 MiB` — **توفير 97.7%!**)
+  - `update-manifest.json` (`2,613 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.15 — Released (`v0.9.9-beta.1` / `versionCode = 18`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#43` مغلقة)
+- **CI:** Run `52933004207` ✅ (`Rust Core & Stress Tests` 3m30s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 8m35s)
+- **Release:** Run `52934753462` ✅ (13m43s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.9-beta.1
+- **Commit:** `9996d1e`
+- **ما تم إنجازه:**
+  - **تسريع جميع القوائم المنزلقة والنوافذ الزجاجية (120fps بدون ثقل):** تحويل `LiquidGlassModal` و`LiquidGlassSheet` في `LiquidGlassOverlays.kt` إلى `Animatable(0f)` و`drawBehind` (صفر إعادة تركيب أثناء الحركة)، وإضافة `overlayFrosted = true` و`computeOverlayPreBlurRadiusPx` الثابت في `LiquidBackdrop.kt` و`LiquidGlass.kt` لتفادي إعادة ترجمة `RenderEffect` وإبطال كاش HWUI في كل إطار، مع تجميد `DetailTopWash` (`DetailScreens.kt`) و`stageBgBackdrop` (`StageScreen.kt`) و`bgBackdropState`/`backdropState` (`MainActivity.kt`) أثناء فتح النوافذ أو تغطية شاشة الأغنية.
+  - **وضوح تام للنوافذ الزجاجية (منع ذوبان المحتوى):** إضافة تدرّج قراءة ضبابي عالي التباين داخل `LiquidGlassModal` و`LiquidGlassSheet` وتقوية بطاقات `WhatsNewDialog.kt` و`UpdateSheet.kt` بخلفيات `colors.raised.copy(...)` وإطارات `1.dp` ونصوص أوضح.
+  - **توحيد سحب شاشة الأغنية نزولاً وصعوداً ومنع تعليقها:** استبدال حالة `dismissingBySwipe` المنفصلة في `StageScreen.kt` بحاوية GPU موحّدة بـ `Animatable(0f)` في `MainActivity.kt` مع `computeNextStageProgress` و`resolveStageSettleTarget`، وإضافة السحب للأعلى من `MiniPlayerBar.kt` لفتح الشاشة بسلاسة، وإيقاف استطلاع الطيف الصوتي مؤقتاً أثناء الانتقال أو فتح القوائم.
+  - **إصلاح خروج أزرار `MiniPlayerBar` عن الإطار في العربية (RTL):** نقل `padding(end = 10.dp)` إلى الـ `Row` الخارجي، وتصغير التباعد والأزرار داخل الحاوية المثبّتة على `LayoutDirection.Ltr`، وتثبيت شريط التقدّم السفلي الرفيع من اليسار لليمين.
+  - **إرجاع شريط التقدّم ومستوى الصوت إلى LTR في العربية:** تغليف شريط التقدّم وتوقيت الأغنية وشريط الصوت في `StageScreen.kt` وشريط صوت UPnP في `Phase8Screens.kt` بـ `LocalLayoutDirection provides LayoutDirection.Ltr`.
+  - **القضاء على بقايا اللغة العربية في الإعدادات عند التبديل للإنجليزية:** إضافة `buildLocalizedConfiguration` و`applyLocaleToApplication` مع `LocaleList` في `LocaleHelper.kt`، واستدعاؤها قبل `recreate()` في `MainActivity.kt`، وتمرير `this@MainActivity` بدلاً من `applicationContext` إلى `activeDevice.localizedLabel(...)` و`AppUpdater.downloadAndVerifyUpdate(...)`.
+  - **الترقيات والترجمة والاختبارات:** رفع الإصدار إلى `0.9.9-beta.1` (`versionCode = 18`)، وإضافة 10 مفاتيح `wn_099_*` مترجمة بالكامل عبر جميع اللغات الـ 12 (**531/531 مفتاح** بصفر أخطاء وصفر BOM)، وتحديث حرّاس النسخة/البنية في اختبارات 9.11 و9.13 و9.14، وإضافة `Phase9_15Release099Test.kt` (اختبار ضغط `10,000` دورة لـ `computeNextStageProgress` و`resolveStageSettleTarget` وفحص حدود `computeOverlayPreBlurRadiusPx`).
 
 ---
 
