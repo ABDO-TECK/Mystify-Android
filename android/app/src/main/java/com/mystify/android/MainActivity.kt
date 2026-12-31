@@ -1405,7 +1405,9 @@ class MainActivity : ComponentActivity() {
                                     // Re-check for a newer release before downloading so users jump straight to latest.
                                     val fresh = AppUpdater.checkForBetaUpdate(applicationContext)
                                     val freshOffer = fresh.offer
-                                    if (fresh.hasUpdate && freshOffer != null && freshOffer.versionCode > targetOffer.versionCode) {
+                                    val freshVer = freshOffer?.let { com.mystify.android.core.UpdatePolicy.parseSemVer(it.version) }
+                                    val targetVer = com.mystify.android.core.UpdatePolicy.parseSemVer(targetOffer.version)
+                                    if (fresh.ok && freshOffer != null && freshVer != null && targetVer != null && freshVer > targetVer) {
                                         targetOffer = freshOffer
                                         updateOffer = freshOffer
                                         showToast(getString(R.string.p96_update_switched))
