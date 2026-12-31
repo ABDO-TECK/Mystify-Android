@@ -2,6 +2,7 @@ package com.mystify.android.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -52,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -193,36 +196,45 @@ fun LiquidGlassModal(
     ) {
         val sceneBackdrop = LocalLiquidBackdrop.current
         val scope = rememberCoroutineScope()
-        var visible by remember { mutableStateOf(false) }
+        val openAnim = remember { Animatable(0f) }
         var isDismissing by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) { visible = true }
+
+        LaunchedEffect(Unit) {
+            openAnim.animateTo(1f, animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing))
+        }
 
         fun triggerAnimatedDismiss() {
             if (!dismissible || isDismissing) return
             isDismissing = true
-            visible = false
             scope.launch {
-                delay(180L)
+                openAnim.animateTo(0f, animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
                 onDismissRequest()
             }
         }
 
-        val openProgress by animateFloatAsState(
-            targetValue = if (visible) 1f else 0f,
-            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
-            label = "modalOpenProgress",
-        )
-        val scrimAlpha = openProgress * (if (isGlass) 0.44f else 0.52f)
-        val modalScale = 0.95f + 0.05f * openProgress
-        val modalAlpha = openProgress.coerceIn(0f, 1f)
-        val isModalAnimating = openProgress > 0.01f && openProgress < 0.99f
+        val modalVeil = remember(isGlass, colors.popup, colors.isLight) {
+            if (isGlass) {
+                val base = colors.popup
+                Brush.verticalGradient(
+                    listOf(
+                        base.copy(alpha = if (colors.isLight) 0.82f else 0.78f),
+                        base.copy(alpha = if (colors.isLight) 0.88f else 0.85f),
+                        base.copy(alpha = if (colors.isLight) 0.84f else 0.80f),
+                    ),
+                )
+            } else {
+                null
+            }
+        }
 
         BackHandler(enabled = dismissible) { triggerAnimatedDismiss() }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.scrim.copy(alpha = scrimAlpha))
+                .drawBehind {
+                    drawRect(colors.scrim.copy(alpha = openAnim.value.coerceIn(0f, 1f) * (if (isGlass) 0.54f else 0.58f)))
+                }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -239,9 +251,11 @@ fun LiquidGlassModal(
                     .widthIn(max = maxWidth)
                     .fillMaxWidth()
                     .graphicsLayer {
-                        scaleX = modalScale
-                        scaleY = modalScale
-                        alpha = modalAlpha
+                        val p = openAnim.value.coerceIn(0f, 1f)
+                        val s = 0.95f + 0.05f * p
+                        scaleX = s
+                        scaleY = s
+                        alpha = p
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -253,19 +267,14 @@ fun LiquidGlassModal(
                 material = GlassMaterialPreset.REGULAR,
                 useBackdrop = true,
                 explicitBackdrop = sceneBackdrop,
-                isAnimating = isModalAnimating,
+                overlayFrosted = true,
             ) {
-                // Translucent frosted backing keeps form inputs & option rows crisp over busy scenes.
+                // High-contrast frosted backing keeps modal content razor-sharp and readable
+                // over busy scenes while glass borders retain crisp optical refraction.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            if (isGlass) {
-                                colors.popup.copy(alpha = if (colors.isLight) 0.56f else 0.52f)
-                            } else {
-                                Color.Transparent
-                            },
-                        )
+                        .then(if (modalVeil != null) Modifier.background(modalVeil) else Modifier)
                         .padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -307,44 +316,51 @@ fun LiquidGlassSheet(
     ) {
         val sceneBackdrop = LocalLiquidBackdrop.current
         val scope = rememberCoroutineScope()
-        var visible by remember { mutableStateOf(false) }
+        val openAnim = remember { Animatable(0f) }
+        val dragAnim = remember { Animatable(0f) }
         var isDismissing by remember { mutableStateOf(false) }
-        var dragOffsetPx by remember { mutableFloatStateOf(0f) }
-        LaunchedEffect(Unit) { visible = true }
+
+        LaunchedEffect(Unit) {
+            openAnim.animateTo(1f, animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing))
+        }
 
         fun triggerAnimatedDismiss() {
             if (!dismissible || isDismissing) return
             isDismissing = true
-            visible = false
             scope.launch {
-                delay(220L)
+                openAnim.animateTo(0f, animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing))
                 onDismissRequest()
             }
         }
 
         val dismissSlidePx = with(density) { 420.dp.toPx() }
-        val isDragging = dragOffsetPx != 0f
-        val animDragY by animateFloatAsState(
-            targetValue = if (visible) dragOffsetPx else dismissSlidePx,
-            animationSpec = when {
-                isDragging -> MystifySprings.snap()
-                visible -> tween(durationMillis = 200, easing = FastOutSlowInEasing)
-                else -> tween(durationMillis = 190, easing = FastOutSlowInEasing)
-            },
-            label = "glassSheetDragY",
-        )
-        val openProgress = (1f - (animDragY / dismissSlidePx).coerceIn(0f, 1f))
-        val scrimAlpha = openProgress * (if (isGlass) 0.30f else 0.48f)
-        val isSheetAnimating = isDragging || (openProgress > 0.01f && openProgress < 0.99f)
         val dismissThresholdPx = with(density) { 120.dp.toPx() }
         val pullLimitPx = with(density) { 26.dp.toPx() }
+
+        val sheetVeil = remember(isGlass, colors.popup, colors.isLight) {
+            if (isGlass) {
+                val base = colors.popup
+                Brush.verticalGradient(
+                    listOf(
+                        base.copy(alpha = if (colors.isLight) 0.78f else 0.72f),
+                        base.copy(alpha = if (colors.isLight) 0.84f else 0.80f),
+                        base.copy(alpha = if (colors.isLight) 0.82f else 0.78f),
+                    ),
+                )
+            } else {
+                null
+            }
+        }
 
         BackHandler(enabled = dismissible) { triggerAnimatedDismiss() }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.scrim.copy(alpha = scrimAlpha))
+                .drawBehind {
+                    val p = (openAnim.value - (dragAnim.value / dismissSlidePx).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+                    drawRect(colors.scrim.copy(alpha = p * (if (isGlass) 0.38f else 0.50f)))
+                }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -362,8 +378,10 @@ fun LiquidGlassSheet(
                     .fillMaxWidth()
                     .heightIn(max = maxHeight)
                     .graphicsLayer {
-                        translationY = animDragY
-                        alpha = (openProgress * 1.45f).coerceIn(0f, 1f)
+                        val slideY = (1f - openAnim.value) * dismissSlidePx + dragAnim.value
+                        val visP = (1f - (slideY / dismissSlidePx).coerceIn(0f, 1f))
+                        translationY = slideY
+                        alpha = (visP * 1.6f).coerceIn(0f, 1f)
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -375,10 +393,13 @@ fun LiquidGlassSheet(
                 material = GlassMaterialPreset.REGULAR,
                 useBackdrop = true,
                 explicitBackdrop = sceneBackdrop,
-                extraOffsetY = { animDragY },
-                isAnimating = isSheetAnimating,
+                overlayFrosted = true,
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (sheetVeil != null) Modifier.background(sheetVeil) else Modifier),
+                ) {
                     // Swipeable grab handle area
                     Box(
                         modifier = Modifier
@@ -387,19 +408,27 @@ fun LiquidGlassSheet(
                                 if (!dismissible) return@pointerInput
                                 detectVerticalDragGestures(
                                     onDragEnd = {
-                                        if (dragOffsetPx > dismissThresholdPx) {
+                                        if (dragAnim.value > dismissThresholdPx) {
                                             triggerAnimatedDismiss()
+                                        } else {
+                                            scope.launch {
+                                                dragAnim.animateTo(0f, MystifySprings.smooth())
+                                            }
                                         }
-                                        dragOffsetPx = 0f
                                     },
-                                    onDragCancel = { dragOffsetPx = 0f },
+                                    onDragCancel = {
+                                        scope.launch {
+                                            dragAnim.animateTo(0f, MystifySprings.smooth())
+                                        }
+                                    },
                                     onVerticalDrag = { _, dragAmount ->
-                                        val next = dragOffsetPx + dragAmount
-                                        dragOffsetPx = if (next < 0f) {
+                                        val next = dragAnim.value + dragAmount
+                                        val clamped = if (next < 0f) {
                                             rubberBandOffset(next, pullLimitPx)
                                         } else {
                                             next
                                         }
+                                        scope.launch { dragAnim.snapTo(clamped) }
                                     },
                                 )
                             }

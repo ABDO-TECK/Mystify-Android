@@ -537,4 +537,14 @@
     <string name="wn_098_search_desc">Pulsante Cerca circolare indipendente, categorie colorate e playlist da scoprire.</string>
     <string name="wn_098_rtl_title">Trascina il player e fix RTL</string>
     <string name="wn_098_rtl_desc">Chiudi il brano trascinandolo verso il basso con effetto vetro e controlli RTL corretti.</string>
+    <string name="wn_099_perf_title">Menu e pannelli più fluidi</string>
+    <string name="wn_099_perf_desc">I menu opzioni e i popup scorrono ora senza scatti in playlist, brani preferiti e schermata brano.</string>
+    <string name="wn_099_modal_title">Finestre satinate nitide</string>
+    <string name="wn_099_modal_desc">Avvisi di aggiornamento, novità e popup mantengono piena leggibilità anche su sfondi molto colorati.</string>
+    <string name="wn_099_stage_title">Trascina il player giù e su</string>
+    <string name="wn_099_stage_desc">Abbassa la schermata brano senza blocchi e scorri verso l\'alto dalla mini barra per riaprirla quando vuoi.</string>
+    <string name="wn_099_controls_title">Controlli bilanciati in arabo</string>
+    <string name="wn_099_controls_desc">I tasti del mini player restano dentro il bordo e le barre di avanzamento e volume vanno da sinistra a destra.</string>
+    <string name="wn_099_locale_title">Cambio lingua immediato e completo</string>
+    <string name="wn_099_locale_desc">Passare tra arabo, inglese o altre lingue aggiorna le Impostazioni senza residui della lingua precedente.</string>
 </resources>

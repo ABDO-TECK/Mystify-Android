@@ -18,10 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SwipeDown
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,28 +46,28 @@ data class WhatsNewItem(
 fun defaultWhatsNewHighlights(versionName: String): List<WhatsNewItem> = listOf(
     WhatsNewItem(
         icon = Icons.Rounded.AutoAwesome,
-        title = stringResource(R.string.wn_098_glass_title),
-        description = stringResource(R.string.wn_098_glass_desc),
+        title = stringResource(R.string.wn_099_perf_title),
+        description = stringResource(R.string.wn_099_perf_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Palette,
-        title = stringResource(R.string.wn_098_colors_title),
-        description = stringResource(R.string.wn_098_colors_desc),
+        icon = Icons.Rounded.Layers,
+        title = stringResource(R.string.wn_099_modal_title),
+        description = stringResource(R.string.wn_099_modal_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Lyrics,
-        title = stringResource(R.string.wn_098_lyrics_title),
-        description = stringResource(R.string.wn_098_lyrics_desc),
+        icon = Icons.Rounded.TouchApp,
+        title = stringResource(R.string.wn_099_stage_title),
+        description = stringResource(R.string.wn_099_stage_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Search,
-        title = stringResource(R.string.wn_098_search_title),
-        description = stringResource(R.string.wn_098_search_desc),
+        icon = Icons.Rounded.Tune,
+        title = stringResource(R.string.wn_099_controls_title),
+        description = stringResource(R.string.wn_099_controls_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.SwipeDown,
-        title = stringResource(R.string.wn_098_rtl_title),
-        description = stringResource(R.string.wn_098_rtl_desc),
+        icon = Icons.Rounded.Language,
+        title = stringResource(R.string.wn_099_locale_title),
+        description = stringResource(R.string.wn_099_locale_desc),
     ),
 )
 
@@ -155,8 +155,8 @@ fun LiquidGlassWhatsNewModal(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(SquircleShape(14.dp))
-                            .background(colors.tone(if (colors.isLight) 0.45f else 0.06f))
-                            .border(0.75.dp, colors.tone(0.14f), SquircleShape(14.dp))
+                            .background(colors.raised.copy(alpha = if (colors.isLight) 0.68f else 0.82f))
+                            .border(1.dp, colors.tone(0.20f), SquircleShape(14.dp))
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.Top,
@@ -165,7 +165,7 @@ fun LiquidGlassWhatsNewModal(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(colors.accent.copy(alpha = 0.18f)),
+                                .background(colors.accent.copy(alpha = 0.22f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(item.icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
@@ -182,7 +182,7 @@ fun LiquidGlassWhatsNewModal(
                             Text(
                                 text = item.description,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.muted,
+                                color = colors.text.copy(alpha = 0.82f),
                             )
                         }
                     }
@@ -193,13 +193,14 @@ fun LiquidGlassWhatsNewModal(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(SquircleShape(12.dp))
-                            .background(colors.tone(0.04f))
+                            .background(colors.raised.copy(alpha = if (colors.isLight) 0.64f else 0.72f))
+                            .border(1.dp, colors.tone(0.16f), SquircleShape(12.dp))
                             .padding(12.dp),
                     ) {
                         Text(
                             text = customNotes.take(1200),
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.muted,
+                            color = colors.text.copy(alpha = 0.82f),
                         )
                     }
                 }

@@ -539,4 +539,14 @@
     <string name="wn_098_search_desc">独立圆形搜索按钮、多彩分类卡片以及搜索页推荐歌单。</string>
     <string name="wn_098_rtl_title">下拉关闭播放页与 RTL 修复</string>
     <string name="wn_098_rtl_desc">支持带玻璃边缘的下拉关闭播放页，并修复 RTL 滑块、切歌按钮和底栏水滴消失问题。</string>
+    <string name="wn_099_perf_title">丝滑流畅的菜单与弹窗</string>
+    <string name="wn_099_perf_desc">歌单、喜欢歌曲与播放页中的选项菜单和弹窗现已顺滑展开，告别卡顿。</string>
+    <string name="wn_099_modal_title">清晰通透的磨砂对话框</string>
+    <string name="wn_099_modal_desc">更新提示、新功能摘要与各类弹窗在鲜艳背景上依然文字清晰、层次分明。</string>
+    <string name="wn_099_stage_title">上下滑动收起与展开播放器</string>
+    <string name="wn_099_stage_desc">下拉播放页更跟手且不再卡住，随时上滑迷你播放栏即可重新展开。</string>
+    <string name="wn_099_controls_title">阿语界面播放控件更协调</string>
+    <string name="wn_099_controls_desc">迷你播放栏按钮整齐保留在边框内，进度条与音量条始终从左到右调节。</string>
+    <string name="wn_099_locale_title">完整即时的语言切换</string>
+    <string name="wn_099_locale_desc">在阿语、英语或其他语言间切换后，设置页面会完全刷新，不再残留旧语言。</string>
 </resources>

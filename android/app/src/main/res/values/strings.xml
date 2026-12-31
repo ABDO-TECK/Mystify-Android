@@ -537,4 +537,14 @@
     <string name="wn_098_search_desc">New floating separated Search button, colorful browse categories, and discovery playlists right inside Search.</string>
     <string name="wn_098_rtl_title">Swipe-Down Player &amp; Arabic RTL Fixes</string>
     <string name="wn_098_rtl_desc">Drag Now Playing down smoothly with glass edges, plus fixed RTL sliders, transport buttons, and sliding navigation droplet.</string>
+    <string name="wn_099_perf_title">Silky-Smooth Menus &amp; Sheets</string>
+    <string name="wn_099_perf_desc">Option sheets and popups now glide effortlessly without stutter on playlists, liked songs, and Now Playing.</string>
+    <string name="wn_099_modal_title">Crystal-Clear Frosted Dialogs</string>
+    <string name="wn_099_modal_desc">Update notices, What\'s New cards, and popups now keep crisp readability over vibrant backgrounds.</string>
+    <string name="wn_099_stage_title">Swipe Down &amp; Swipe Up Player</string>
+    <string name="wn_099_stage_desc">Pull Now Playing down smoothly without getting stuck, and swipe up from the mini bar anytime to reopen it.</string>
+    <string name="wn_099_controls_title">Balanced Arabic Player Controls</string>
+    <string name="wn_099_controls_desc">Mini player buttons stay neatly inside the frame in Arabic, and seek &amp; volume sliders always run left to right.</string>
+    <string name="wn_099_locale_title">Instant Full Language Switching</string>
+    <string name="wn_099_locale_desc">Switching between Arabic, English, or any language now refreshes Settings cleanly with no leftover text.</string>
 </resources>

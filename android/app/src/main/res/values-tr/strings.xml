@@ -539,4 +539,14 @@
     <string name="wn_098_search_desc">Ayrı yüzen Arama düğmesi, renkli kategori kartları ve keşfet çalma listeleri.</string>
     <string name="wn_098_rtl_title">Kaydırarak Kapatma ve RTL Düzeltmeleri</string>
     <string name="wn_098_rtl_desc">Çalma ekranını cam kenarla aşağı kaydırarak kapatın; RTL kaydırıcılar, düğmeler ve alt çubuk damlası düzeltildi.</string>
+    <string name="wn_099_perf_title">Akıcı Menüler ve Paneller</string>
+    <string name="wn_099_perf_desc">Seçenek menüleri ve pencereler artık çalma listeleri, beğenilenler ve çalan şarkı ekranında takılmadan kayar.</string>
+    <string name="wn_099_modal_title">Net Buzlu Cam Pencereler</string>
+    <string name="wn_099_modal_desc">Güncelleme bildirimleri, yenilikler ve pencereler canlı arka planlarda bile net şekilde okunur.</string>
+    <string name="wn_099_stage_title">Aşağı ve Yukarı Kaydırılan Oynatıcı</string>
+    <string name="wn_099_stage_desc">Çalan şarkıyı takılmadan aşağı indirin ve mini çubuğu yukarı kaydırarak istediğiniz an tekrar açın.</string>
+    <string name="wn_099_controls_title">Dengeli Arapça Oynatıcı Kontrolleri</string>
+    <string name="wn_099_controls_desc">Mini oynatıcı düğmeleri çerçeve içinde kalır; ilerleme ve ses çubukları her zaman soldan sağa çalışır.</string>
+    <string name="wn_099_locale_title">Anında Tam Dil Değişimi</string>
+    <string name="wn_099_locale_desc">Arapça, İngilizce veya başka bir dile geçerken Ayarlar eski dil kalıntısı olmadan yenilenir.</string>
 </resources>

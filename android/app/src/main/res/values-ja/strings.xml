@@ -539,4 +539,14 @@
     <string name="wn_098_search_desc">独立した検索円ボタン、カラフルなカテゴリ、おすすめプレイリストを検索画面に追加しました。</string>
     <string name="wn_098_rtl_title">スワイプで閉じる＆RTL修正</string>
     <string name="wn_098_rtl_desc">再生画面を下スワイプでガラス演出付きで閉じられ、RTL時のスライダーやボタン配置も修正しました。</string>
+    <string name="wn_099_perf_title">さらに滑らかなメニュー表示</string>
+    <string name="wn_099_perf_desc">プレイリスト・お気に入り・再生画面のオプションシートとポップアップがカクつかず滑らかに開きます。</string>
+    <string name="wn_099_modal_title">くっきり見やすいすりガラス画面</string>
+    <string name="wn_099_modal_desc">更新通知や新着情報、各種ポップアップの内容がカラフルな背景の上でもはっきり読めます。</string>
+    <string name="wn_099_stage_title">上下スワイプで開閉するプレイヤー</string>
+    <string name="wn_099_stage_desc">再生画面を下へスムーズに閉じられ、ミニバーを上へスワイプすればいつでも再び開けます。</string>
+    <string name="wn_099_controls_title">アラビア語表示での操作最適化</string>
+    <string name="wn_099_controls_desc">ミニプレイヤーのボタンが枠内に収まり、シークバーと音量バーは常に左から右へ動きます。</string>
+    <string name="wn_099_locale_title">即座に完了する言語切り替え</string>
+    <string name="wn_099_locale_desc">アラビア語や英語などへの切り替え時、設定画面に前の言語が残らずきれいに更新されます。</string>
 </resources>

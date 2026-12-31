@@ -642,22 +642,24 @@ fun CastConnectScreen(
                                 }
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
-                                LiquidGlassSlider(
-                                    value = upnpVolume,
-                                    onValueChange = { upnpVolume = it },
-                                    onValueChangeFinished = {
-                                        val pct = (upnpVolume * 100f).toLong().coerceIn(0L, 100L)
-                                        scope.launch { MystifyNative.upnpCommand("volume", pct) }
-                                    },
-                                    scale = 0.85f,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text("${(upnpVolume * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.muted)
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+                                    LiquidGlassSlider(
+                                        value = upnpVolume,
+                                        onValueChange = { upnpVolume = it },
+                                        onValueChangeFinished = {
+                                            val pct = (upnpVolume * 100f).toLong().coerceIn(0L, 100L)
+                                            scope.launch { MystifyNative.upnpCommand("volume", pct) }
+                                        },
+                                        scale = 0.85f,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text("${(upnpVolume * 100f).toInt()}%", style = MaterialTheme.typography.labelLarge, color = colors.muted)
+                                }
                             }
                         }
                     }

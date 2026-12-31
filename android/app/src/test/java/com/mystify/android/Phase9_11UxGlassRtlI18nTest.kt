@@ -228,7 +228,7 @@ class Phase9_11UxGlassRtlI18nTest {
 
         val overlays = File(src, "ui/components/LiquidGlassOverlays.kt").readText()
         assertTrue(overlays.contains("GlassMaterialPreset.REGULAR"))
-        assertTrue(overlays.contains("extraOffsetY = { animDragY }"))
+        assertTrue(overlays.contains("overlayFrosted = true"))
 
         val stage = File(src, "ui/screens/StageScreen.kt").readText()
         assertTrue(stage.contains("Icons.Rounded.MoreVert"))

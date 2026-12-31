@@ -5,7 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +71,9 @@ fun MiniPlayerBar(
     modifier: Modifier = Modifier,
     coverShapeStyle: CoverShapeStyle = CoverShapeStyle.ROUNDED,
     onPrevious: () -> Unit = {},
+    onSwipeUpStart: () -> Unit = {},
+    onSwipeUpDelta: (Float) -> Unit = {},
+    onSwipeUpEnd: (Float) -> Unit = {},
 ) {
     val track = snapshot.nowPlaying ?: return
     val colors = LocalMystifyColors.current
@@ -87,9 +94,53 @@ fun MiniPlayerBar(
     val quality = LocalGlassQuality.current
     val useRealBackdrop = isGlass && backdrop != null && shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
 
+    val swipeUpModifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            var dragging = false
+            var lastY = down.position.y
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    if (!change.pressed) break
+                    val dx = change.position.x - down.position.x
+                    val totalDy = change.position.y - down.position.y
+                    if (!dragging) {
+                        if (totalDy < -12f && kotlin.math.abs(totalDy) > kotlin.math.abs(dx) * 1.25f) {
+                            dragging = true
+                            lastY = change.position.y
+                            onSwipeUpStart()
+                            onSwipeUpDelta(totalDy)
+                            change.consume()
+                        } else if (kotlin.math.abs(dx) > 18f || totalDy > 18f) {
+                            break
+                        }
+                    } else {
+                        val stepDy = change.position.y - lastY
+                        lastY = change.position.y
+                        if (stepDy != 0f) {
+                            onSwipeUpDelta(stepDy)
+                        }
+                        change.consume()
+                    }
+                }
+            } finally {
+                if (dragging) {
+                    val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                    onSwipeUpEnd(velY)
+                }
+            }
+        }
+    }
+
     val containerModifier = if (isGlass) {
         val base = modifier
             .fillMaxWidth()
+            .then(swipeUpModifier)
             .liquidPressFeedback(interactionSource = barInteraction)
             .clip(shape)
 
@@ -131,6 +182,7 @@ fun MiniPlayerBar(
     } else {
         modifier
             .fillMaxWidth()
+            .then(swipeUpModifier)
             .clip(shape)
             .background(colors.raised, shape)
             .border(1.dp, colors.tone(0.10f), shape)
@@ -154,9 +206,10 @@ fun MiniPlayerBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp),
+                    .height(64.dp)
+                    .padding(end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (fullBleedCover) {
                     val leftEdgeShape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 4.dp, bottomEnd = 4.dp)
@@ -256,97 +309,98 @@ fun MiniPlayerBar(
                 }
 
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(
-                    modifier = Modifier.padding(end = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    MystifyIconButton(
-                        icon = Icons.Rounded.SkipPrevious,
-                        contentDescription = stringResource(R.string.action_previous),
-                        onClick = onPrevious,
-                        size = 34.dp,
-                        iconSize = 19.dp,
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(colors.playBg, if (isGlass) colors.playBg.copy(alpha = 0.88f) else colors.playBg)
-                                ),
-                                CircleShape,
-                            )
-                            .then(
-                                if (isGlass) {
-                                    Modifier.border(
-                                        1.dp,
-                                        Brush.linearGradient(
-                                            listOf(Color.White.copy(alpha = 0.70f), colors.accent.copy(alpha = 0.35f))
-                                        ),
-                                        CircleShape,
-                                    )
-                                } else Modifier
-                            )
-                            .liquidPressFeedback(onClick = onTogglePlay),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (isGlass) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color.White.copy(alpha = 0.32f), Color.Transparent)
-                                        ),
-                                        CircleShape,
-                                    ),
-                            )
-                        }
-                        if (snapshot.audioLoading) {
-                            CircularProgressIndicator(
-                                color = colors.playColor,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        } else {
-                            ContextualIconSwap(
-                                icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
-                                tint = colors.playColor,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
-                    }
+                        MystifyIconButton(
+                            icon = Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.action_previous),
+                            onClick = onPrevious,
+                            size = 32.dp,
+                            iconSize = 18.dp,
+                        )
 
-                    MystifyIconButton(
-                        icon = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.action_next),
-                        onClick = onNext,
-                        size = 34.dp,
-                        iconSize = 19.dp,
-                    )
-                }
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(colors.playBg, if (isGlass) colors.playBg.copy(alpha = 0.88f) else colors.playBg)
+                                    ),
+                                    CircleShape,
+                                )
+                                .then(
+                                    if (isGlass) {
+                                        Modifier.border(
+                                            1.dp,
+                                            Brush.linearGradient(
+                                                listOf(Color.White.copy(alpha = 0.70f), colors.accent.copy(alpha = 0.35f))
+                                            ),
+                                            CircleShape,
+                                        )
+                                    } else Modifier
+                                )
+                                .liquidPressFeedback(onClick = onTogglePlay),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isGlass) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color.White.copy(alpha = 0.32f), Color.Transparent)
+                                            ),
+                                            CircleShape,
+                                        ),
+                                )
+                            }
+                            if (snapshot.audioLoading) {
+                                CircularProgressIndicator(
+                                    color = colors.playColor,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            } else {
+                                ContextualIconSwap(
+                                    icon = if (snapshot.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = stringResource(if (snapshot.playing) R.string.action_pause else R.string.action_play),
+                                    tint = colors.playColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+
+                        MystifyIconButton(
+                            icon = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.action_next),
+                            onClick = onNext,
+                            size = 32.dp,
+                            iconSize = 18.dp,
+                        )
+                    }
                 }
             }
 
-            // Thin playback progress track along the bottom edge.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(colors.tone(0.10f)),
-            ) {
+            // Thin playback progress track along the bottom edge (always LTR).
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(snapshot.progressFraction)
+                        .fillMaxWidth()
                         .height(2.5.dp)
-                        .background(
-                            Brush.horizontalGradient(listOf(colors.accent.copy(alpha = 0.78f), colors.accent))
-                        ),
-                )
+                        .background(colors.tone(0.10f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(snapshot.progressFraction)
+                            .height(2.5.dp)
+                            .background(
+                                Brush.horizontalGradient(listOf(colors.accent.copy(alpha = 0.78f), colors.accent))
+                            ),
+                    )
+                }
             }
         }
     }

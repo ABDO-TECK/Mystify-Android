@@ -15,6 +15,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,11 +53,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -159,6 +167,9 @@ import com.mystify.android.ui.screens.ShowDetailScreen
 import com.mystify.android.ui.screens.StageScreen
 import com.mystify.android.ui.screens.ThemeStudioScreen
 import com.mystify.android.ui.screens.WhatsNewScreen
+import com.mystify.android.ui.screens.computeNextStageProgress
+import com.mystify.android.ui.screens.computeStageSwipeDismissVisual
+import com.mystify.android.ui.screens.resolveStageSettleTarget
 import com.mystify.android.ui.theme.ExtractedCoverPalette
 import com.mystify.android.ui.theme.MystifyPreset
 import com.mystify.android.ui.theme.MystifySkin
@@ -305,6 +316,10 @@ class MainActivity : ComponentActivity() {
             }
             var audioQuality by remember { mutableStateOf(AudioQualityOption.AUTO) }
             var stageOpen by remember { mutableStateOf(false) }
+            var stageDragging by remember { mutableStateOf(false) }
+            val stageProgress = remember { Animatable(0f) }
+            var rootHeightPx by remember { mutableFloatStateOf(1f) }
+            val stageTransitionShape = remember { RoundedCornerShape(32.dp) }
             var currentLyricsOffsetMs by remember { mutableLongStateOf(0L) }
             var updateOffer by remember { mutableStateOf<UpdateOffer?>(null) }
             var showUpdateSheet by remember { mutableStateOf(false) }
@@ -333,6 +348,13 @@ class MainActivity : ComponentActivity() {
             val activeTrackRawColor by remember { derivedStateOf { snapshot.nowPlaying?.color } }
             val hasTrack by remember { derivedStateOf { snapshot.hasTrack } }
             val isSnapshotPlaying by remember { derivedStateOf { snapshot.playing } }
+            val isStageCovering by remember { derivedStateOf { stageProgress.value > 0.995f } }
+            val isStageTransitioning by remember {
+                derivedStateOf { stageDragging || (stageProgress.value > 0.005f && stageProgress.value < 0.995f) }
+            }
+            val isStageMounted by remember {
+                derivedStateOf { hasTrack && (stageOpen || stageDragging || stageProgress.value > 0.002f) }
+            }
             var extractedCoverPalette by remember { mutableStateOf<ExtractedCoverPalette?>(null) }
 
             LaunchedEffect(activeArtUrl, activeTrackRawColor, dynamicAccentEnabled) {
@@ -394,6 +416,41 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val rootOverlayHost = rememberLiquidOverlayHostState()
             val rootToastHost = rememberLiquidToastHostState()
+
+            fun openStageSmoothly() {
+                if (!hasTrack) return
+                stageDragging = false
+                stageOpen = true
+                scope.launch {
+                    stageProgress.animateTo(1f, tween(230, easing = FastOutSlowInEasing))
+                }
+            }
+
+            fun dismissStageSmoothly() {
+                stageDragging = false
+                stageOpen = false
+                scope.launch {
+                    stageProgress.animateTo(0f, tween(195, easing = FastOutSlowInEasing))
+                }
+            }
+
+            LaunchedEffect(stageOpen, hasTrack) {
+                if (!hasTrack) {
+                    stageOpen = false
+                    stageDragging = false
+                    stageProgress.snapTo(0f)
+                    return@LaunchedEffect
+                }
+                if (!stageDragging) {
+                    stageProgress.animateTo(
+                        targetValue = if (stageOpen) 1f else 0f,
+                        animationSpec = tween(
+                            durationMillis = if (stageOpen) 230 else 195,
+                            easing = FastOutSlowInEasing,
+                        ),
+                    )
+                }
+            }
 
             fun applyAndPersistEq(next: EqSettings, deviceKey: String = activeDevice.key) {
                 eqSettings = next
@@ -984,7 +1041,7 @@ class MainActivity : ComponentActivity() {
 
             BackHandler(enabled = stageOpen || navStack.isNotEmpty() || activeTab != MainTab.HOME) {
                 when {
-                    stageOpen -> stageOpen = false
+                    stageOpen -> dismissStageSmoothly()
                     navStack.isNotEmpty() -> navStack = navStack.dropLast(1)
                     activeTab != MainTab.HOME -> activeTab = MainTab.HOME
                 }
@@ -1030,7 +1087,15 @@ class MainActivity : ComponentActivity() {
                     LocalLiquidOverlayHost provides rootOverlayHost,
                     LocalLiquidToastHost provides rootToastHost,
                 ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { sz ->
+                            if (sz.height > 1) {
+                                rootHeightPx = sz.height.toFloat()
+                            }
+                        },
+                ) {
                 val profile = signedInProfile
                 if (profile != null) {
                     val bgBackdropState = rememberLiquidBackdropState()
@@ -1051,7 +1116,15 @@ class MainActivity : ComponentActivity() {
                         LocalBackgroundBackdrop provides bgBackdropState,
                         LocalLiquidBackdrop provides backdropState,
                     ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { sz ->
+                            if (sz.height > 1) {
+                                rootHeightPx = sz.height.toFloat()
+                            }
+                        },
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1069,6 +1142,7 @@ class MainActivity : ComponentActivity() {
                                 .liquidBackdropSource(
                                     state = bgBackdropState,
                                     enabled = useHardwareGlass,
+                                    freezeWhenRecorded = anyModalOpen || isStageCovering,
                                 ),
                         ) {}
 
@@ -1115,6 +1189,7 @@ class MainActivity : ComponentActivity() {
                                     .liquidBackdropSource(
                                         state = backdropState,
                                         enabled = useHardwareGlass,
+                                        freezeWhenRecorded = anyModalOpen || isStageCovering,
                                     )
                                     .drawBehind {
                                         if (useHardwareGlass && bgBackdropState.isReady) {
@@ -1356,7 +1431,7 @@ class MainActivity : ComponentActivity() {
                                         visualizerEnabled = visualizerEnabled,
                                         visualizerStyle = visualizerStyle,
                                         visualizerPalette = visualizerPalette,
-                                        activeDeviceLabel = activeDevice.localizedLabel(applicationContext),
+                                        activeDeviceLabel = activeDevice.localizedLabel(this@MainActivity),
                                         eqSummary = if (eqSettings.enabled) {
                                             when (eqSettings.presetName) {
                                                 "Flat" -> getString(R.string.eq_preset_flat)
@@ -1422,6 +1497,7 @@ class MainActivity : ComponentActivity() {
                                             if (tag != activeLanguageTag) {
                                                 activeLanguageTag = tag
                                                 prefs.edit().putString("app_language", tag).commit()
+                                                LocaleHelper.applyLocaleToApplication(applicationContext)
                                                 clearPageDiskCache(applicationContext.filesDir)
                                                 recreate()
                                             }
@@ -1500,7 +1576,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                     MainTab.ACCOUNT -> AccountHubScreen(
                                         profile = profile,
-                                        activeDeviceLabel = activeDevice.localizedLabel(applicationContext),
+                                        activeDeviceLabel = activeDevice.localizedLabel(this@MainActivity),
                                         eqSummary = if (eqSettings.enabled) {
                                             when (eqSettings.presetName) {
                                                 "Flat" -> getString(R.string.eq_preset_flat)
@@ -1561,11 +1637,34 @@ class MainActivity : ComponentActivity() {
                                 if (hasTrack && !useTwoPane) {
                                     MiniPlayerBar(
                                         snapshot = snapshot,
-                                        onOpenStage = { stageOpen = true },
+                                        onOpenStage = ::openStageSmoothly,
                                         onPrevious = { dispatchPlayerCommand("previous", 0L) },
                                         onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
                                         onNext = { dispatchPlayerCommand("next", 0L) },
                                         coverShapeStyle = coverShapeStyle,
+                                        onSwipeUpStart = {
+                                            if (hasTrack) {
+                                                stageDragging = true
+                                            }
+                                        },
+                                        onSwipeUpDelta = { deltaY ->
+                                            val next = computeNextStageProgress(stageProgress.value, deltaY, rootHeightPx)
+                                            scope.launch { stageProgress.snapTo(next) }
+                                        },
+                                        onSwipeUpEnd = { velY ->
+                                            val shouldOpen = resolveStageSettleTarget(stageProgress.value, velY)
+                                            stageDragging = false
+                                            stageOpen = shouldOpen
+                                            scope.launch {
+                                                stageProgress.animateTo(
+                                                    targetValue = if (shouldOpen) 1f else 0f,
+                                                    animationSpec = tween(
+                                                        durationMillis = if (shouldOpen) 200 else 170,
+                                                        easing = FastOutSlowInEasing,
+                                                    ),
+                                                )
+                                            }
+                                        },
                                     )
                                 }
                                 if (!useRail) {
@@ -1586,7 +1685,7 @@ class MainActivity : ComponentActivity() {
                                 if (useTwoPane) {
                                     ExpandedNowPlayingPane(
                                         snapshot = snapshot,
-                                        onOpenStage = { if (hasTrack) stageOpen = true },
+                                        onOpenStage = ::openStageSmoothly,
                                         onPrev = { dispatchPlayerCommand("previous", 0L) },
                                         onTogglePlay = { dispatchPlayerCommand("toggle", 0L) },
                                         onNext = { dispatchPlayerCommand("next", 0L) },
@@ -1632,7 +1731,7 @@ class MainActivity : ComponentActivity() {
                                         showToast(getString(R.string.p96_update_switched))
                                     }
                                     val result = AppUpdater.downloadAndVerifyUpdate(
-                                        context = applicationContext,
+                                        context = this@MainActivity,
                                         offer = targetOffer,
                                     ) { p -> updateProgress = p }
                                     updateDownloading = false
@@ -1795,18 +1894,42 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Full-screen Now Playing Stage overlay
-                    AnimatedVisibility(
-                        visible = stageOpen && hasTrack,
-                        enter = slideInVertically(
-                            initialOffsetY = { it },
-                            animationSpec = MystifySprings.smooth(),
-                        ),
-                        exit = slideOutVertically(
-                            targetOffsetY = { it },
-                            animationSpec = MystifySprings.smooth(),
-                        ),
-                    ) {
+                    // Full-screen Now Playing Stage overlay (unified GPU-only Animatable container)
+                    if (isStageMounted) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val p = stageProgress.value.coerceIn(0f, 1f)
+                                    val h = rootHeightPx.coerceAtLeast(1f)
+                                    val dragY = (1f - p) * h
+                                    val vis = computeStageSwipeDismissVisual(dragY, h)
+                                    translationY = dragY
+                                    scaleX = vis.scale
+                                    scaleY = vis.scale
+                                    shape = stageTransitionShape
+                                    clip = p < 0.995f
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val p = stageProgress.value.coerceIn(0f, 1f)
+                                    if (p in 0.005f..0.995f) {
+                                        val h = rootHeightPx.coerceAtLeast(1f)
+                                        val vis = computeStageSwipeDismissVisual((1f - p) * h, h)
+                                        if (vis.glassVeilAlpha > 0.005f) {
+                                            drawRect(Color.White.copy(alpha = vis.glassVeilAlpha * 0.34f))
+                                        }
+                                        if (vis.glassRimAlpha > 0.01f) {
+                                            val r = 32.dp.toPx()
+                                            drawRoundRect(
+                                                color = Color.White.copy(alpha = vis.glassRimAlpha * 0.72f),
+                                                cornerRadius = CornerRadius(r, r),
+                                                style = Stroke(width = 1.4.dp.toPx()),
+                                            )
+                                        }
+                                    }
+                                },
+                        ) {
                         MystifyTheme(
                             skin = activeSkin,
                             preset = activePreset,
@@ -1834,9 +1957,9 @@ class MainActivity : ComponentActivity() {
                             curveDb = eqCurveDb,
                             transitions = transitionsSettings,
                             sleepTimer = sleepTimer,
-                            onDismiss = { stageOpen = false },
+                            onDismiss = ::dismissStageSmoothly,
                             onOpenCast = {
-                                stageOpen = false
+                                dismissStageSmoothly()
                                 openRoute(AppRoute.CastConnect())
                             },
                             onCommand = { action, value -> dispatchPlayerCommand(action, value) },
@@ -1888,7 +2011,30 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             extractedCoverPalette = if (dynamicAccentEnabled) extractedCoverPalette else null,
+                            isTransitioning = isStageTransitioning,
+                            onSwipeDragStart = {
+                                stageDragging = true
+                            },
+                            onSwipeDragDelta = { deltaY ->
+                                val next = computeNextStageProgress(stageProgress.value, deltaY, rootHeightPx)
+                                scope.launch { stageProgress.snapTo(next) }
+                            },
+                            onSwipeDragEnd = { velY ->
+                                val shouldOpen = resolveStageSettleTarget(stageProgress.value, velY)
+                                stageDragging = false
+                                stageOpen = shouldOpen
+                                scope.launch {
+                                    stageProgress.animateTo(
+                                        targetValue = if (shouldOpen) 1f else 0f,
+                                        animationSpec = tween(
+                                            durationMillis = if (shouldOpen) 200 else 175,
+                                            easing = FastOutSlowInEasing,
+                                        ),
+                                    )
+                                }
+                            },
                         )
+                        }
                         }
                     }
                 } else {

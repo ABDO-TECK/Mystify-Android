@@ -537,4 +537,14 @@
     <string name="wn_098_search_desc">Botón de búsqueda circular separado, categorías coloridas y listas para descubrir al abrir Buscar.</string>
     <string name="wn_098_rtl_title">Deslizar reproductor y mejoras RTL</string>
     <string name="wn_098_rtl_desc">Desliza hacia abajo para cerrar la canción con bordes de cristal, además de controles y barra corregidos en RTL.</string>
+    <string name="wn_099_perf_title">Menús y hojas más fluidas</string>
+    <string name="wn_099_perf_desc">Los menús de opciones y ventanas ahora se deslizan sin tirones en listas, favoritas y reproducción.</string>
+    <string name="wn_099_modal_title">Diálogos esmerilados más claros</string>
+    <string name="wn_099_modal_desc">Los avisos de actualización, novedades y diálogos se leen con nitidez total sobre fondos coloridos.</string>
+    <string name="wn_099_stage_title">Deslizar reproductor abajo y arriba</string>
+    <string name="wn_099_stage_desc">Baja la pantalla de canción sin que se atasque y desliza la barra inferior hacia arriba para volver a abrirla.</string>
+    <string name="wn_099_controls_title">Controles equilibrados en árabe</string>
+    <string name="wn_099_controls_desc">Los botones del mini reproductor quedan dentro del borde y las barras de progreso y volumen van de izquierda a derecha.</string>
+    <string name="wn_099_locale_title">Cambio de idioma completo al instante</string>
+    <string name="wn_099_locale_desc">Cambiar entre árabe, inglés u otro idioma actualiza Ajustes sin dejar textos antiguos.</string>
 </resources>

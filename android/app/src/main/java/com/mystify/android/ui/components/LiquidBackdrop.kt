@@ -88,11 +88,13 @@ class LiquidBackdropState internal constructor(
     var rootSize: IntSize by mutableStateOf(IntSize.Zero)
     var hasRecorded: Boolean by mutableStateOf(false)
         internal set
+    internal var recordedFrames: Int = 0
     var isRecording: Boolean = false
         internal set
 
     fun invalidateCapture() {
         hasRecorded = false
+        recordedFrames = 0
     }
 
     val isReady: Boolean
@@ -153,17 +155,19 @@ fun Modifier.liquidBackdropSource(
             state.rootSize = coords.size
             if (freezeWhenRecorded && prevSize != coords.size && state.hasRecorded) {
                 state.hasRecorded = false
+                state.recordedFrames = 0
             }
         }
         .drawWithContent {
             if (!enabled || size.width <= 1f || size.height <= 1f || state.isRecording) {
                 if (!enabled && freezeWhenRecorded && state.hasRecorded) {
                     state.hasRecorded = false
+                    state.recordedFrames = 0
                 }
                 drawContent()
                 return@drawWithContent
             }
-            if (freezeWhenRecorded && state.hasRecorded) {
+            if (freezeWhenRecorded && state.hasRecorded && state.recordedFrames >= 2) {
                 drawContent()
                 return@drawWithContent
             }
@@ -175,6 +179,7 @@ fun Modifier.liquidBackdropSource(
             } finally {
                 state.isRecording = false
             }
+            state.recordedFrames += 1
             if (!state.hasRecorded) {
                 state.hasRecorded = true
             }
@@ -214,6 +219,26 @@ fun computePreBlurRadiusPx(
         GlassQuality.LOW -> 0f to 0f
     }
     return (base * scale).coerceIn(0f, cap)
+}
+
+/**
+ * Dedicated constant Gaussian pre-blur radius (in pixels) for frosted overlay modals & sheets.
+ * Never toggled during slide/scale animations so Android HWUI compiles and caches the
+ * `RenderEffect` once for locked 120fps compositing without melting center content.
+ */
+fun computeOverlayPreBlurRadiusPx(
+    density: Float,
+    quality: GlassQuality,
+): Float {
+    if (quality == GlassQuality.LOW) return 0f
+    val safeDensity = if (density.isFinite()) density.coerceIn(0.75f, 4.5f) else 1f
+    val raw = when (quality) {
+        GlassQuality.HIGH -> 9.5f * safeDensity
+        GlassQuality.REDUCED -> 6.8f * safeDensity
+        GlassQuality.LOW -> 0f
+    }
+    val cap = if (quality == GlassQuality.HIGH) 26f else 18f
+    return raw.coerceIn(0f, cap)
 }
 
 /**
@@ -677,6 +702,7 @@ fun RealLiquidGlassBackdropLayer(
     explicitBackdrop: LiquidBackdropState? = null,
     extraOffsetY: () -> Float = { 0f },
     isAnimating: Boolean = false,
+    overlayFrosted: Boolean = false,
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     val quality = LocalGlassQuality.current
@@ -719,10 +745,10 @@ fun RealLiquidGlassBackdropLayer(
                     density = density,
                     quality = quality,
                 )
-                val preBlurPx = if (isAnimating && quality != GlassQuality.HIGH) {
-                    0f
-                } else {
-                    computePreBlurRadiusPx(
+                val preBlurPx = when {
+                    overlayFrosted -> computeOverlayPreBlurRadiusPx(density = density, quality = quality)
+                    isAnimating && quality != GlassQuality.HIGH -> 0f
+                    else -> computePreBlurRadiusPx(
                         preset = preset,
                         density = density,
                         quality = quality,
@@ -802,8 +828,12 @@ fun RealLiquidGlassBackdropLayer(
             .drawWithContent {
                 if (backdrop.isReady) {
                     val trackedOffset = localOffset.value
-                    val livePos = coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: trackedOffset
-                    val dragY = extraOffsetY()
+                    val livePos = if (overlayFrosted) {
+                        trackedOffset
+                    } else {
+                        coordsRef.value?.takeIf { it.isAttached }?.positionInWindow() ?: trackedOffset
+                    }
+                    val dragY = if (overlayFrosted) 0f else extraOffsetY()
                     val dx = backdrop.rootOffset.x - livePos.x
                     val dy = backdrop.rootOffset.y - (livePos.y + dragY)
                     translate(left = dx, top = dy) {

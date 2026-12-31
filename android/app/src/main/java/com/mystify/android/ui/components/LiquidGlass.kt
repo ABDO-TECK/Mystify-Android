@@ -153,6 +153,7 @@ fun LiquidGlassSurface(
     explicitBackdrop: LiquidBackdropState? = null,
     extraOffsetY: () -> Float = { 0f },
     isAnimating: Boolean = false,
+    overlayFrosted: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -232,15 +233,24 @@ fun LiquidGlassSurface(
                         )
                     } else {
                         Modifier.background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    colors.tone(if (colors.isLight) 0.72f else 0.18f).copy(
-                                        alpha = (effectiveOpacity + 0.10f).coerceIn(0.28f, 0.62f)
-                                    ),
-                                    colors.popup.copy(alpha = (effectiveOpacity + 0.18f).coerceIn(0.42f, 0.68f)),
-                                    colors.panel.copy(alpha = (effectiveOpacity + 0.12f).coerceIn(0.34f, 0.64f)),
+                            brush = if (overlayFrosted) {
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        colors.popup.copy(alpha = if (colors.isLight) 0.92f else 0.90f),
+                                        colors.popup.copy(alpha = if (colors.isLight) 0.95f else 0.93f),
+                                    )
                                 )
-                            ),
+                            } else {
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        colors.tone(if (colors.isLight) 0.72f else 0.18f).copy(
+                                            alpha = (effectiveOpacity + 0.10f).coerceIn(0.28f, 0.62f)
+                                        ),
+                                        colors.popup.copy(alpha = (effectiveOpacity + 0.18f).coerceIn(0.42f, 0.68f)),
+                                        colors.panel.copy(alpha = (effectiveOpacity + 0.12f).coerceIn(0.34f, 0.64f)),
+                                    )
+                                )
+                            },
                             shape = shape,
                         )
                     }
@@ -251,14 +261,19 @@ fun LiquidGlassSurface(
                 RealLiquidGlassBackdropLayer(
                     modifier = Modifier.matchParentSize(),
                     cornerRadiusPx = radiusPx,
-                    tintColor = colors.panel.copy(alpha = (effectiveOpacity * 0.42f).coerceIn(0.08f, 0.34f)),
-                    opacity = 0.92f,
+                    tintColor = if (overlayFrosted) {
+                        colors.popup.copy(alpha = if (colors.isLight) 0.50f else 0.46f)
+                    } else {
+                        colors.panel.copy(alpha = (effectiveOpacity * 0.42f).coerceIn(0.08f, 0.34f))
+                    },
+                    opacity = if (overlayFrosted) 0.94f else 0.92f,
                     preset = material,
                     isCapsule = isCapsule,
                     isLight = colors.isLight,
                     explicitBackdrop = backdrop,
                     extraOffsetY = extraOffsetY,
                     isAnimating = isAnimating,
+                    overlayFrosted = overlayFrosted,
                 )
             }
             Box(modifier = Modifier.padding(padding)) {

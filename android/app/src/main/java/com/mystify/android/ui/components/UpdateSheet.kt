@@ -135,8 +135,8 @@ fun LiquidGlassUpdateSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(SquircleShape(12.dp))
-                        .background(colors.tone(0.06f))
-                        .border(1.dp, colors.tone(0.12f), SquircleShape(12.dp))
+                        .background(colors.raised.copy(alpha = if (colors.isLight) 0.68f else 0.82f))
+                        .border(1.dp, colors.tone(0.20f), SquircleShape(12.dp))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -178,14 +178,15 @@ fun LiquidGlassUpdateSheet(
                             .fillMaxWidth()
                             .height(140.dp)
                             .clip(SquircleShape(12.dp))
-                            .background(colors.tone(0.04f))
+                            .background(colors.raised.copy(alpha = if (colors.isLight) 0.68f else 0.82f))
+                            .border(1.dp, colors.tone(0.20f), SquircleShape(12.dp))
                             .verticalScroll(rememberScrollState())
                             .padding(12.dp),
                     ) {
                         Text(
                             text = offer.releaseNotes.take(2000),
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.muted,
+                            color = colors.text.copy(alpha = 0.84f),
                         )
                     }
                 }

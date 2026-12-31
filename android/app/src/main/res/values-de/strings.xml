@@ -537,4 +537,14 @@
     <string name="wn_098_search_desc">Eigener schwebender Suchkreis, bunte Kategorien und Entdeckungs-Playlists direkt in der Suche.</string>
     <string name="wn_098_rtl_title">Player herunterziehen &amp; RTL-Feinschliff</string>
     <string name="wn_098_rtl_desc">Ziehe die Wiedergabe sanft mit Glasrand nach unten, dazu korrigierte RTL-Regler, Medientasten und Navigationslinse.</string>
+    <string name="wn_099_perf_title">Flüssigere Menüs &amp; Blätter</string>
+    <string name="wn_099_perf_desc">Optionsmenüs und Dialoge gleiten jetzt spürbar weicher über Playlists, Lieblingssongs und den Player.</string>
+    <string name="wn_099_modal_title">Klare Milchglas-Dialoge</string>
+    <string name="wn_099_modal_desc">Update-Hinweise, Neuigkeiten und Dialoge bleiben über farbigen Hintergründen jederzeit gestochen scharf lesbar.</string>
+    <string name="wn_099_stage_title">Player hoch- und runterziehen</string>
+    <string name="wn_099_stage_desc">Ziehe die Wiedergabe sanft nach unten, ohne dass sie hängen bleibt, und vom Mini-Player jederzeit wieder hoch.</string>
+    <string name="wn_099_controls_title">Ausgewogene Steuerung auf Arabisch</string>
+    <string name="wn_099_controls_desc">Mini-Player-Tasten bleiben im Rahmen, und Fortschritts- sowie Lautstärkeregler laufen stets von links nach rechts.</string>
+    <string name="wn_099_locale_title">Sauberer Sofort-Sprachwechsel</string>
+    <string name="wn_099_locale_desc">Beim Wechsel zwischen Arabisch, Englisch und anderen Sprachen werden die Einstellungen ohne Sprachreste aktualisiert.</string>
 </resources>

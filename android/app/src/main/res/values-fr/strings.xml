@@ -537,4 +537,14 @@
     <string name="wn_098_search_desc">Bouton de recherche circulaire indépendant, catégories colorées et sélections à découvrir.</string>
     <string name="wn_098_rtl_title">Glisser le lecteur et correctifs RTL</string>
     <string name="wn_098_rtl_desc">Fermez le lecteur par glissement vers le bas avec effet verre, plus curseurs et boutons RTL corrigés.</string>
+    <string name="wn_099_perf_title">Menus et feuilles ultra-fluides</string>
+    <string name="wn_099_perf_desc">Les menus d\'options et fenêtres glissent désormais sans saccade sur les playlists, favoris et le lecteur.</string>
+    <string name="wn_099_modal_title">Fenêtres givrées parfaitement lisibles</string>
+    <string name="wn_099_modal_desc">Les alertes de mise à jour, nouveautés et dialogues restent nets et contrastés sur tous les arrière-plans.</string>
+    <string name="wn_099_stage_title">Glisser le lecteur en bas et en haut</string>
+    <string name="wn_099_stage_desc">Réduisez l\'écran de lecture en douceur sans blocage et glissez la mini barre vers le haut pour le rouvrir.</string>
+    <string name="wn_099_controls_title">Commandes équilibrées en arabe</string>
+    <string name="wn_099_controls_desc">Les boutons du mini lecteur restent dans le cadre et les barres de lecture et volume vont de gauche à droite.</string>
+    <string name="wn_099_locale_title">Changement de langue instantané</string>
+    <string name="wn_099_locale_desc">Passer de l\'arabe à l\'anglais ou une autre langue actualise tous les Réglages sans texte résiduel.</string>
 </resources>

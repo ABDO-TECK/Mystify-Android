@@ -3,6 +3,7 @@ package com.mystify.android.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -103,9 +104,12 @@ import com.mystify.android.ui.components.GlassMaterialPreset
 import com.mystify.android.ui.components.LiquidGlassModal
 import com.mystify.android.ui.components.LiquidGlassSurface
 import com.mystify.android.ui.components.LiquidGlassTextField
+import com.mystify.android.ui.components.LocalGlassQuality
 import com.mystify.android.ui.components.LocalInsideContentBackdrop
 import com.mystify.android.ui.components.LocalLiquidBackdrop
+import com.mystify.android.ui.components.LocalLiquidOverlayHost
 import com.mystify.android.ui.components.LocalLiquidToastHost
+import com.mystify.android.ui.components.shouldUseHardwareGlassShader
 import com.mystify.android.ui.components.MystifyGlassButton
 import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.MystifyPlayButton
@@ -131,6 +135,9 @@ private fun DetailTopWash(
 ) {
     val colors = LocalMystifyColors.current
     val detailBackdrop = rememberLiquidBackdropState()
+    val quality = LocalGlassQuality.current
+    val useHardwareGlass = shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
+    val overlayActive = LocalLiquidOverlayHost.current?.hasActiveOverlay == true
     val washColor = remember(rawColor, colors.accent) {
         if (rawColor != null) Color(0xFF000000.toInt() or (rawColor and 0xFFFFFF)).copy(alpha = 0.30f)
         else colors.accent.copy(alpha = 0.16f)
@@ -139,7 +146,11 @@ private fun DetailTopWash(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .liquidBackdropSource(detailBackdrop),
+                .liquidBackdropSource(
+                    state = detailBackdrop,
+                    enabled = useHardwareGlass,
+                    freezeWhenRecorded = overlayActive,
+                ),
         ) {
             Box(
                 modifier = Modifier

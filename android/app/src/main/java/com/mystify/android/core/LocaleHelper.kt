@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
+import android.os.LocaleList
 import java.util.Locale
 
 /**
@@ -22,6 +23,22 @@ object LocaleHelper {
         if (saved.isNotEmpty()) return saved
         val sys = systemTag?.trim().orEmpty()
         return sys.ifEmpty { "en" }
+    }
+
+    /**
+     * Builds a localized [Configuration] updating both locale list and layout direction.
+     */
+    fun buildLocalizedConfiguration(baseConfig: Configuration, tag: String): Configuration {
+        val locale = Locale.forLanguageTag(tag.trim().ifEmpty { "en" })
+        val config = Configuration(baseConfig)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            config.setLocales(LocaleList(locale))
+        } else {
+            @Suppress("DEPRECATION")
+            config.setLocale(locale)
+        }
+        config.setLayoutDirection(locale)
+        return config
     }
 
     private fun readSystemLocaleTag(): String {
@@ -49,9 +66,31 @@ object LocaleHelper {
         )
         val locale = Locale.forLanguageTag(effectiveTag)
         Locale.setDefault(locale)
-        val config = Configuration(base.resources.configuration)
-        config.setLocale(locale)
-        config.setLayoutDirection(locale)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            LocaleList.setDefault(LocaleList(locale))
+        }
+        val config = buildLocalizedConfiguration(base.resources.configuration, effectiveTag)
         return base.createConfigurationContext(config)
+    }
+
+    /**
+     * Synchronizes JVM defaults and the applicationContext resource configuration so OEM-cached
+     * resource tables immediately drop the previous language before Activity recreation.
+     */
+    fun applyLocaleToApplication(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        val effectiveTag = resolveEffectiveLocaleTag(
+            savedTag = savedLanguageTag(appCtx),
+            systemTag = readSystemLocaleTag(),
+        )
+        val locale = Locale.forLanguageTag(effectiveTag)
+        Locale.setDefault(locale)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            LocaleList.setDefault(LocaleList(locale))
+        }
+        val appRes = appCtx.resources
+        val updatedConfig = buildLocalizedConfiguration(appRes.configuration, effectiveTag)
+        @Suppress("DEPRECATION")
+        appRes.updateConfiguration(updatedConfig, appRes.displayMetrics)
     }
 }

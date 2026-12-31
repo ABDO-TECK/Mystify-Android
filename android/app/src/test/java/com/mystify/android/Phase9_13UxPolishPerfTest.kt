@@ -139,9 +139,9 @@ class Phase9_13UxPolishPerfTest {
         assertTrue(backdrop.contains("isAnimating"))
 
         val overlays = File(src, "ui/components/LiquidGlassOverlays.kt").readText()
-        assertTrue(overlays.contains("isAnimating = isModalAnimating"))
-        assertTrue(overlays.contains("isAnimating = isSheetAnimating"))
-        assertTrue(overlays.contains("colors.popup.copy(alpha ="))
+        assertTrue(overlays.contains("Animatable(0f)"))
+        assertTrue(overlays.contains("overlayFrosted = true"))
+        assertTrue(overlays.contains("colors.popup"))
 
         val controls = File(src, "ui/components/LiquidGlassControls.kt").readText()
         assertTrue(controls.contains("isRtl = isRtl"))

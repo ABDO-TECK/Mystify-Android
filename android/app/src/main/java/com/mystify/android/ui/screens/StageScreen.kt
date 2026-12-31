@@ -205,6 +205,38 @@ fun shouldDismissStageSwipe(
 }
 
 /**
+ * Computes the next normalized Stage expansion progress (`0f` = collapsed to MiniPlayer,
+ * `1f` = fully expanded) from a signed vertical pointer delta in pixels.
+ */
+fun computeNextStageProgress(
+    currentProgress: Float,
+    deltaYPx: Float,
+    screenHeightPx: Float,
+): Float {
+    if (!currentProgress.isFinite() || !deltaYPx.isFinite() || !screenHeightPx.isFinite()) {
+        return currentProgress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    }
+    val safeH = screenHeightPx.coerceAtLeast(1f)
+    return (currentProgress - (deltaYPx / safeH)).coerceIn(0f, 1f)
+}
+
+/**
+ * Decides whether Stage should settle open (`true`) or collapsed (`false`) after a drag ends.
+ * Velocity-aware so quick flicks win immediately and partial drags never get stuck mid-screen.
+ */
+fun resolveStageSettleTarget(
+    progress: Float,
+    velocityYPxPerSec: Float,
+): Boolean {
+    if (!progress.isFinite() || !velocityYPxPerSec.isFinite()) {
+        return progress.isFinite() && progress >= 0.5f
+    }
+    if (velocityYPxPerSec > 750f) return false
+    if (velocityYPxPerSec < -750f) return true
+    return progress >= 0.55f
+}
+
+/**
  * Pure helper deriving an elegant multi-stop gradient and two ambient orbs from the
  * active track's extracted multi-color palette (or cover RGB / theme accent fallback).
  */
@@ -415,6 +447,10 @@ fun StageScreen(
     onToggleCanvas: () -> Unit = {},
     onExportTrack: () -> Unit = {},
     extractedCoverPalette: ExtractedCoverPalette? = null,
+    isTransitioning: Boolean = false,
+    onSwipeDragStart: () -> Unit = {},
+    onSwipeDragDelta: (Float) -> Unit = {},
+    onSwipeDragEnd: (Float) -> Unit = {},
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -456,11 +492,22 @@ fun StageScreen(
         }
     }
 
-    // Poll FFT spectrum ONLY while Stage or Audio Studio is open and playing.
-    // During Spotify Connect remote playback, synthesize a smooth harmonic wave so bars keep dancing.
-    LaunchedEffect(snapshot.playing, snapshot.remoteActive, visualizerEnabled, showAudioStudio, quality) {
+    // Poll FFT spectrum ONLY while Stage or Audio Studio is open and playing,
+    // and pause polling during transitions or modal overlays to keep animations locked at 120fps.
+    LaunchedEffect(
+        snapshot.playing,
+        snapshot.remoteActive,
+        visualizerEnabled,
+        showAudioStudio,
+        quality,
+        stageOverlayHost.hasActiveOverlay,
+        isTransitioning,
+    ) {
         if (!snapshot.playing || (!visualizerEnabled && !showAudioStudio)) {
             spectrumBars = List(32) { 0f }
+            return@LaunchedEffect
+        }
+        if (stageOverlayHost.hasActiveOverlay || isTransitioning) {
             return@LaunchedEffect
         }
         val pollDelay = if (quality == com.mystify.android.ui.components.GlassQuality.HIGH) 33L else 42L
@@ -811,75 +858,52 @@ fun StageScreen(
             )
         }
         val coverScrollState = rememberScrollState()
-        val density = LocalDensity.current
-        var swipeDragPx by remember { mutableFloatStateOf(0f) }
-        var isSwipingDown by remember { mutableStateOf(false) }
-        var dismissingBySwipe by remember { mutableStateOf(false) }
 
-        LaunchedEffect(dismissingBySwipe) {
-            if (dismissingBySwipe) {
-                delay(210L)
-                onDismiss()
-            }
-        }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val screenHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-            val animSwipeY by animateFloatAsState(
-                targetValue = if (dismissingBySwipe) screenHeightPx else swipeDragPx,
-                animationSpec = when {
-                    isSwipingDown -> MystifySprings.snap()
-                    dismissingBySwipe -> tween(durationMillis = 210, easing = FastOutSlowInEasing)
-                    else -> MystifySprings.smooth()
-                },
-                label = "stageSwipeY",
-            )
-            val swipeVis = computeStageSwipeDismissVisual(animSwipeY, screenHeightPx)
-            val swipeShape = remember(swipeVis.cornerRadiusDp) {
-                SquircleShape(swipeVis.cornerRadiusDp.dp)
-            }
+        Box(modifier = Modifier.fillMaxSize()) {
             val allowBodySwipe = activeView == StageView.COVER && coverScrollState.value == 0
 
             fun Modifier.stageSwipeGesture(alwaysAllow: Boolean): Modifier =
-                this.pointerInput(alwaysAllow, allowBodySwipe, screenHeightPx, dismissingBySwipe) {
-                    if (dismissingBySwipe || (!alwaysAllow && !allowBodySwipe)) return@pointerInput
+                this.pointerInput(alwaysAllow, allowBodySwipe) {
+                    if (!alwaysAllow && !allowBodySwipe) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val tracker = VelocityTracker()
                         tracker.addPosition(down.uptimeMillis, down.position)
                         var dragging = false
-                        var startY = down.position.y
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            tracker.addPosition(change.uptimeMillis, change.position)
-                            if (!change.pressed) {
-                                if (dragging) {
-                                    val velY = tracker.calculateVelocity().y
-                                    isSwipingDown = false
-                                    if (shouldDismissStageSwipe(swipeDragPx, velY, screenHeightPx)) {
-                                        dismissingBySwipe = true
-                                    } else {
-                                        swipeDragPx = 0f
-                                    }
-                                }
-                                break
-                            }
-                            val dx = change.position.x - down.position.x
-                            val dy = change.position.y - startY
-                            if (!dragging) {
-                                if (dy > 14f && dy > kotlin.math.abs(dx) * 1.25f) {
-                                    dragging = true
-                                    isSwipingDown = true
-                                    startY = change.position.y - dy * 0.5f
-                                    swipeDragPx = (change.position.y - startY).coerceAtLeast(0f)
-                                    change.consume()
-                                } else if (kotlin.math.abs(dx) > 18f || dy < -18f) {
+                        var lastY = down.position.y
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                if (!change.pressed) {
                                     break
                                 }
-                            } else {
-                                swipeDragPx = (change.position.y - startY).coerceAtLeast(0f)
-                                change.consume()
+                                val dx = change.position.x - down.position.x
+                                val totalDy = change.position.y - down.position.y
+                                if (!dragging) {
+                                    if (totalDy > 12f && totalDy > kotlin.math.abs(dx) * 1.2f) {
+                                        dragging = true
+                                        lastY = change.position.y
+                                        onSwipeDragStart()
+                                        onSwipeDragDelta(totalDy)
+                                        change.consume()
+                                    } else if (kotlin.math.abs(dx) > 18f || totalDy < -18f) {
+                                        break
+                                    }
+                                } else {
+                                    val stepDy = change.position.y - lastY
+                                    lastY = change.position.y
+                                    if (stepDy != 0f) {
+                                        onSwipeDragDelta(stepDy)
+                                    }
+                                    change.consume()
+                                }
+                            }
+                        } finally {
+                            if (dragging) {
+                                val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                                onSwipeDragEnd(velY)
                             }
                         }
                     }
@@ -888,29 +912,6 @@ fun StageScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        translationY = animSwipeY
-                        scaleX = swipeVis.scale
-                        scaleY = swipeVis.scale
-                    }
-                    .then(if (animSwipeY > 1f) Modifier.clip(swipeShape) else Modifier)
-                    .then(
-                        if (animSwipeY > 1f) {
-                            Modifier.border(
-                                width = 1.2.dp,
-                                brush = Brush.verticalGradient(
-                                    listOf(
-                                        colors.tone(swipeVis.glassRimAlpha),
-                                        colors.accent.copy(alpha = swipeVis.glassRimAlpha * 0.65f),
-                                        colors.tone(swipeVis.glassRimAlpha * 0.35f),
-                                    ),
-                                ),
-                                shape = swipeShape,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
                     .liquidBackdropSource(
                         state = stageSceneBackdrop,
                         enabled = stageOverlayHost.hasActiveOverlay && useHardwareGlass,
@@ -924,6 +925,7 @@ fun StageScreen(
                         .liquidBackdropSource(
                             state = stageBgBackdrop,
                             enabled = useHardwareGlass,
+                            freezeWhenRecorded = stageOverlayHost.hasActiveOverlay || isTransitioning,
                         ),
                 ) {
                     StageCoverBackdrop(palette = stageCoverPalette)
@@ -938,15 +940,6 @@ fun StageScreen(
                             dimExtra = activeView != StageView.COVER,
                         )
                     }
-                }
-
-                // Translucent Liquid Glass specular veil while gliding down over the app.
-                if (swipeVis.glassVeilAlpha > 0.005f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.White.copy(alpha = swipeVis.glassVeilAlpha * 0.42f)),
-                    )
                 }
 
                 CompositionLocalProvider(
@@ -1355,39 +1348,43 @@ fun StageScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Liquid Glass LENS seek slider
+                    // Liquid Glass LENS seek slider (always LTR for consistent playback timeline)
                     val shownFraction = if (isScrubbing) scrubFraction else snapshot.progressFraction
                     val shownPosMs = (shownFraction * snapshot.durationMs).toLong()
-                    LiquidGlassSlider(
-                        value = shownFraction,
-                        onValueChange = {
-                            isScrubbing = true
-                            scrubFraction = it
-                        },
-                        onValueChangeFinished = {
-                            val target = (scrubFraction * snapshot.durationMs).toLong()
-                            isScrubbing = false
-                            onCommand("seek", target)
-                        },
-                        activeColor = colors.accent,
-                        trackColor = colors.tone(0.18f),
-                        scale = 0.92f,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            formatDurationMs(shownPosMs),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.muted,
-                        )
-                        Text(
-                            formatDurationMs(snapshot.durationMs),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.muted,
-                        )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            LiquidGlassSlider(
+                                value = shownFraction,
+                                onValueChange = {
+                                    isScrubbing = true
+                                    scrubFraction = it
+                                },
+                                onValueChangeFinished = {
+                                    val target = (scrubFraction * snapshot.durationMs).toLong()
+                                    isScrubbing = false
+                                    onCommand("seek", target)
+                                },
+                                activeColor = colors.accent,
+                                trackColor = colors.tone(0.18f),
+                                scale = 0.92f,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    formatDurationMs(shownPosMs),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.muted,
+                                )
+                                Text(
+                                    formatDurationMs(snapshot.durationMs),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.muted,
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -1467,22 +1464,24 @@ fun StageScreen(
                         padding = 14.dp,
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))
-                                LiquidGlassSlider(
-                                    value = snapshot.volume,
-                                    onValueChange = { vol ->
-                                        onCommand("volume", (vol * 1000f).toLong().coerceIn(0L, 1000L))
-                                    },
-                                    activeColor = colors.accent,
-                                    trackColor = colors.tone(0.16f),
-                                    scale = 0.85f,
-                                    modifier = Modifier.weight(1f),
-                                )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))
+                                    LiquidGlassSlider(
+                                        value = snapshot.volume,
+                                        onValueChange = { vol ->
+                                            onCommand("volume", (vol * 1000f).toLong().coerceIn(0L, 1000L))
+                                        },
+                                        activeColor = colors.accent,
+                                        trackColor = colors.tone(0.16f),
+                                        scale = 0.85f,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
 
                             val qualityRowShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
