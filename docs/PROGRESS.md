@@ -1,18 +1,38 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.15 (`v0.9.9-beta.1` / `versionCode = 18`, `Pre-release`) — يشمل جميع إصلاحات وتحسينات الأداء والسلاسة (تحويل جميع القوائم المنزلقة والنوافذ الزجاجية إلى حركات GPU عبر `Animatable` مع `computeOverlayPreBlurRadiusPx` ثابت وتجميد الخلفيات لمنع إعادة التصيير وإزالة الثقل، تقوية تباين النوافذ الزجاجية و`WhatsNewDialog` و`UpdateSheet` لمنع ذوبان المحتوى في المنتصف، توحيد سحب شاشة الأغنية للأسفل وسحب `MiniPlayerBar` للأعلى عبر حاوية GPU واحدة تمنع تعليق الشاشة، إصلاح خروج أزرار المشغّل المصغّر عن الإطار في العربية RTL، تثبيت شريط التقدّم ومستوى الصوت من اليسار لليمين في العربية، وإصلاح بقايا اللغة العربية في الإعدادات عند التبديل إلى الإنجليزية عبر `LocaleHelper.applyLocaleToApplication` وسياق Activity، مع اكتمال جميع الترجمات الـ 12 بمجموع **531/531 مفتاح**) ✅
+- **آخر إصدار منشور:** المرحلة 9.16 (`v0.9.10-beta.1` / `versionCode = 19`, `Pre-release`) — يشمل استعادة شفافية الزجاج الكلاسيكية لقوائم الثلاث نقاط مع الاحتفاظ بسرعة 120fps، إزالة تقطيع رمي قطرة الشريط السفلي عبر `resolveFlingTargetSlot` والحجم الثابت، تنعيم سحب شاشة الأغنية ببطء نزولاً وصعوداً بإحداثيات `localToWindow` وحالة `dragProgressLive` المتزامنة، ودمج مزايا وإصلاحات Mystify الأصلية (`v0.10.1`–`v0.10.2`: إصلاح انهيار UTF-8 في روابط Jam، تقوية عشوائية nonce في Cast، تحميل ألبومات الفنان في الخلفية عبر `extend_context`، ميزة الجلسة الخاصة المتزامنة مع Spotify Connect وإيقاف سجل الاستماع، توسيع الإجراءات الجماعية في قوائم التشغيل، وألوان الأغلفة المحايدة الدقيقة للأغلفة بالأبيض والأسود، مع اكتمال جميع الترجمات الـ 12 بمجموع **545/545 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.15 (`v0.9.9-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.9-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m30s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 8m35s — Run `52933004207`)
-- **حالة Release (آخر إصدار منشور `v0.9.9-beta.1`):** ✅ منشور (Run `52934753462` — 13m43s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.9-beta.1-release.apk` (**موقَّعة رسمياً** — `80.57 MiB`)
-  - `Mystify-Android-0.9.9-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.07 MiB`)
-  - `Mystify-Android-0.9.8-beta.1-to-0.9.9-beta.1-release.delta` (`4.12 MiB` — **توفير 94.9%!**)
-  - `Mystify-Android-0.9.8-beta.1-to-0.9.9-beta.1-debug.delta` (`1.99 MiB` — **توفير 97.7%!**)
-  - `update-manifest.json` (`2,613 B`), `SHA256SUMS.txt` (`547 B`)
+- **إصدار المرحلة 9.16 (`v0.9.10-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.10-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m8s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 5m45s — Run `52978033031`)
+- **حالة Release (آخر إصدار منشور `v0.9.10-beta.1`):** ✅ منشور (Run `52979519126` — 11m12s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.10-beta.1-release.apk` (**موقَّعة رسمياً** — `80.64 MiB`)
+  - `Mystify-Android-0.9.10-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.18 MiB`)
+  - `Mystify-Android-0.9.9-beta.1-to-0.9.10-beta.1-release.delta` (`12.16 MiB` — **توفير 84.9%!**)
+  - `Mystify-Android-0.9.9-beta.1-to-0.9.10-beta.1-debug.delta` (`3.25 MiB` — **توفير 96.3%!**)
+  - `update-manifest.json` (`2,632 B`), `SHA256SUMS.txt` (`551 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.16 — Released (`v0.9.10-beta.1` / `versionCode = 19`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#44` مغلقة)
+- **CI:** Run `52978033031` ✅ (`Rust Core & Stress Tests` 3m8s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 5m45s)
+- **Release:** Run `52979519126` ✅ (11m12s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.10-beta.1
+- **Commits:** `c0e4d35`, `7336334`, `742a06e`, `f326369`
+- **ما تم إنجازه:**
+  - **استعادة الزجاج الكلاسيكي الشفاف لقوائم الثلاث نقاط بسرعة 120fps:** إضافة `staticBackdropOffset = true` في `LiquidBackdrop.kt` و`LiquidGlass.kt` و`LiquidGlassOverlays.kt` بحيث تحتفظ `LiquidGlassSheet` بدرجة الزجاج الشفافة الأصلية (`0.10–0.16` داكن / `0.18–0.24` فاتح + تعتيم `0.30f`) مع الاحتفاظ بسرعة `Animatable(0f)` وكاش `HWUI` الثابت، بينما تبقى `LiquidGlassModal` واضحة تماماً عبر `overlayFrosted = true`.
+  - **إزالة تقطيع رمي قطرة الشريط السفلي:** إضافة `resolveFlingTargetSlot` مع `VelocityTracker` وتأجيل `onSelectTab` بـ `36ms`، وتثبيت حجم تخطيط القطرة مع تحجيم `graphicsLayer` فقط، ونقل توهّج اللمس إلى `drawBehind` في `NavigationChrome.kt` لإلغاء إعادة بناء `RenderEffect` أثناء الرمي.
+  - **إصلاح تشوّه السحب البطيء لشاشة الأغنية وتنعيم الصعود والنزول:** تحويل إحداثيات اللمس إلى `localToWindow` في `StageScreen.kt` و`MiniPlayerBar.kt`، واستخدام `dragProgressLive` المتزامنة مع 9 أشكال حواف مخزّنة مسبقاً وتدرّج `computeStageTransitionAlpha` وخلفية معتمة لطيفة في `MainActivity.kt`.
+  - **دمج تحديثات Mystify الأصلية (`v0.10.1`–`v0.10.2`) المناسبة للأندرويد:**
+    - إصلاح انهيار UTF-8 متعدد البايت في محلل روابط Jam (`rust/crates/mystify-core/src/jam.rs`) مع اختبارات يابانية وعربية (`v0.10.1`, PR #184).
+    - تقوية عشوائية `nonce` في Cast عبر `ring::rand::generate` (`rust/crates/mystify-core/src/cast/sign_in.rs`, `v0.10.1`).
+    - تحميل بقية ألبومات الفنان في الخلفية عند تشغيل صفحة الفنان عبر `extend_context` (`queue.rs`, `mystify-player/src/lib.rs`, `engine.rs`, `mystify-android/src/lib.rs`, `v0.10.1` #180).
+    - إضافة ميزة **الجلسة الخاصة (Private Session)** المتزامنة مع Spotify Connect وموقفة لسجل الاستماع المحلي في الإعدادات وشارة صورة الحساب (`connect_service.rs`, `lib.rs` بـ `catch_unwind`, `MystifyNative.kt`, `MainActivity.kt`, `Phase8Screens.kt`, `AccountHubScreen.kt`, `v0.10.1` #179).
+    - توسيع شريط التحديد المتعدد في قوائم التشغيل بـ **حفظ في المفضلة** و**إضافة إلى قائمة تشغيل** (`DetailScreens.kt`, `MainActivity.kt`, `v0.10.1` #186).
+    - الحفاظ على الرمادي المحايد للأغلفة بالأبيض والأسود ودرجات الأزرق والأخضر الهادئة الحقيقية عبر `isNeutralArtworkChroma` (`CoverPaletteExtractor.kt`, `StageScreen.kt`, `v0.10.2` #189).
+  - **الترقيات والترجمة والاختبارات:** رفع الإصدار إلى `0.9.10-beta.1` (`versionCode = 19`)، وإضافة 14 مفتاحاً مترجماً عبر جميع اللغات الـ 12 (**545/545 مفتاح** بصفر أخطاء وصفر BOM)، وإضافة `Phase9_16Release0910Test.kt` (ضغط `10,000` دورة لـ `resolveFlingTargetSlot` وفحص `computeStageTransitionAlpha` وألوان الأغلفة المحايدة وحرّاس المصدر).
 
 ---
 
