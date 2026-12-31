@@ -1,22 +1,36 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.12 (`v0.9.7-beta.1` / `versionCode = 16`, `Pre-release`) — يشمل جميع إصلاحات المراحل 9.11–9.12 (إصلاح قائمة التالي الفارغة بعد إعادة التشغيل والتشغيل المنفرد والأجهزة البعيدة، فيديو الأغنية بملء الشاشة مع عودة الغلاف المتحركة، خلفية متدرجة ديناميكية مستوحاة من غلاف الأغنية، ثبات أعمدة الطيف الصوتي، تسريع شاشة الرئيسية للأجهزة الضعيفة، تعتيم الأغاني غير القابلة للتشغيل، شفافية الزجاج الحقيقية في جميع القوائم المنزلقة، أنيميشن الكلمات الأصلي من Mystify مع حفظ ترابط الحروف العربية، وإعدادات افتراضية جديدة بسمة Midnight وAMOLED Pure Black وشفافية 40% وجودة متوسطة، إضافة إلى إكمال جميع الترجمات الـ 12 بمجموع 500/500 مفتاح) ✅
+- **آخر إصدار منشور:** المرحلة 9.14 (`v0.9.8-beta.1` / `versionCode = 17`, `Pre-release`) — يشمل جميع إصلاحات وتحسينات المراحل 9.13–9.14 (تسريع وتنعيم أنيميشن النوافذ والقوائم الزجاجية، تقوية تباين الحقول والأزرار داخل النوافذ الزجاجية، استخراج لوحة ألوان ذكية متعددة الألوان من غلاف كل أغنية، إصلاح انعكاس شرائط التقدّم والصوت والمفاتيح في العربية RTL، تطبيق خط الآيفون العربي `IBM Plex Sans Arabic` على أسماء الأغاني والفنانين والكلمات العربية حتى عند استخدام واجهة إنجليزية أو أي لغة أخرى، معالجة تأخر مزامنة الكلمات في كل الأغاني بساعة إطار متصلة وتصحيح استطلاع `80ms` ومقدّم عرض `160ms`، إصلاح انعكاس زري الأغنية التالية والسابقة في RTL، إصلاح اختفاء قطرة الشريط السفلي الزجاجية أثناء السحب في RTL، سحب شاشة الأغنية للأسفل بإصبعك بإنيميشن زجاجي، شريط تنقل سفلي منفصل البحث بنمط iOS 26، وشاشة بحث غنية بالتصنيفات والاقتراحات مع اكتمال جميع الترجمات الـ 12 بمجموع **521/521 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.12 (`v0.9.7-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.7-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m20s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 6m22s — Run `52921405506`)
-- **حالة Release (آخر إصدار منشور `v0.9.7-beta.1`):** ✅ منشور (Run `52912591231` — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.7-beta.1-release.apk` (**موقَّعة رسمياً** — `80.49 MiB`)
-  - `Mystify-Android-0.9.7-beta.1-debug.apk` (**موقَّعة رسمياً** — `86.97 MiB`)
-  - `Mystify-Android-0.9.6-beta.1-to-0.9.7-beta.1-release.delta` (`12.88 MiB` — **توفير 84.0%!**)
-  - `Mystify-Android-0.9.6-beta.1-to-0.9.7-beta.1-debug.delta` (`3.85 MiB` — **توفير 95.6%!**)
+- **إصدار المرحلة 9.14 (`v0.9.8-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.8-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m25s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 6m36s — Run `52924477947`)
+- **حالة Release (آخر إصدار منشور `v0.9.8-beta.1`):** ✅ منشور (Run `52925868013` — 10m48s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.8-beta.1-release.apk` (**موقَّعة رسمياً** — `80.54 MiB`)
+  - `Mystify-Android-0.9.8-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.04 MiB`)
+  - `Mystify-Android-0.9.7-beta.1-to-0.9.8-beta.1-release.delta` (`11.79 MiB` — **توفير 85.4%!**)
+  - `Mystify-Android-0.9.7-beta.1-to-0.9.8-beta.1-debug.delta` (`2.06 MiB` — **توفير 97.6%!**)
   - `update-manifest.json` (`2,614 B`), `SHA256SUMS.txt` (`547 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
 
 ---
 
-## المرحلة 9.13 — Staged on `main` (Unpublished — Smooth Glass Animations, Modal Contrast, Smart Multi-Color Cover Palette, RTL Sliders, Arabic Lyrics Font, Stage Swipe-Down, Split Bottom Bar & Rich Search Browse)
+## المرحلة 9.14 — Released (`v0.9.8-beta.1` / `versionCode = 17`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#42` مغلقة)
+- **CI:** Run `52924477947` ✅ (`Rust Core & Stress Tests` 3m25s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 6m36s)
+- **Release:** Run `52925868013` ✅ (10m48s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.8-beta.1
+- **Commit:** `4a7e245`
+- **ما تم إنجازه (مع تضمين المرحلة 9.13):**
+  - **خط الآيفون العربي (`IBM Plex Sans Arabic`) للنصوص والكلمات العربية في أي لغة واجهة:** إضافة `hasArabicScript` و`TextStyle.withArabicScriptFallback` في `MystifyTypography.kt` وتطبيقها على عناوين وأسماء الفنانين والقوائم ونتائج البحث وشاشة التشغيل المصغّرة والكبيرة والكلمات (`StageScreen.kt`, `MiniPlayerBar.kt`, `AdaptiveLayout.kt`, `ActionSheets.kt`, `HomeScreen.kt`, `SearchScreen.kt`, `LyricsPanel.kt`).
+  - **معالجة تأخر مزامنة كلمات الأغاني في جميع الأغاني:** رفع تردد تحديث موضع التشغيل في `MainActivity.kt` إلى `80L` ms عند فتح `StageScreen` أثناء التشغيل/التحميل، وإضافة `LYRIC_VISUAL_LEAD_MS = 160L` وساعة إطارات متصلة غير منقطعة عبر `SideEffect` (`reportedPosRef`, `reportedWallRef`, `shownPosRef`) مع تحديث `steadyLyricClock` (انطباق فوري عند `abs(off) > 180.0` ومكسب `0.35` وحماية من `NaN`) وتضييق `MAX_ESTIMATED_LINE_MS = 3800L` وموجة السطر المزامَن في `LyricsPanel.kt`.
+  - **إصلاح انعكاس زري الأغنية التالية والسابقة في العربية (RTL):** تثبيت اتجاه صف أزرار التحكم (`LocalLayoutDirection provides LayoutDirection.Ltr`) في `StageScreen.kt` و`MiniPlayerBar.kt` و`AdaptiveLayout.kt` و`Phase8Screens.kt`.
+  - **إصلاح اختفاء قطرة الشريط السفلي الزجاجية عند السحب في العربية (RTL):** إضافة `.align(AbsoluteAlignment.TopLeft)` قبل `.absoluteOffset` في `NavigationChrome.kt` مع حصر `dragFraction` ضمن الحدود الصحيحة لمنع دفع القطرة خارج حدود الشريط في RTL.
+  - **الترقيات والترجمة والاختبارات:** رفع الإصدار إلى `0.9.8-beta.1` (`versionCode = 17`)، وتحديث `WhatsNewDialog.kt` بـ 10 مفاتيح `wn_098_*` مترجمة بالكامل عبر جميع اللغات الـ 12 (**521/521 مفتاح** بصفر أخطاء وصفر BOM)، وإضافة `Phase9_14Release098Test.kt` (اختبارات ضغط `10,000` دورة للخط العربي وساعة الكلمات وحرّاس المصدر).
+
+---
+
+## المرحلة 9.13 — Staged on `main` (Shipped in `v0.9.8-beta.1` — Smooth Glass Animations, Modal Contrast, Smart Multi-Color Cover Palette, RTL Sliders, Arabic Lyrics Font, Stage Swipe-Down, Split Bottom Bar & Rich Search Browse)
 - **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issue `#41` مغلقة) — **بانتظار الإصدار القادم** (لم يُرفع رقم الإصدار؛ النسخة ما زالت `0.9.7-beta.1` / `versionCode = 16`)
 - **CI:** Run `52921405506` ✅ (`Rust Core & Stress Tests` 3m20s + `Security & Policy Gates` 25s + `Android NDK + Compose Build, Lint & Stress Test` 6m22s)
 - **Commits:** `bfa328b`, `64f096e`
