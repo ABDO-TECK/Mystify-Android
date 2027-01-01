@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.mystify.android.R
+import com.mystify.android.ui.theme.LocalGlassOpacityScale
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
@@ -280,7 +281,11 @@ fun MystifyBottomBar(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val glassOpacityScale = LocalGlassOpacityScale.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val barTintAlpha = computeScaledGlassTintAlpha(0.36f, glassOpacityScale, minAlpha = 0.10f, maxAlpha = 0.82f)
+    val barShaderOpacity = computeScaledGlassShaderOpacity(0.86f, glassOpacityScale)
+    val barFrostBase = computeGlassFrostTintColor(colors.panel, colors.raised, colors.isLight, glassOpacityScale)
     val barShape = remember(isGlass) {
         if (isGlass) SquircleShape(30.dp, isCapsule = true) else RoundedCornerShape(12.dp)
     }
@@ -361,10 +366,10 @@ fun MystifyBottomBar(
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         Modifier.agslLiquidGlassSurface(
                             cornerRadiusPx = with(density) { 30.dp.toPx() },
-                            panelColor = colors.popup.copy(alpha = 0.72f),
+                            panelColor = barFrostBase.copy(alpha = (barTintAlpha + 0.08f).coerceIn(0.14f, 0.90f)),
                             accentColor = colors.accent,
                             rimColor = colors.tone(0.95f),
-                            opacity = 0.74f,
+                            opacity = barTintAlpha,
                             refractionStrength = 0.40f,
                             rimIntensity = GlassMaterialPreset.REGULAR.rim,
                             preset = GlassMaterialPreset.REGULAR,
@@ -375,8 +380,8 @@ fun MystifyBottomBar(
                         Modifier.background(
                             Brush.verticalGradient(
                                 listOf(
-                                    colors.popup.copy(alpha = 0.88f),
-                                    colors.bgBottom.copy(alpha = 0.94f),
+                                    barFrostBase.copy(alpha = (barTintAlpha + 0.08f).coerceIn(0.14f, 0.90f)),
+                                    colors.bgBottom.copy(alpha = (barTintAlpha + 0.12f).coerceIn(0.18f, 0.94f)),
                                 )
                             ),
                             barShape,
@@ -511,8 +516,8 @@ fun MystifyBottomBar(
                         RealLiquidGlassBackdropLayer(
                             modifier = Modifier.matchParentSize(),
                             cornerRadiusPx = with(density) { 30.dp.toPx() },
-                            tintColor = colors.popup.copy(alpha = 0.34f),
-                            opacity = 0.86f,
+                            tintColor = barFrostBase.copy(alpha = barTintAlpha),
+                            opacity = barShaderOpacity,
                             preset = GlassMaterialPreset.REGULAR,
                             isCapsule = true,
                             isLight = colors.isLight,
@@ -729,7 +734,7 @@ fun MystifyBottomBar(
                         Modifier
                     } else if (isGlass) {
                         Modifier.background(
-                            colors.popup.copy(alpha = if (isSearchActive) 0.92f else 0.84f),
+                            barFrostBase.copy(alpha = if (isSearchActive) (barTintAlpha + 0.14f).coerceIn(0.24f, 0.94f) else barTintAlpha),
                             searchShape,
                         )
                     } else {
@@ -774,11 +779,11 @@ fun MystifyBottomBar(
                     modifier = Modifier.matchParentSize(),
                     cornerRadiusPx = with(density) { 32.dp.toPx() },
                     tintColor = if (isSearchActive) {
-                        colors.accent.copy(alpha = 0.24f)
+                        colors.accent.copy(alpha = (barTintAlpha * 0.65f).coerceIn(0.18f, 0.45f))
                     } else {
-                        colors.popup.copy(alpha = 0.34f)
+                        barFrostBase.copy(alpha = barTintAlpha)
                     },
-                    opacity = 0.88f,
+                    opacity = barShaderOpacity,
                     preset = GlassMaterialPreset.REGULAR,
                     isCapsule = true,
                     isLight = colors.isLight,

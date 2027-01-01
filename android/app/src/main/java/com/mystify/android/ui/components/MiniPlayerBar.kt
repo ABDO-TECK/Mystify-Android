@@ -57,6 +57,7 @@ import coil.compose.AsyncImage
 import com.mystify.android.R
 import com.mystify.android.core.CoverShapeStyle
 import com.mystify.android.core.PlayerSnapshot
+import com.mystify.android.ui.theme.LocalGlassOpacityScale
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
@@ -81,6 +82,7 @@ fun MiniPlayerBar(
     val track = snapshot.nowPlaying ?: return
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val glassOpacityScale = LocalGlassOpacityScale.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val shape = remember(isGlass) {
         if (isGlass) SquircleShape(24.dp) else RoundedCornerShape(10.dp)
@@ -96,7 +98,9 @@ fun MiniPlayerBar(
     val backdrop = LocalLiquidBackdrop.current
     val quality = LocalGlassQuality.current
     val useRealBackdrop = isGlass && backdrop != null && shouldUseHardwareGlassShader(Build.VERSION.SDK_INT, quality)
-
+    val scaledTintAlpha = computeScaledGlassTintAlpha(0.42f, glassOpacityScale, minAlpha = 0.12f, maxAlpha = 0.84f)
+    val scaledShaderOpacity = computeScaledGlassShaderOpacity(0.86f, glassOpacityScale)
+    val frostBaseColor = computeGlassFrostTintColor(colors.panel, colors.raised, colors.isLight, glassOpacityScale)
     val miniCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val swipeUpModifier = Modifier
         .onGloballyPositioned { miniCoords.value = it }
@@ -110,29 +114,40 @@ fun MiniPlayerBar(
                 tracker.addPosition(down.uptimeMillis, downWin)
                 var dragging = false
                 var lastWinY = downWin.y
+                var lastMoveTimeMs = down.uptimeMillis
+                var lastStepDy = 0f
+                var lastStepDtMs = 16L
                 try {
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        // Check release BEFORE adding position so stationary ACTION_UP never zeroes flick velocity.
+                        if (!change.pressed) break
                         val curWin = toWindow(change.position)
                         tracker.addPosition(change.uptimeMillis, curWin)
-                        if (!change.pressed) break
                         val dx = curWin.x - downWin.x
                         val totalDy = curWin.y - downWin.y
                         if (!dragging) {
-                            if (totalDy < -12f && kotlin.math.abs(totalDy) > kotlin.math.abs(dx) * 1.25f) {
+                            if (totalDy < -10f && kotlin.math.abs(totalDy) > kotlin.math.abs(dx) * 0.9f) {
                                 dragging = true
+                                lastStepDy = totalDy
+                                lastStepDtMs = (change.uptimeMillis - down.uptimeMillis).coerceAtLeast(8L)
+                                lastMoveTimeMs = change.uptimeMillis
                                 lastWinY = curWin.y
                                 onSwipeUpStart()
                                 onSwipeUpDelta(totalDy)
                                 change.consume()
-                            } else if (kotlin.math.abs(dx) > 18f || totalDy > 18f) {
+                            } else if (kotlin.math.abs(dx) > 36f || totalDy > 24f) {
                                 break
                             }
                         } else {
                             val stepDy = curWin.y - lastWinY
+                            val stepDt = (change.uptimeMillis - lastMoveTimeMs).coerceAtLeast(8L)
                             lastWinY = curWin.y
+                            lastMoveTimeMs = change.uptimeMillis
                             if (stepDy != 0f) {
+                                lastStepDy = stepDy
+                                lastStepDtMs = stepDt
                                 onSwipeUpDelta(stepDy)
                             }
                             change.consume()
@@ -140,7 +155,16 @@ fun MiniPlayerBar(
                     }
                 } finally {
                     if (dragging) {
-                        val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                        val trackerVelY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                        val totalDtMs = (lastMoveTimeMs - down.uptimeMillis).coerceAtLeast(16L)
+                        val totalDy = lastWinY - downWin.y
+                        val velY = com.mystify.android.ui.screens.computeEffectiveSwipeVelocityY(
+                            trackerVelYPxPerSec = trackerVelY,
+                            lastStepDyPx = lastStepDy,
+                            lastStepDtMs = lastStepDtMs,
+                            totalDyPx = totalDy,
+                            totalDtMs = totalDtMs,
+                        )
                         onSwipeUpEnd(velY)
                     }
                 }
@@ -160,11 +184,11 @@ fun MiniPlayerBar(
             base.agslLiquidGlassSurface(
                 cornerRadiusPx = with(density) { 24.dp.toPx() },
                 panelColor = coverTint.copy(alpha = 0.16f).let {
-                    androidx.compose.ui.graphics.lerp(colors.popup, it, 0.28f)
+                    androidx.compose.ui.graphics.lerp(frostBaseColor, it, 0.24f)
                 },
                 accentColor = coverTint,
                 rimColor = colors.tone(0.95f),
-                opacity = 0.78f,
+                opacity = scaledTintAlpha,
                 refractionStrength = 0.42f,
                 rimIntensity = GlassMaterialPreset.REGULAR.rim,
                 preset = GlassMaterialPreset.REGULAR,
@@ -174,9 +198,9 @@ fun MiniPlayerBar(
             base.background(
                 Brush.horizontalGradient(
                     listOf(
-                        coverTint.copy(alpha = 0.20f),
-                        colors.popup.copy(alpha = 0.88f),
-                        colors.bgBottom.copy(alpha = 0.92f),
+                        coverTint.copy(alpha = (scaledTintAlpha * 0.42f).coerceIn(0.06f, 0.45f)),
+                        frostBaseColor.copy(alpha = (scaledTintAlpha + 0.08f).coerceIn(0.14f, 0.92f)),
+                        colors.bgBottom.copy(alpha = (scaledTintAlpha + 0.10f).coerceIn(0.18f, 0.94f)),
                     )
                 ),
                 shape,
@@ -204,8 +228,8 @@ fun MiniPlayerBar(
             RealLiquidGlassBackdropLayer(
                 modifier = Modifier.matchParentSize(),
                 cornerRadiusPx = with(density) { 24.dp.toPx() },
-                tintColor = androidx.compose.ui.graphics.lerp(colors.popup, coverTint, 0.22f).copy(alpha = 0.42f),
-                opacity = 0.86f,
+                tintColor = androidx.compose.ui.graphics.lerp(frostBaseColor, coverTint, 0.20f).copy(alpha = scaledTintAlpha),
+                opacity = scaledShaderOpacity,
                 preset = GlassMaterialPreset.REGULAR,
                 isCapsule = false,
                 isLight = colors.isLight,

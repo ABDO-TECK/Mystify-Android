@@ -67,10 +67,12 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.mystify.android.ui.theme.LocalGlassOpacityScale
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifySkin
 import com.mystify.android.ui.theme.MystifySprings
+import com.mystify.android.ui.theme.withArabicScriptFallback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -340,14 +342,20 @@ fun LiquidGlassSheet(
         val dismissThresholdPx = with(density) { 110.dp.toPx() }
         val pullLimitPx = with(density) { 26.dp.toPx() }
 
-        val sheetVeil = remember(isGlass, colors.popup, colors.isLight) {
+        val glassOpacityScale = LocalGlassOpacityScale.current
+        val sheetVeil = remember(isGlass, colors.popup, colors.isLight, glassOpacityScale) {
             if (isGlass) {
+                val t = normalizeGlassOpacityProgress(glassOpacityScale)
+                val topBase = if (colors.isLight) 0.18f else 0.10f
+                val midBase = if (colors.isLight) 0.24f else 0.16f
+                val botBase = if (colors.isLight) 0.22f else 0.14f
+                val extra = t * 0.42f
                 val base = colors.popup
                 Brush.verticalGradient(
                     listOf(
-                        base.copy(alpha = if (colors.isLight) 0.18f else 0.10f),
-                        base.copy(alpha = if (colors.isLight) 0.24f else 0.16f),
-                        base.copy(alpha = if (colors.isLight) 0.22f else 0.14f),
+                        base.copy(alpha = (topBase + extra).coerceIn(0.08f, 0.72f)),
+                        base.copy(alpha = (midBase + extra).coerceIn(0.12f, 0.78f)),
+                        base.copy(alpha = (botBase + extra).coerceIn(0.10f, 0.75f)),
                     ),
                 )
             } else {
@@ -497,15 +505,36 @@ fun rememberLiquidToastHostState(): LiquidToastHostState = remember { LiquidToas
 
 val LocalLiquidToastHost = compositionLocalOf<LiquidToastHostState?> { null }
 
+/**
+ * Guarantees high-contrast readability on top floating Liquid Glass toast banners
+ * across dark, light, artwork-heavy, and Stage screens.
+ */
+fun computeToastSurfaceAlpha(isLight: Boolean, isGlass: Boolean): Float = when {
+    !isGlass -> 0.96f
+    isLight -> 0.90f
+    else -> 0.86f
+}
+
 @Composable
 fun LiquidGlassToastOverlay(
     state: LiquidToastHostState,
     modifier: Modifier = Modifier,
+    explicitBackdrop: LiquidBackdropState? = null,
 ) {
     val msg = state.current
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val toastVeil = remember(isGlass, colors.popup, colors.isLight) {
+        val alphaTop = computeToastSurfaceAlpha(isLight = colors.isLight, isGlass = isGlass)
+        val alphaBot = (alphaTop + 0.06f).coerceAtMost(0.96f)
+        Brush.verticalGradient(
+            listOf(
+                colors.popup.copy(alpha = alphaTop),
+                colors.popup.copy(alpha = alphaBot),
+            ),
+        )
+    }
 
     LaunchedEffect(msg?.id) {
         if (msg != null) {
@@ -543,11 +572,16 @@ fun LiquidGlassToastOverlay(
                 cornerRadius = if (isGlass) 999.dp else 12.dp,
                 isCapsule = isGlass,
                 padding = 0.dp,
+                borderColor = colors.tone(if (colors.isLight) 0.24f else 0.34f),
                 material = GlassMaterialPreset.REGULAR,
                 useBackdrop = true,
+                explicitBackdrop = explicitBackdrop,
+                overlayFrosted = true,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .background(toastVeil)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -561,9 +595,9 @@ fun LiquidGlassToastOverlay(
                     }
                     Text(
                         text = active.text,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.withArabicScriptFallback(active.text),
                         color = colors.text,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

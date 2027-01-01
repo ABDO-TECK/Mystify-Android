@@ -163,6 +163,7 @@ fun TrackRowItem(
     val skin = LocalMystifySkin.current
     val quality = LocalGlassQuality.current
     val context = LocalContext.current
+    val toastHost = LocalLiquidToastHost.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val playable = isTrackPlayable(track)
     val rowAlpha = if (playable) 1f else 0.42f
@@ -188,7 +189,9 @@ fun TrackRowItem(
                 if (playable) {
                     onClick()
                 } else {
-                    Toast.makeText(context, context.getString(R.string.track_unavailable), Toast.LENGTH_SHORT).show()
+                    val msg = context.getString(R.string.track_unavailable)
+                    if (toastHost != null) toastHost.show(msg)
+                    else Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             })
             .padding(horizontal = 10.dp, vertical = 8.dp),

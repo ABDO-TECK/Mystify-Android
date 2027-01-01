@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.mystify.android.R
+import com.mystify.android.ui.theme.LocalGlassOpacityScale
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifyLook
 import com.mystify.android.ui.theme.LocalMystifySkin
@@ -132,6 +133,63 @@ fun MystifyBackground(
 }
 
 /**
+ * Maps the user's Glass Opacity setting (`0.40f..1.40f`) smoothly to `0f..1f`.
+ * Non-finite inputs default to `0.6f` (balanced neutral frost).
+ */
+fun normalizeGlassOpacityProgress(opacityScale: Float): Float {
+    if (!opacityScale.isFinite()) return 0.6f
+    return ((opacityScale - 0.40f) / 1.00f).coerceIn(0f, 1f)
+}
+
+/**
+ * Scales a glass surface tint alpha perceptibly across `40%..140%`:
+ * crystal-clear at `40%` (`minAlpha + baseAlpha * 0.18f`) up to rich frosted at `140%`.
+ */
+fun computeScaledGlassTintAlpha(
+    baseAlpha: Float,
+    opacityScale: Float,
+    minAlpha: Float = 0.05f,
+    maxAlpha: Float = 0.84f,
+): Float {
+    val safeMin = if (minAlpha.isFinite()) minAlpha.coerceIn(0f, 1f) else 0.05f
+    val safeMax = if (maxAlpha.isFinite()) maxAlpha.coerceIn(safeMin, 1f) else 0.84f
+    val safeBase = if (baseAlpha.isFinite()) baseAlpha.coerceIn(safeMin, safeMax) else safeMin
+    val t = normalizeGlassOpacityProgress(opacityScale)
+    val low = (safeMin + safeBase * 0.18f).coerceIn(safeMin, safeMax)
+    val high = (safeBase + (safeMax - safeBase) * 0.88f).coerceIn(low, safeMax)
+    return (low + (high - low) * t).coerceIn(safeMin, safeMax)
+}
+
+/**
+ * Scales the AGSL shader `iOpacity` uniform from ~`0.42f` at `40%` up to `0.96f` at `140%`
+ * so optical refraction tint, luminance compression, and frost density respond immediately.
+ */
+fun computeScaledGlassShaderOpacity(baseOpacity: Float, opacityScale: Float): Float {
+    val safeBase = if (baseOpacity.isFinite()) baseOpacity.coerceIn(0.20f, 0.96f) else 0.86f
+    val t = normalizeGlassOpacityProgress(opacityScale)
+    val low = (safeBase * 0.48f).coerceIn(0.32f, 0.56f)
+    val high = (safeBase + (0.96f - safeBase) * 0.90f).coerceIn(low, 0.96f)
+    return (low + (high - low) * t).coerceIn(0.32f, 0.96f)
+}
+
+/**
+ * Blends `panel` toward `raised` and a subtle frost lift as Glass Opacity rises so even
+ * Midnight / AMOLED `#000000` presets visibly frost up instead of blending black on black.
+ */
+fun computeGlassFrostTintColor(
+    panel: Color,
+    raised: Color,
+    isLight: Boolean,
+    opacityScale: Float,
+): Color {
+    val t = normalizeGlassOpacityProgress(opacityScale)
+    val baseBlend = lerp(panel.copy(alpha = 1f), raised.copy(alpha = 1f), (0.25f + 0.55f * t).coerceIn(0f, 1f))
+    val frostLift = if (isLight) Color.White else Color(0xFFDCD8F0)
+    val liftAmount = if (isLight) (0.08f + 0.22f * t) else (0.02f + 0.14f * t)
+    return lerp(baseBlend, frostLift, liftAmount.coerceIn(0f, 0.35f))
+}
+
+/**
  * Adaptive surface faithfully reproducing upstream `vendor/rust-glass` panels in Liquid Glass mode
  * and flat opaque panels in Mystify Flat mode.
  *
@@ -161,6 +219,7 @@ fun LiquidGlassSurface(
     val look = LocalMystifyLook.current
     val skin = LocalMystifySkin.current
     val quality = LocalGlassQuality.current
+    val glassOpacityScale = LocalGlassOpacityScale.current
     val radius = cornerRadius ?: look.panelRadius
     val density = LocalDensity.current
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop()
@@ -187,8 +246,17 @@ fun LiquidGlassSurface(
             )
         }
         val radiusPx = with(density) { radius.toPx() }
-        val effectiveOpacity = (colors.panel.alpha.coerceAtLeast(0.16f) * if (material == GlassMaterialPreset.CLEAR) 0.72f else 1.0f)
-            .coerceIn(0.12f, 0.84f)
+        val opacityProgress = normalizeGlassOpacityProgress(glassOpacityScale)
+        val frostTintBase = computeGlassFrostTintColor(
+            panel = colors.panel,
+            raised = colors.raised,
+            isLight = colors.isLight,
+            opacityScale = glassOpacityScale,
+        )
+        val baseTintAlpha = if (material == GlassMaterialPreset.CLEAR) 0.24f else 0.42f
+        val scaledTintAlpha = computeScaledGlassTintAlpha(baseTintAlpha, glassOpacityScale)
+        val scaledShaderOpacity = computeScaledGlassShaderOpacity(0.88f, glassOpacityScale)
+        val effectiveOpacity = scaledTintAlpha.coerceIn(0.08f, 0.88f)
         val shadowAlpha = if (
             quality == GlassQuality.HIGH &&
             (material == GlassMaterialPreset.THICK || material == GlassMaterialPreset.REGULAR)
@@ -222,7 +290,7 @@ fun LiquidGlassSurface(
                     ) {
                         Modifier.agslLiquidGlassSurface(
                             cornerRadiusPx = radiusPx,
-                            panelColor = colors.panel,
+                            panelColor = frostTintBase,
                             accentColor = colors.accent,
                             rimColor = borderColor ?: colors.panelBorder ?: colors.tone(0.95f),
                             opacity = effectiveOpacity,
@@ -245,10 +313,10 @@ fun LiquidGlassSurface(
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         colors.tone(if (colors.isLight) 0.72f else 0.18f).copy(
-                                            alpha = (effectiveOpacity + 0.10f).coerceIn(0.28f, 0.62f)
+                                            alpha = (effectiveOpacity * 0.82f + 0.04f).coerceIn(0.06f, 0.82f)
                                         ),
-                                        colors.popup.copy(alpha = (effectiveOpacity + 0.18f).coerceIn(0.42f, 0.68f)),
-                                        colors.panel.copy(alpha = (effectiveOpacity + 0.12f).coerceIn(0.34f, 0.64f)),
+                                        frostTintBase.copy(alpha = (effectiveOpacity + 0.08f).coerceIn(0.08f, 0.88f)),
+                                        frostTintBase.copy(alpha = effectiveOpacity.coerceIn(0.06f, 0.84f)),
                                     )
                                 )
                             },
@@ -265,9 +333,9 @@ fun LiquidGlassSurface(
                     tintColor = if (overlayFrosted) {
                         colors.popup.copy(alpha = if (colors.isLight) 0.50f else 0.46f)
                     } else {
-                        colors.panel.copy(alpha = (effectiveOpacity * 0.42f).coerceIn(0.08f, 0.34f))
+                        frostTintBase.copy(alpha = scaledTintAlpha)
                     },
-                    opacity = if (overlayFrosted) 0.94f else 0.92f,
+                    opacity = if (overlayFrosted) 0.94f else scaledShaderOpacity,
                     preset = material,
                     isCapsule = isCapsule,
                     isLight = colors.isLight,
@@ -276,6 +344,18 @@ fun LiquidGlassSurface(
                     isAnimating = isAnimating,
                     overlayFrosted = overlayFrosted,
                     staticBackdropOffset = staticBackdropOffset,
+                )
+            }
+            if (!overlayFrosted && opacityProgress > 0.15f) {
+                val sheenAlpha = if (colors.isLight) {
+                    (0.04f + 0.08f * opacityProgress).coerceIn(0f, 0.18f)
+                } else {
+                    (0.015f + 0.085f * opacityProgress).coerceIn(0f, 0.14f)
+                }
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(colors.tone(sheenAlpha)),
                 )
             }
             Box(modifier = Modifier.padding(padding)) {

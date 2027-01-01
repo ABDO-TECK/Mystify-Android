@@ -55,6 +55,8 @@ import com.mystify.android.core.AudioEffectOption
 import com.mystify.android.core.BASIC_BAND_INDICES
 import com.mystify.android.core.EQ_PRESETS
 import com.mystify.android.core.EqSettings
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.MIX_EQ_OPTIONS
 import com.mystify.android.core.MIX_FILTER_OPTIONS
 import com.mystify.android.core.MIX_FX_OPTIONS
@@ -825,6 +827,8 @@ private fun MixTransitionsTabContent(
         }
     }
 
+    val mixContext = LocalContext.current
+    val mixIsOnline = LocalIsOnline.current
     lastResult?.let { res ->
         val summary = if (res.ok) {
             buildString {
@@ -835,7 +839,7 @@ private fun MixTransitionsTabContent(
                 }
             }
         } else {
-            res.error.orEmpty()
+            LocalizedErrorMapper.localizeError(mixContext, res.error, mixIsOnline)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,

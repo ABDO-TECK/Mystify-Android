@@ -1479,7 +1479,7 @@ fun ListeningStatsScreen(
                                         if (uri != null) {
                                             StatsCardRenderer.shareFileUri(context, uri, "image/png", context.getString(R.string.p7_share_stats))
                                         } else {
-                                            onShowMessage("Failed rendering stats card")
+                                            onShowMessage(context.getString(R.string.error_generic_retry))
                                         }
                                         sharing = false
                                     }

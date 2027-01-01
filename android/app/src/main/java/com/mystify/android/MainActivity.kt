@@ -476,22 +476,25 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val rootOverlayHost = rememberLiquidOverlayHostState()
             val rootToastHost = rememberLiquidToastHostState()
+            var stageAnimJob by remember { mutableStateOf<Job?>(null) }
 
             fun openStageSmoothly() {
                 if (!hasTrack) return
+                stageAnimJob?.cancel()
                 dragProgressLive = 1f
                 stageDragging = false
                 stageOpen = true
-                scope.launch {
+                stageAnimJob = scope.launch {
                     stageProgress.animateTo(1f, MystifySprings.droplet())
                 }
             }
 
             fun dismissStageSmoothly() {
+                stageAnimJob?.cancel()
                 dragProgressLive = 0f
                 stageDragging = false
                 stageOpen = false
-                scope.launch {
+                stageAnimJob = scope.launch {
                     stageProgress.animateTo(0f, MystifySprings.droplet())
                 }
             }
@@ -506,13 +509,14 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(stageOpen, hasTrack) {
                 if (!hasTrack) {
+                    stageAnimJob?.cancel()
                     stageOpen = false
                     stageDragging = false
                     dragProgressLive = 0f
                     stageProgress.snapTo(0f)
                     return@LaunchedEffect
                 }
-                if (!stageDragging) {
+                if (!stageDragging && stageAnimJob?.isActive != true) {
                     dragProgressLive = if (stageOpen) 1f else 0f
                     stageProgress.animateTo(
                         targetValue = if (stageOpen) 1f else 0f,
@@ -917,7 +921,7 @@ class MainActivity : ComponentActivity() {
                             showUpdateSheet = true
                         }
                         res.ok && res.upToDate -> showToast(getString(R.string.p9_up_to_date))
-                        else -> showToast(res.error ?: getString(R.string.error_unreachable))
+                        else -> showToast(localizeErr(res.error))
                     }
                 }
             }
@@ -953,7 +957,7 @@ class MainActivity : ComponentActivity() {
                         sessionReady = false
                         val message = when {
                             res.retryable -> getString(R.string.error_unreachable)
-                            res.hasSavedSession -> res.error ?: getString(R.string.sign_in_prompt)
+                            res.hasSavedSession -> localizeErr(res.error)
                             else -> getString(R.string.sign_in_prompt)
                         }
                         authState = AuthUiState.Start(
@@ -971,7 +975,7 @@ class MainActivity : ComponentActivity() {
                     val code = MystifyNative.startDeviceLogin()
                     if (!code.ok || code.deviceCode.isEmpty()) {
                         authState = AuthUiState.Start(
-                            message = code.error ?: getString(R.string.error_request_code),
+                            message = if (code.error != null) localizeErr(code.error) else getString(R.string.error_request_code),
                         )
                         return@launch
                     }
@@ -1010,7 +1014,7 @@ class MainActivity : ComponentActivity() {
                             PollStatus.ERROR -> {
                                 if (!poll.retryable) {
                                     authState = AuthUiState.Start(
-                                        message = poll.error ?: getString(R.string.error_verify_code),
+                                        message = if (poll.error != null) localizeErr(poll.error) else getString(R.string.error_verify_code),
                                     )
                                     return@launch
                                 }
@@ -1091,9 +1095,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Instant Beta-only update check on launch (auto-opens sheet once per new version).
+            // Instant Beta-only update check on launch:
+            // Step A: show security-validated cached offer immediately (<50ms) when eligible.
+            // Step B: refresh in parallel via fast per_page=5 + gzip + cached APK SHA-256.
             LaunchedEffect(isOnline) {
                 if (!isOnline) return@LaunchedEffect
+                val dismissedTag = UpdateExperiencePrefs.getLastDismissedTag(applicationContext)
+                val cached = withContext(Dispatchers.IO) {
+                    UpdateExperiencePrefs.loadCachedOffer(applicationContext, BuildConfig.VERSION_NAME)
+                }
+                if (cached != null) {
+                    updateOffer = cached
+                    if (UpdateExperiencePolicy.shouldAutoPromptUpdate(cached.tag, dismissedTag)) {
+                        showUpdateSheet = true
+                    }
+                }
                 val res = AppUpdater.checkForBetaUpdate(applicationContext)
                 if (res.ok && res.offer != null) {
                     updateOffer = res.offer
@@ -1104,6 +1120,9 @@ class MainActivity : ComponentActivity() {
                     ) {
                         showUpdateSheet = true
                     }
+                } else if (res.ok && res.upToDate && !updateDownloading && readyUpdateApk == null) {
+                    showUpdateSheet = false
+                    updateOffer = null
                 }
             }
 
@@ -1132,7 +1151,7 @@ class MainActivity : ComponentActivity() {
                 )
                 proxyConfig = MystifyNative.getProxy()
                 if (!initRes.ok) {
-                    authState = AuthUiState.Start(initRes.error ?: getString(R.string.rust_core_fallback))
+                    authState = AuthUiState.Start(localizeErr(initRes.error))
                 } else {
                     MystifyColdStartHelper.markInitialized()
                     if (initRes.hasSavedSession) {
@@ -1805,6 +1824,7 @@ class MainActivity : ComponentActivity() {
                                         coverShapeStyle = coverShapeStyle,
                                         onSwipeUpStart = {
                                             if (hasTrack) {
+                                                stageAnimJob?.cancel()
                                                 dragProgressLive = stageProgress.value
                                                 stageDragging = true
                                             }
@@ -1814,11 +1834,12 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onSwipeUpEnd = { velY ->
                                             val finalP = dragProgressLive
-                                            val shouldOpen = resolveStageSettleTarget(finalP, velY)
+                                            val shouldOpen = resolveStageSettleTarget(finalP, velY, startedOpen = false)
                                             val initV = (-velY / rootHeightPx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
+                                            stageAnimJob?.cancel()
                                             stageDragging = false
                                             stageOpen = shouldOpen
-                                            scope.launch {
+                                            stageAnimJob = scope.launch {
                                                 stageProgress.snapTo(finalP)
                                                 stageProgress.animateTo(
                                                     targetValue = if (shouldOpen) 1f else 0f,
@@ -2265,6 +2286,7 @@ class MainActivity : ComponentActivity() {
                             extractedCoverPalette = if (dynamicAccentEnabled) extractedCoverPalette else null,
                             isTransitioning = isStageTransitioning,
                             onSwipeDragStart = {
+                                stageAnimJob?.cancel()
                                 dragProgressLive = stageProgress.value
                                 stageDragging = true
                             },
@@ -2273,11 +2295,12 @@ class MainActivity : ComponentActivity() {
                             },
                             onSwipeDragEnd = { velY ->
                                 val finalP = dragProgressLive
-                                val shouldOpen = resolveStageSettleTarget(finalP, velY)
+                                val shouldOpen = resolveStageSettleTarget(finalP, velY, startedOpen = true)
                                 val initV = (-velY / rootHeightPx.coerceAtLeast(1f)).coerceIn(-6f, 6f)
+                                stageAnimJob?.cancel()
                                 stageDragging = false
                                 stageOpen = shouldOpen
-                                scope.launch {
+                                stageAnimJob = scope.launch {
                                     stageProgress.snapTo(finalP)
                                     stageProgress.animateTo(
                                         targetValue = if (shouldOpen) 1f else 0f,
@@ -2307,7 +2330,7 @@ class MainActivity : ComponentActivity() {
                                     proxyConfig = updated
                                     restoreAccount()
                                 } else {
-                                    authState = AuthUiState.Start(res.error)
+                                    authState = AuthUiState.Start(localizeErr(res.error))
                                 }
                             }
                         },

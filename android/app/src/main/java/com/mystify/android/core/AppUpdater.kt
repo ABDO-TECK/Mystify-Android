@@ -9,6 +9,8 @@ import androidx.core.content.FileProvider
 import com.mystify.android.BuildConfig
 import com.mystify.android.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +22,7 @@ import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import java.util.zip.GZIPInputStream
 
 /**
  * Channel-locked Beta Binary Delta Updater inspired by upstream `crates/mystify/src/updater.rs`.
@@ -36,6 +39,7 @@ object UpdatePolicy {
     const val REPO_OWNER = "ABDO-TECK"
     const val REPO_NAME = "Mystify-Android"
     const val RELEASES_API = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=20"
+    const val FAST_RELEASES_API = "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases?per_page=5"
     const val MANIFEST_ASSET_NAME = "update-manifest.json"
     const val SUMS_ASSET_NAME = "SHA256SUMS.txt"
 
@@ -329,6 +333,119 @@ object UpdateManifestParser {
     }
 }
 
+/**
+ * Deterministic cache key binding a pre-computed APK SHA-256 hash strictly to the exact
+ * installed APK file path, byte length, and last-modified timestamp.
+ */
+fun buildApkHashCacheKey(sourceDir: String, lengthBytes: Long, lastModifiedMs: Long): String {
+    val cleanPath = sourceDir.trim()
+    val safeLen = lengthBytes.coerceAtLeast(0L)
+    val safeMod = lastModifiedMs.coerceAtLeast(0L)
+    return "$cleanPath|$safeLen|$safeMod"
+}
+
+/**
+ * Security-hardened codec for caching the latest discovered Beta [UpdateOffer] so the update
+ * modal can appear instantaneously on launch while a fresh background check runs.
+ * Re-validates EVERY security invariant on decode (HTTPS, host allowlist, beta lock, semver,
+ * safe filenames, SHA-256 hex, size bounds, and TTL expiry).
+ */
+object UpdateOfferCacheCodec {
+    const val DEFAULT_TTL_MS: Long = 6L * 60L * 60L * 1000L
+
+    fun encode(offer: UpdateOffer, checkedAtMs: Long): String {
+        val root = JSONObject()
+            .put("checkedAtMs", checkedAtMs)
+            .put("tag", offer.tag)
+            .put("version", offer.version)
+            .put("channel", offer.channel)
+            .put("releaseNotes", offer.releaseNotes.take(2000))
+            .put("fullAssetName", offer.fullAssetName)
+            .put("fullUrl", offer.fullUrl)
+            .put("fullSize", offer.fullSize)
+            .put("targetSha256", offer.targetSha256.lowercase(Locale.US))
+        offer.delta?.let { d ->
+            root.put(
+                "delta",
+                JSONObject()
+                    .put("assetName", d.assetName)
+                    .put("url", d.url)
+                    .put("baseVersion", d.baseVersion)
+                    .put("baseSha256", d.baseSha256.lowercase(Locale.US))
+                    .put("patchSha256", d.patchSha256.lowercase(Locale.US))
+                    .put("targetSha256", d.targetSha256.lowercase(Locale.US))
+                    .put("patchSize", d.patchSize)
+                    .put("targetSize", d.targetSize),
+            )
+        }
+        return root.toString()
+    }
+
+    fun decode(
+        json: String?,
+        currentVersion: String,
+        nowMs: Long,
+        ttlMs: Long = DEFAULT_TTL_MS,
+    ): UpdateOffer? {
+        if (json.isNullOrBlank()) return null
+        val obj = runCatching { JSONObject(json) }.getOrNull() ?: return null
+        val checkedAt = obj.optLong("checkedAtMs", -1L)
+        val safeTtl = ttlMs.coerceAtLeast(1L)
+        if (checkedAt <= 0L || nowMs < checkedAt || (nowMs - checkedAt) > safeTtl) return null
+
+        val channel = obj.optString("channel", "").trim().lowercase(Locale.US)
+        if (channel != "beta") return null
+        val tag = obj.optString("tag", "").trim()
+        val version = obj.optString("version", "").trim()
+        if (!UpdatePolicy.isEligibleBetaUpdate(tag, currentVersion)) return null
+
+        val fullAssetName = obj.optString("fullAssetName", "")
+        val safeFullUrl = UpdatePolicy.validateAllowedHttpsUrl(obj.optString("fullUrl", "")) ?: return null
+        val fullSize = obj.optLong("fullSize", 0L)
+        val targetSha = obj.optString("targetSha256", "").lowercase(Locale.US)
+        if (!UpdatePolicy.isSafeAssetFileName(fullAssetName)) return null
+        if (!UpdatePolicy.isValidSha256Hex(targetSha)) return null
+        if (fullSize <= 0L || fullSize > UpdatePolicy.MAX_APK_BYTES) return null
+
+        val delta = obj.optJSONObject("delta")?.let { d ->
+            val dName = d.optString("assetName", "")
+            val safeDUrl = UpdatePolicy.validateAllowedHttpsUrl(d.optString("url", "")) ?: return@let null
+            val baseSha = d.optString("baseSha256", "").lowercase(Locale.US)
+            val patchSha = d.optString("patchSha256", "").lowercase(Locale.US)
+            val dTargetSha = d.optString("targetSha256", "").lowercase(Locale.US)
+            val patchSize = d.optLong("patchSize", 0L)
+            val targetSize = d.optLong("targetSize", 0L)
+            if (!UpdatePolicy.isSafeAssetFileName(dName)) return@let null
+            if (!UpdatePolicy.isValidSha256Hex(baseSha) || !UpdatePolicy.isValidSha256Hex(patchSha)) return@let null
+            if (!UpdatePolicy.constantTimeEqualsHex(dTargetSha, targetSha)) return@let null
+            if (patchSize <= 0L || patchSize > UpdatePolicy.MAX_PATCH_BYTES || patchSize >= fullSize) return@let null
+            if (targetSize != fullSize) return@let null
+            DeltaPatchOffer(
+                assetName = dName,
+                url = safeDUrl,
+                baseVersion = d.optString("baseVersion", ""),
+                baseSha256 = baseSha,
+                patchSha256 = patchSha,
+                targetSha256 = dTargetSha,
+                patchSize = patchSize,
+                targetSize = targetSize,
+            )
+        }
+
+        return UpdateOffer(
+            tag = tag,
+            version = version,
+            channel = channel,
+            releaseNotes = obj.optString("releaseNotes", "").trim().take(2000),
+            fullAssetName = fullAssetName,
+            fullUrl = safeFullUrl,
+            fullSize = fullSize,
+            targetSha256 = targetSha,
+            delta = delta,
+        )
+    }
+}
+
 object AppUpdater {
     private fun updatesDir(context: Context): File = File(context.cacheDir, "updates").apply { mkdirs() }
 
@@ -346,11 +463,54 @@ object AppUpdater {
 
     suspend fun computeInstalledApkSha256(context: Context): String? = withContext(Dispatchers.IO) {
         val sourcePath = context.applicationInfo.sourceDir ?: return@withContext null
-        val nativeHash = MystifyNative.sha256File(sourcePath)
-        if (nativeHash != null && UpdatePolicy.isValidSha256Hex(nativeHash)) {
-            return@withContext nativeHash.lowercase(Locale.US)
+        val apkFile = File(sourcePath)
+        val cacheKey = if (apkFile.isFile) {
+            buildApkHashCacheKey(sourcePath, apkFile.length(), apkFile.lastModified())
+        } else {
+            null
         }
-        runCatching { sha256Java(File(sourcePath), UpdatePolicy.MAX_APK_BYTES) }.getOrNull()
+        if (cacheKey != null) {
+            val cached = UpdateExperiencePrefs.getCachedApkSha256(context, cacheKey)
+            if (cached != null) return@withContext cached
+        }
+        val nativeHash = MystifyNative.sha256File(sourcePath)
+        val computed = if (nativeHash != null && UpdatePolicy.isValidSha256Hex(nativeHash)) {
+            nativeHash.lowercase(Locale.US)
+        } else {
+            runCatching { sha256Java(apkFile, UpdatePolicy.MAX_APK_BYTES) }.getOrNull()
+        }
+        if (computed != null && cacheKey != null) {
+            UpdateExperiencePrefs.saveCachedApkSha256(context, cacheKey, computed)
+        }
+        computed
+    }
+
+    private fun findBestBetaRelease(releases: JSONArray, currentVersion: String): JSONObject? {
+        var bestRelease: JSONObject? = null
+        var bestVer: UpdatePolicy.SemVer? = null
+        for (i in 0 until releases.length()) {
+            val rel = releases.optJSONObject(i) ?: continue
+            if (rel.optBoolean("draft", false)) continue
+            if (!rel.optBoolean("prerelease", false)) continue
+            val tag = rel.optString("tag_name", "")
+            if (!UpdatePolicy.isEligibleBetaUpdate(tag, currentVersion)) continue
+            val ver = UpdatePolicy.parseSemVer(tag) ?: continue
+            if (bestVer == null || ver > bestVer) {
+                bestVer = ver
+                bestRelease = rel
+            }
+        }
+        return bestRelease
+    }
+
+    private fun hasAnyPublishedPrerelease(releases: JSONArray): Boolean {
+        for (i in 0 until releases.length()) {
+            val rel = releases.optJSONObject(i) ?: continue
+            if (!rel.optBoolean("draft", false) && rel.optBoolean("prerelease", false)) {
+                return true
+            }
+        }
+        return false
     }
 
     suspend fun checkForBetaUpdate(
@@ -359,83 +519,100 @@ object AppUpdater {
         isDebug: Boolean = BuildConfig.DEBUG,
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         runCatching {
-            pruneTempFiles(context)
-            val body = downloadBytesWithRedirectGuard(
-                initialUrl = UpdatePolicy.RELEASES_API,
-                maxBytes = UpdatePolicy.MAX_MANIFEST_BYTES,
-                accept = "application/vnd.github+json",
-            ).toString(Charsets.UTF_8)
-
-            val releases = JSONArray(body)
-            var bestRelease: JSONObject? = null
-            var bestVer: UpdatePolicy.SemVer? = null
-
-            for (i in 0 until releases.length()) {
-                val rel = releases.optJSONObject(i) ?: continue
-                if (rel.optBoolean("draft", false)) continue
-                if (!rel.optBoolean("prerelease", false)) continue
-                val tag = rel.optString("tag_name", "")
-                if (!UpdatePolicy.isEligibleBetaUpdate(tag, currentVersion)) continue
-                val ver = UpdatePolicy.parseSemVer(tag) ?: continue
-                if (bestVer == null || ver > bestVer) {
-                    bestVer = ver
-                    bestRelease = rel
+            coroutineScope {
+                // Hash installed APK in parallel with GitHub metadata fetch (usually <1ms from cache).
+                val baseShaDeferred = async(Dispatchers.IO) {
+                    computeInstalledApkSha256(context).orEmpty()
                 }
-            }
-
-            if (bestRelease == null) {
-                return@runCatching UpdateCheckResult(ok = true, upToDate = true)
-            }
-
-            val assets = bestRelease.optJSONArray("assets") ?: JSONArray()
-            val urlLookup = HashMap<String, String>()
-            val sizeLookup = HashMap<String, Long>()
-            for (i in 0 until assets.length()) {
-                val a = assets.optJSONObject(i) ?: continue
-                val name = a.optString("name", "")
-                val url = a.optString("browser_download_url", "")
-                val sz = a.optLong("size", 0L)
-                if (UpdatePolicy.isSafeAssetFileName(name) && UpdatePolicy.validateAllowedHttpsUrl(url) != null) {
-                    urlLookup[name] = url
-                    sizeLookup[name] = sz
-                }
-            }
-
-            val baseSha = computeInstalledApkSha256(context).orEmpty()
-            val manifestUrl = urlLookup[UpdatePolicy.MANIFEST_ASSET_NAME]
-            val notesFallback = bestRelease.optString("body", "").trim()
-            val tag = bestRelease.optString("tag_name", "")
-            val version = tag.removePrefix("v").removePrefix("V")
-
-            val offer = if (manifestUrl != null) {
-                val manifestBytes = downloadBytesWithRedirectGuard(
-                    initialUrl = manifestUrl,
+                val fastBody = downloadBytesWithRedirectGuard(
+                    initialUrl = UpdatePolicy.FAST_RELEASES_API,
                     maxBytes = UpdatePolicy.MAX_MANIFEST_BYTES,
-                    accept = "application/json",
-                )
-                UpdateManifestParser.parseOffer(
-                    manifestJson = manifestBytes.toString(Charsets.UTF_8),
-                    installedBaseSha256 = baseSha,
-                    assetUrlLookup = urlLookup,
-                    isDebugVariant = isDebug,
-                )?.let {
-                    if (it.releaseNotes.isBlank()) it.copy(releaseNotes = notesFallback) else it
-                }
-            } else {
-                null
-            } ?: buildFallbackFullOffer(
-                tag = tag,
-                version = version,
-                notes = notesFallback,
-                urlLookup = urlLookup,
-                sizeLookup = sizeLookup,
-                isDebug = isDebug,
-            )
+                    accept = "application/vnd.github+json",
+                    connectTimeoutMs = 5_000,
+                    readTimeoutMs = 8_000,
+                ).toString(Charsets.UTF_8)
 
-            if (offer == null) {
-                UpdateCheckResult(ok = false, error = "Compatible Beta APK asset not found in $tag")
-            } else {
-                UpdateCheckResult(ok = true, offer = offer)
+                var releases = JSONArray(fastBody)
+                var bestRelease = findBestBetaRelease(releases, currentVersion)
+                if (bestRelease == null && !hasAnyPublishedPrerelease(releases)) {
+                    val fullBody = downloadBytesWithRedirectGuard(
+                        initialUrl = UpdatePolicy.RELEASES_API,
+                        maxBytes = UpdatePolicy.MAX_MANIFEST_BYTES,
+                        accept = "application/vnd.github+json",
+                        connectTimeoutMs = 5_000,
+                        readTimeoutMs = 8_000,
+                    ).toString(Charsets.UTF_8)
+                    releases = JSONArray(fullBody)
+                    bestRelease = findBestBetaRelease(releases, currentVersion)
+                }
+
+                if (bestRelease == null) {
+                    baseShaDeferred.cancel()
+                    UpdateExperiencePrefs.clearCachedOffer(context)
+                    return@coroutineScope UpdateCheckResult(ok = true, upToDate = true)
+                }
+
+                val assets = bestRelease.optJSONArray("assets") ?: JSONArray()
+                val urlLookup = HashMap<String, String>()
+                val sizeLookup = HashMap<String, Long>()
+                for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    val name = a.optString("name", "")
+                    val url = a.optString("browser_download_url", "")
+                    val sz = a.optLong("size", 0L)
+                    if (UpdatePolicy.isSafeAssetFileName(name) && UpdatePolicy.validateAllowedHttpsUrl(url) != null) {
+                        urlLookup[name] = url
+                        sizeLookup[name] = sz
+                    }
+                }
+
+                val manifestUrl = urlLookup[UpdatePolicy.MANIFEST_ASSET_NAME]
+                val notesFallback = bestRelease.optString("body", "").trim()
+                val tag = bestRelease.optString("tag_name", "")
+                val version = tag.removePrefix("v").removePrefix("V")
+
+                val manifestBytesDeferred = if (manifestUrl != null) {
+                    async(Dispatchers.IO) {
+                        downloadBytesWithRedirectGuard(
+                            initialUrl = manifestUrl,
+                            maxBytes = UpdatePolicy.MAX_MANIFEST_BYTES,
+                            accept = "application/json",
+                            connectTimeoutMs = 5_000,
+                            readTimeoutMs = 8_000,
+                        )
+                    }
+                } else {
+                    null
+                }
+
+                val baseSha = baseShaDeferred.await()
+                val offer = if (manifestBytesDeferred != null) {
+                    val manifestBytes = manifestBytesDeferred.await()
+                    UpdateManifestParser.parseOffer(
+                        manifestJson = manifestBytes.toString(Charsets.UTF_8),
+                        installedBaseSha256 = baseSha,
+                        assetUrlLookup = urlLookup,
+                        isDebugVariant = isDebug,
+                    )?.let {
+                        if (it.releaseNotes.isBlank()) it.copy(releaseNotes = notesFallback) else it
+                    }
+                } else {
+                    null
+                } ?: buildFallbackFullOffer(
+                    tag = tag,
+                    version = version,
+                    notes = notesFallback,
+                    urlLookup = urlLookup,
+                    sizeLookup = sizeLookup,
+                    isDebug = isDebug,
+                )
+
+                if (offer == null) {
+                    UpdateCheckResult(ok = false, error = "Compatible Beta APK asset not found in $tag")
+                } else {
+                    UpdateExperiencePrefs.saveCachedOffer(context, offer)
+                    UpdateCheckResult(ok = true, offer = offer)
+                }
             }
         }.getOrElse {
             UpdateCheckResult(ok = false, error = it.message ?: "Update check failed")
@@ -658,7 +835,9 @@ object AppUpdater {
     private fun openValidatedConnection(
         initialUrl: String,
         accept: String? = null,
+        connectTimeoutMs: Int = 10_000,
         readTimeoutMs: Int = 30_000,
+        acceptGzip: Boolean = false,
     ): HttpURLConnection {
         var current = UpdatePolicy.validateAllowedHttpsUrl(initialUrl)
             ?: throw SecurityException("Blocked non-HTTPS or untrusted update host")
@@ -666,11 +845,12 @@ object AppUpdater {
         repeat(UpdatePolicy.MAX_REDIRECTS + 1) {
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
-                connectTimeout = 10_000
+                connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", "Mystify-Android/${BuildConfig.VERSION_NAME}")
                 setRequestProperty("Cache-Control", "no-cache")
+                if (acceptGzip) setRequestProperty("Accept-Encoding", "gzip")
                 if (accept != null) setRequestProperty("Accept", accept)
             }
             val code = conn.responseCode
@@ -695,15 +875,25 @@ object AppUpdater {
         initialUrl: String,
         maxBytes: Long,
         accept: String? = null,
+        connectTimeoutMs: Int = 10_000,
+        readTimeoutMs: Int = 30_000,
     ): ByteArray {
-        val conn = openValidatedConnection(initialUrl, accept = accept)
+        val conn = openValidatedConnection(
+            initialUrl,
+            accept = accept,
+            connectTimeoutMs = connectTimeoutMs,
+            readTimeoutMs = readTimeoutMs,
+            acceptGzip = true,
+        )
         try {
             val contentLength = conn.contentLengthLong
             if (contentLength > maxBytes) {
                 error("Update metadata exceeded maximum allowed size")
             }
-            return conn.inputStream.use { input ->
-                val initialCap = if (contentLength in 1..1_048_576) contentLength.toInt() else 8192
+            val isGzip = conn.getHeaderField("Content-Encoding")?.contains("gzip", ignoreCase = true) == true
+            val rawStream = if (isGzip) GZIPInputStream(conn.inputStream) else conn.inputStream
+            return rawStream.use { input ->
+                val initialCap = if (!isGzip && contentLength in 1..1_048_576) contentLength.toInt() else 8192
                 val out = java.io.ByteArrayOutputStream(initialCap)
                 val buf = ByteArray(8192)
                 var total = 0L
@@ -791,9 +981,43 @@ object UpdateExperiencePrefs {
     private const val KEY_SEEN_VERSION_CODE = "last_seen_version_code"
     private const val KEY_PENDING_NOTES = "pending_installed_notes"
     private const val KEY_PENDING_VERSION = "pending_installed_version"
+    private const val KEY_APK_HASH_CACHE_KEY = "cached_apk_hash_key"
+    private const val KEY_APK_HASH_VALUE = "cached_apk_hash_value"
+    private const val KEY_CACHED_OFFER_JSON = "cached_update_offer_json"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getCachedApkSha256(context: Context, cacheKey: String): String? {
+        val p = prefs(context)
+        val savedKey = p.getString(KEY_APK_HASH_CACHE_KEY, null) ?: return null
+        if (savedKey != cacheKey) return null
+        val savedHash = p.getString(KEY_APK_HASH_VALUE, null)?.lowercase(Locale.US) ?: return null
+        return savedHash.takeIf { UpdatePolicy.isValidSha256Hex(it) }
+    }
+
+    fun saveCachedApkSha256(context: Context, cacheKey: String, sha256: String) {
+        if (!UpdatePolicy.isValidSha256Hex(sha256)) return
+        prefs(context).edit()
+            .putString(KEY_APK_HASH_CACHE_KEY, cacheKey)
+            .putString(KEY_APK_HASH_VALUE, sha256.lowercase(Locale.US))
+            .apply()
+    }
+
+    fun loadCachedOffer(context: Context, currentVersion: String): UpdateOffer? {
+        val raw = prefs(context).getString(KEY_CACHED_OFFER_JSON, null)
+        return UpdateOfferCacheCodec.decode(raw, currentVersion, System.currentTimeMillis())
+    }
+
+    fun saveCachedOffer(context: Context, offer: UpdateOffer) {
+        prefs(context).edit()
+            .putString(KEY_CACHED_OFFER_JSON, UpdateOfferCacheCodec.encode(offer, System.currentTimeMillis()))
+            .apply()
+    }
+
+    fun clearCachedOffer(context: Context) {
+        prefs(context).edit().remove(KEY_CACHED_OFFER_JSON).apply()
+    }
 
     fun getLastDismissedTag(context: Context): String? =
         prefs(context).getString(KEY_DISMISSED_TAG, null)?.takeIf { it.isNotBlank() }

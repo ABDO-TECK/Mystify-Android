@@ -78,6 +78,34 @@ fun computeVolumeRampSteps(from: Float, to: Float, steps: Int): List<Float> {
     }
 }
 
+/**
+ * Pure helper detecting whether another app besides Mystify is actively playing competing media,
+ * game audio, video, speech, or voice communication audio. Ignores brief notification/sonification pings.
+ */
+fun hasCompetingMediaPlayback(
+    usages: List<Int>,
+    contentTypes: List<Int>,
+): Boolean {
+    var mediaCount = 0
+    for (usage in usages) {
+        when (usage) {
+            AudioAttributes.USAGE_MEDIA -> mediaCount++
+            AudioAttributes.USAGE_GAME,
+            AudioAttributes.USAGE_VOICE_COMMUNICATION,
+            AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING,
+            AudioAttributes.USAGE_ASSISTANT -> return true
+        }
+    }
+    if (mediaCount >= 2) return true
+    for (ct in contentTypes) {
+        when (ct) {
+            AudioAttributes.CONTENT_TYPE_MOVIE,
+            AudioAttributes.CONTENT_TYPE_SPEECH -> return true
+        }
+    }
+    return false
+}
+
 class AudioFocusStateMachine(
     private val duckRatio: Float = 0.25f,
 ) {
@@ -118,25 +146,20 @@ class AudioFocusStateMachine(
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                 hasFocus = false
-                if (isVoiceCallOrRingtone) {
-                    resumeOnGain = isPlaying || resumeOnGain
-                    AudioFocusDecision(
-                        pause = isPlaying,
-                        cancelDuckWatchdog = true,
-                    )
+                // ALWAYS pause for transient losses (phone calls AND competing media such as
+                // Reels, TikTok, YouTube, voice notes, games) instead of playing quietly (ducked).
+                resumeOnGain = isPlaying || resumeOnGain
+                val restoreVol = if (isDucked) {
+                    isDucked = false
+                    savedVolumeBeforeDuck
                 } else {
-                    // Notification alerts & pings duck smoothly instead of halting playback.
-                    if (!isDucked) {
-                        savedVolumeBeforeDuck = if (currentVolume > 0.05f) currentVolume.coerceIn(0f, 1f) else 0.8f
-                        isDucked = true
-                        AudioFocusDecision(
-                            setVolume = (savedVolumeBeforeDuck * duckRatio).coerceIn(0f, 1f),
-                            startDuckWatchdog = true,
-                        )
-                    } else {
-                        AudioFocusDecision(startDuckWatchdog = true)
-                    }
+                    null
                 }
+                AudioFocusDecision(
+                    setVolume = restoreVol,
+                    pause = isPlaying,
+                    cancelDuckWatchdog = true,
+                )
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                 hasFocus = false
@@ -170,6 +193,22 @@ class AudioFocusStateMachine(
             }
             else -> AudioFocusDecision()
         }
+    }
+
+    /**
+     * Escalates an active duck into a clean transient pause when another app is actually playing
+     * competing media/video/speech/game audio while holding `CAN_DUCK` focus.
+     */
+    fun onCompetingMediaDetectedDuringDuck(isPlaying: Boolean): AudioFocusDecision {
+        if (!isDucked) return AudioFocusDecision()
+        val restoreVol = savedVolumeBeforeDuck
+        isDucked = false
+        resumeOnGain = isPlaying || resumeOnGain
+        return AudioFocusDecision(
+            setVolume = restoreVol,
+            pause = isPlaying,
+            cancelDuckWatchdog = true,
+        )
     }
 
     /** Restores volume if an OEM notification sound dropped the matching `AUDIOFOCUS_GAIN`. */
@@ -323,6 +362,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
     private var syncJob: Job? = null
     private var followUpJob: Job? = null
     private var duckWatchdogJob: Job? = null
+    private var competingMediaCheckJob: Job? = null
     private var volumeRampJob: Job? = null
     private var artFetchJob: Job? = null
     private val focusMachine = AudioFocusStateMachine()
@@ -372,16 +412,19 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
             if (decision.cancelDuckWatchdog) {
                 duckWatchdogJob?.cancel()
                 duckWatchdogJob = null
-            }
-            decision.setVolume?.let { target ->
-                val durationMs = if (target < snap.volume) 160L else 300L
-                val steps = if (target < snap.volume) 6 else 8
-                rampVolumeSmoothly(fromVol = snap.volume, toVol = target, durationMs = durationMs, steps = steps)
+                competingMediaCheckJob?.cancel()
+                competingMediaCheckJob = null
             }
             if (decision.pause) {
-                if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && isVoiceCall) {
-                    // Keep the foreground service alive across phone calls so Android does not
-                    // kill Mystify and leave a detached, frozen notification behind.
+                volumeRampJob?.cancel()
+                volumeRampJob = null
+                decision.setVolume?.let { restoreVol ->
+                    val scaled = (restoreVol * 1000f).toLong().coerceIn(0L, 1000L)
+                    MystifyNative.playerCommand("volume", scaled)
+                }
+                if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                    // Keep the foreground service alive across calls & competing media so Android
+                    // does not kill Mystify and we cleanly auto-resume on AUDIOFOCUS_GAIN.
                     pausedByTransientFocus = true
                     PlaybackStateStore.save(applicationContext, snap, force = true)
                 } else {
@@ -389,6 +432,12 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                 }
                 onImmediateControl(optimisticPlaying = false)
                 MystifyNative.playerCommand("pause")
+            } else {
+                decision.setVolume?.let { target ->
+                    val durationMs = if (target < snap.volume) 160L else 300L
+                    val steps = if (target < snap.volume) 6 else 8
+                    rampVolumeSmoothly(fromVol = snap.volume, toVol = target, durationMs = durationMs, steps = steps)
+                }
             }
             if (decision.resume) {
                 pausedByTransientFocus = false
@@ -399,6 +448,9 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
             }
             if (decision.startDuckWatchdog) {
                 scheduleDuckSafetyRestore()
+                if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && focusMachine.isDucked) {
+                    scheduleCompetingMediaEscalationCheck()
+                }
             }
         }
     }
@@ -446,6 +498,39 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
             val restoreVol = focusMachine.onWatchdogRestore() ?: return@launch
             val fromVol = MystifyNative.playerSnapshot().volume
             rampVolumeSmoothly(fromVol = fromVol, toVol = restoreVol, durationMs = 300L, steps = 8)
+        }
+    }
+
+    private fun scheduleCompetingMediaEscalationCheck() {
+        competingMediaCheckJob?.cancel()
+        competingMediaCheckJob = serviceScope.launch {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return@launch
+            delay(350L)
+            if (!focusMachine.isDucked) return@launch
+            val competing = runCatching {
+                val configs = audioManager.activePlaybackConfigurations
+                val usages = configs.map { it.audioAttributes.usage }
+                val contentTypes = configs.map { it.audioAttributes.contentType }
+                hasCompetingMediaPlayback(usages, contentTypes)
+            }.getOrDefault(false)
+            if (!competing || !focusMachine.isDucked) return@launch
+            val escalation = focusMachine.onCompetingMediaDetectedDuringDuck(isPlaying = lastSnapshot.playing)
+            if (escalation.cancelDuckWatchdog) {
+                duckWatchdogJob?.cancel()
+                duckWatchdogJob = null
+            }
+            if (escalation.pause) {
+                volumeRampJob?.cancel()
+                volumeRampJob = null
+                escalation.setVolume?.let { restoreVol ->
+                    val scaled = (restoreVol * 1000f).toLong().coerceIn(0L, 1000L)
+                    MystifyNative.playerCommand("volume", scaled)
+                }
+                pausedByTransientFocus = true
+                PlaybackStateStore.save(applicationContext, lastSnapshot, force = true)
+                onImmediateControl(optimisticPlaying = false)
+                MystifyNative.playerCommand("pause")
+            }
         }
     }
 
@@ -507,6 +592,8 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
             val restoreVol = focusMachine.onRelease()
             duckWatchdogJob?.cancel()
             duckWatchdogJob = null
+            competingMediaCheckJob?.cancel()
+            competingMediaCheckJob = null
             if (restoreVol != null) {
                 MystifyNative.playerCommand("volume", (restoreVol * 1000f).toLong().coerceIn(0L, 1000L))
             }
@@ -881,6 +968,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         syncJob?.cancel()
         followUpJob?.cancel()
         duckWatchdogJob?.cancel()
+        competingMediaCheckJob?.cancel()
         volumeRampJob?.cancel()
         artFetchJob?.cancel()
         PlaybackStateStore.save(applicationContext, lastSnapshot, force = true)
@@ -915,8 +1003,8 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
         lastSnapshot = snap
         PlaybackStateStore.save(applicationContext, snap)
 
-        // Only request focus on transition to playing when not already holding focus or ducked.
-        if (snap.playing && !wasPlaying && !focusMachine.hasFocus && !focusMachine.isDucked) {
+        // Only request focus on transition to playing when not already holding focus, ducked, or transiently paused.
+        if (snap.playing && !wasPlaying && !focusMachine.hasFocus && !focusMachine.isDucked && !pausedByTransientFocus) {
             requestFocus()
         }
 
@@ -1127,7 +1215,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            .setWillPauseWhenDucked(false)
+            .setWillPauseWhenDucked(true)
             .setAcceptsDelayedFocusGain(true)
             .setOnAudioFocusChangeListener(focusListener)
             .build()

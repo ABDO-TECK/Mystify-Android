@@ -1044,7 +1044,12 @@ fun PlaylistDetailScreen(
                                                 if (res.ok) {
                                                     notifyToast(context.getString(R.string.p10_batch_saved_count, uris.size))
                                                 } else {
-                                                    notifyToast(context.getString(R.string.toast_action_failed, res.error ?: ""))
+                                                    notifyToast(
+                                                        context.getString(
+                                                            R.string.toast_action_failed,
+                                                            LocalizedErrorMapper.localizeError(context, res.error, isOnline),
+                                                        ),
+                                                    )
                                                 }
                                                 selectMode = false
                                                 selectedUris = emptySet()

@@ -23,6 +23,8 @@ val LocalMystifyLook = staticCompositionLocalOf { MystifyLook.Glass }
 
 val LocalMystifySkin = staticCompositionLocalOf { MystifySkin.LIQUID_GLASS }
 
+val LocalGlassOpacityScale = staticCompositionLocalOf { 1.0f }
+
 @Composable
 fun MystifyTheme(
     skin: MystifySkin = MystifySkin.LIQUID_GLASS,
@@ -146,6 +148,7 @@ fun MystifyTheme(
         LocalMystifyColors provides animated,
         LocalMystifyLook provides look,
         LocalMystifySkin provides effectiveSkin,
+        LocalGlassOpacityScale provides opacityFactor,
         LocalLayoutDirection provides layoutDirection,
     ) {
         MaterialTheme(

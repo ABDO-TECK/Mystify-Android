@@ -178,9 +178,9 @@ class Phase9_5PerfOfflineWidgetTest {
         val sm = AudioFocusStateMachine(duckRatio = 0.25f)
         sm.onFocusGranted()
 
-        // Notification alert sends AUDIOFOCUS_LOSS_TRANSIENT with isVoiceCallOrRingtone = false
+        // Notification pings send AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> smooth duck without pausing.
         val notifDuck = sm.onFocusChange(
-            change = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            change = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
             currentVolume = 0.80f,
             isPlaying = true,
             isVoiceCallOrRingtone = false,
@@ -190,9 +190,9 @@ class Phase9_5PerfOfflineWidgetTest {
         assertEquals(0.20f, notifDuck.setVolume!!, 0.001f)
         assertTrue(sm.isDucked)
 
-        // Back-to-back notification must NOT double-duck
+        // Back-to-back notification must NOT double-duck.
         val second = sm.onFocusChange(
-            change = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            change = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
             currentVolume = 0.20f,
             isPlaying = true,
             isVoiceCallOrRingtone = false,
@@ -201,12 +201,24 @@ class Phase9_5PerfOfflineWidgetTest {
         assertNull(second.setVolume)
         assertEquals(0.80f, sm.savedVolumeBeforeDuck, 0.001f)
 
-        // AUDIOFOCUS_GAIN restores exact pre-duck volume smoothly
+        // AUDIOFOCUS_GAIN restores exact pre-duck volume smoothly.
         val gain = sm.onFocusChange(AudioManager.AUDIOFOCUS_GAIN, currentVolume = 0.20f, isPlaying = true)
         assertFalse(sm.isDucked)
         assertEquals(0.80f, gain.setVolume!!, 0.001f)
 
-        // Phone call MUST still pause & resume
+        // Competing media (AUDIOFOCUS_LOSS_TRANSIENT with isVoiceCallOrRingtone = false) MUST pause & resume!
+        val competing = sm.onFocusChange(
+            change = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            currentVolume = 0.80f,
+            isPlaying = true,
+            isVoiceCallOrRingtone = false,
+        )
+        assertTrue(competing.pause)
+        assertTrue(competing.cancelDuckWatchdog)
+        val afterCompeting = sm.onFocusChange(AudioManager.AUDIOFOCUS_GAIN, currentVolume = 0.80f, isPlaying = false)
+        assertTrue(afterCompeting.resume)
+
+        // Phone call MUST still pause & resume.
         val call = sm.onFocusChange(
             change = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             currentVolume = 0.80f,

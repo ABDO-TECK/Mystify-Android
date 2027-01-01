@@ -142,6 +142,7 @@ import com.mystify.android.ui.components.LocalBackgroundBackdrop
 import com.mystify.android.ui.components.LocalInsideContentBackdrop
 import com.mystify.android.ui.components.LocalLiquidBackdrop
 import com.mystify.android.ui.components.LocalLiquidOverlayHost
+import com.mystify.android.ui.components.LocalLiquidToastHost
 import com.mystify.android.ui.components.LyricsPanel
 import com.mystify.android.ui.components.MystifyBackground
 import com.mystify.android.ui.components.MystifyGlassButton
@@ -326,19 +327,69 @@ fun computeNextStageProgress(
 }
 
 /**
+ * Computes a resilient vertical swipe velocity (px/s), rescuing ultra-fast 1–2 frame flicks
+ * where Compose's `VelocityTracker` can report near-zero or opposite-sign velocity.
+ */
+fun computeEffectiveSwipeVelocityY(
+    trackerVelYPxPerSec: Float,
+    lastStepDyPx: Float,
+    lastStepDtMs: Long,
+    totalDyPx: Float,
+    totalDtMs: Long,
+): Float {
+    val tracker = if (trackerVelYPxPerSec.isFinite()) trackerVelYPxPerSec.coerceIn(-12_000f, 12_000f) else 0f
+    val stepDy = if (lastStepDyPx.isFinite()) lastStepDyPx else 0f
+    val totDy = if (totalDyPx.isFinite()) totalDyPx else 0f
+    val stepVel = (stepDy / (lastStepDtMs.coerceAtLeast(8L) / 1000f)).coerceIn(-12_000f, 12_000f)
+    val avgVel = (totDy / (totalDtMs.coerceAtLeast(16L) / 1000f)).coerceIn(-12_000f, 12_000f)
+
+    // Prefer recent step direction when non-trivial; fall back to total gesture displacement.
+    val refDir = when {
+        kotlin.math.abs(stepDy) > 1f -> kotlin.math.sign(stepDy)
+        kotlin.math.abs(totDy) > 1f -> kotlin.math.sign(totDy)
+        else -> 0f
+    }
+    if (refDir == 0f) return tracker
+
+    val trackerAligned = tracker * refDir > 0f
+    val bestFallback = if (stepVel * refDir > avgVel * refDir) stepVel else avgVel
+    return if (!trackerAligned || kotlin.math.abs(tracker) < kotlin.math.abs(bestFallback) * 0.65f) {
+        bestFallback
+    } else {
+        tracker
+    }
+}
+
+/**
  * Decides whether Stage should settle open (`true`) or collapsed (`false`) after a drag ends.
- * Velocity-aware so quick flicks win immediately and partial drags never get stuck mid-screen.
+ * Velocity-aware and direction-aware so quick upward flicks from `MiniPlayerBar` never bounce
+ * back down while partial drags settle cleanly.
  */
 fun resolveStageSettleTarget(
     progress: Float,
     velocityYPxPerSec: Float,
+    startedOpen: Boolean? = null,
 ): Boolean {
     if (!progress.isFinite() || !velocityYPxPerSec.isFinite()) {
         return progress.isFinite() && progress >= 0.5f
     }
-    if (velocityYPxPerSec > 750f) return false
-    if (velocityYPxPerSec < -750f) return true
-    return progress >= 0.55f
+    return when (startedOpen) {
+        false -> when {
+            velocityYPxPerSec < -280f -> true
+            velocityYPxPerSec > 550f -> false
+            else -> progress >= 0.16f
+        }
+        true -> when {
+            velocityYPxPerSec > 520f -> false
+            velocityYPxPerSec < -320f -> true
+            else -> progress > 0.74f
+        }
+        null -> {
+            if (velocityYPxPerSec > 750f) return false
+            if (velocityYPxPerSec < -750f) return true
+            progress >= 0.55f
+        }
+    }
 }
 
 /**
@@ -589,6 +640,7 @@ fun StageScreen(
     val skin = LocalMystifySkin.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
     val context = LocalContext.current
+    val toastHost = LocalLiquidToastHost.current
     val scope = rememberCoroutineScope()
     val track = snapshot.nowPlaying
     val trackUri = track?.uri.orEmpty()
@@ -881,7 +933,8 @@ fun StageScreen(
                                     } else {
                                         context.getString(R.string.p96_artwork_save_failed)
                                     }
-                                    android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                    if (toastHost != null) toastHost.show(msg)
+                                    else android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
                                 }
                             },
                             style = GlassButtonStyle.Prominent,
@@ -1011,20 +1064,27 @@ fun StageScreen(
                             tracker.addPosition(down.uptimeMillis, downWin)
                             var dragging = false
                             var lastWinY = downWin.y
+                            var lastMoveTimeMs = down.uptimeMillis
+                            var lastStepDy = 0f
+                            var lastStepDtMs = 16L
                             try {
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    val curWin = toWindow(change.position)
-                                    tracker.addPosition(change.uptimeMillis, curWin)
+                                    // Check release BEFORE adding position so stationary ACTION_UP never zeroes velocity.
                                     if (!change.pressed) {
                                         break
                                     }
+                                    val curWin = toWindow(change.position)
+                                    tracker.addPosition(change.uptimeMillis, curWin)
                                     val dx = curWin.x - downWin.x
                                     val totalDy = curWin.y - downWin.y
                                     if (!dragging) {
                                         if (totalDy > 12f && totalDy > kotlin.math.abs(dx) * 1.2f) {
                                             dragging = true
+                                            lastStepDy = totalDy
+                                            lastStepDtMs = (change.uptimeMillis - down.uptimeMillis).coerceAtLeast(8L)
+                                            lastMoveTimeMs = change.uptimeMillis
                                             lastWinY = curWin.y
                                             onSwipeDragStart()
                                             onSwipeDragDelta(totalDy)
@@ -1034,8 +1094,12 @@ fun StageScreen(
                                         }
                                     } else {
                                         val stepDy = curWin.y - lastWinY
+                                        val stepDt = (change.uptimeMillis - lastMoveTimeMs).coerceAtLeast(8L)
                                         lastWinY = curWin.y
+                                        lastMoveTimeMs = change.uptimeMillis
                                         if (stepDy != 0f) {
+                                            lastStepDy = stepDy
+                                            lastStepDtMs = stepDt
                                             onSwipeDragDelta(stepDy)
                                         }
                                         change.consume()
@@ -1043,7 +1107,16 @@ fun StageScreen(
                                 }
                             } finally {
                                 if (dragging) {
-                                    val velY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                                    val trackerVelY = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
+                                    val totalDtMs = (lastMoveTimeMs - down.uptimeMillis).coerceAtLeast(16L)
+                                    val totalDy = lastWinY - downWin.y
+                                    val velY = computeEffectiveSwipeVelocityY(
+                                        trackerVelYPxPerSec = trackerVelY,
+                                        lastStepDyPx = lastStepDy,
+                                        lastStepDtMs = lastStepDtMs,
+                                        totalDyPx = totalDy,
+                                        totalDtMs = totalDtMs,
+                                    )
                                     onSwipeDragEnd(velY)
                                 }
                             }
@@ -1333,7 +1406,9 @@ fun StageScreen(
                                                 if (playable) {
                                                     onCommand("play_upcoming", item.index.toLong())
                                                 } else {
-                                                    Toast.makeText(context, context.getString(R.string.track_unavailable), Toast.LENGTH_SHORT).show()
+                                                    val msg = context.getString(R.string.track_unavailable)
+                                                    if (toastHost != null) toastHost.show(msg)
+                                                    else Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                                 }
                                             })
                                             .padding(8.dp),

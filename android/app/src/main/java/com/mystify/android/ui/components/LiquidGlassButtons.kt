@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mystify.android.ui.theme.LocalGlassOpacityScale
 import com.mystify.android.ui.theme.LocalMystifyColors
 import com.mystify.android.ui.theme.LocalMystifySkin
 import com.mystify.android.ui.theme.MystifyPalette
@@ -76,7 +77,19 @@ fun MystifyGlassButton(
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
+    val glassOpacityScale = LocalGlassOpacityScale.current
     val isGlass = skin == MystifySkin.LIQUID_GLASS
+    val btnTintAlpha = computeScaledGlassTintAlpha(
+        baseAlpha = if (style == GlassButtonStyle.Clear) 0.18f else 0.36f,
+        opacityScale = glassOpacityScale,
+        minAlpha = 0.06f,
+        maxAlpha = 0.80f,
+    )
+    val btnShaderOpacity = computeScaledGlassShaderOpacity(
+        baseOpacity = if (style == GlassButtonStyle.Clear) 0.72f else 0.84f,
+        opacityScale = glassOpacityScale,
+    )
+    val btnFrostBase = computeGlassFrostTintColor(colors.panel, colors.raised, colors.isLight, glassOpacityScale)
     val shape = remember(isGlass) {
         if (isGlass) SquircleShape(999.dp, isCapsule = true) else CircleShape
     }
@@ -114,11 +127,11 @@ fun MystifyGlassButton(
     val baseBg = when (style) {
         GlassButtonStyle.Prominent -> if (enabled) effectiveAccent else effectiveAccent.copy(alpha = 0.35f)
         GlassButtonStyle.Tinted -> effectiveAccent.copy(alpha = if (enabled) 0.20f else 0.10f)
-        GlassButtonStyle.Clear -> colors.tone(if (enabled) 0.05f else 0.02f)
+        GlassButtonStyle.Clear -> colors.tone(if (enabled) (btnTintAlpha * 0.32f).coerceIn(0.03f, 0.24f) else 0.02f)
         GlassButtonStyle.Plain -> Color.Transparent
         GlassButtonStyle.Glass -> when {
-            insideGlass -> colors.tone(if (enabled) 0.18f else 0.08f)
-            else -> colors.tone(if (enabled) 0.10f else 0.05f)
+            insideGlass -> btnFrostBase.copy(alpha = if (enabled) (btnTintAlpha * 0.75f).coerceIn(0.10f, 0.62f) else 0.08f)
+            else -> btnFrostBase.copy(alpha = if (enabled) btnTintAlpha else 0.05f)
         }
     }
 
@@ -187,11 +200,11 @@ fun MystifyGlassButton(
                 modifier = Modifier.matchParentSize(),
                 cornerRadiusPx = with(density) { minHeight.toPx() * 0.5f },
                 tintColor = when (style) {
-                    GlassButtonStyle.Tinted -> effectiveAccent.copy(alpha = 0.24f)
-                    GlassButtonStyle.Clear -> colors.panel.copy(alpha = 0.18f)
-                    else -> colors.panel.copy(alpha = 0.36f)
+                    GlassButtonStyle.Tinted -> effectiveAccent.copy(alpha = (btnTintAlpha * 0.70f).coerceIn(0.14f, 0.48f))
+                    GlassButtonStyle.Clear -> btnFrostBase.copy(alpha = (btnTintAlpha * 0.65f).coerceIn(0.06f, 0.50f))
+                    else -> btnFrostBase.copy(alpha = btnTintAlpha)
                 },
-                opacity = if (style == GlassButtonStyle.Clear) 0.72f else 0.84f,
+                opacity = btnShaderOpacity,
                 preset = if (style == GlassButtonStyle.Clear) GlassMaterialPreset.CLEAR else GlassMaterialPreset.REGULAR,
                 isCapsule = true,
                 isLight = colors.isLight,

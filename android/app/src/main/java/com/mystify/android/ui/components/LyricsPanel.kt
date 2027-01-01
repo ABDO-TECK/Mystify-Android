@@ -86,6 +86,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mystify.android.R
 import com.mystify.android.core.LyricLineItem
+import com.mystify.android.core.LocalIsOnline
+import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.LyricsData
 import com.mystify.android.core.findActiveLyricLineIndex
 import com.mystify.android.core.formatDurationMs
@@ -492,7 +494,7 @@ fun LyricsPanel(
                             if (!lyrics?.error.isNullOrEmpty()) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = lyrics.error,
+                                    text = LocalizedErrorMapper.localizeError(context, lyrics?.error, LocalIsOnline.current),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.muted,
                                     textAlign = TextAlign.Center,

@@ -914,6 +914,7 @@ fun ThemeStudioScreen(
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
+    val isOnline = LocalIsOnline.current
     val scope = rememberCoroutineScope()
     var cssDraft by remember(customCss) { mutableStateOf(customCss) }
     var themeUrl by remember { mutableStateOf("") }
@@ -1111,7 +1112,7 @@ fun ThemeStudioScreen(
                                         themeUrl = ""
                                         onShowMessage(installedMsg)
                                     }.onFailure { err ->
-                                        onShowMessage("$installErrMsg: ${err.message ?: ""}".trim())
+                                        onShowMessage("$installErrMsg: ${LocalizedErrorMapper.localizeError(context, err.message, isOnline)}".trim())
                                     }
                                 }
                             },
@@ -1319,8 +1320,8 @@ fun ThemeStudioScreen(
                                         file.writeText(cssToShare)
                                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                                         StatsCardRenderer.shareFileUri(context, uri, "text/css", "Mystify CSS")
-                                    }.onFailure {
-                                        onShowMessage(it.message ?: "Share failed")
+                                    }.onFailure { err ->
+                                        onShowMessage(LocalizedErrorMapper.localizeError(context, err.message, isOnline))
                                     }
                                 },
                             contentAlignment = Alignment.Center,
