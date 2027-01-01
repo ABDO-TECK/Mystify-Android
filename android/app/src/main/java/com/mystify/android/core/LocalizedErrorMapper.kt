@@ -49,6 +49,9 @@ object LocalizedErrorMapper {
             msg.contains("keeps disconnecting") || msg.contains("audio output") || msg.contains("output device") ||
                 msg.contains("aaudio") ->
                 UserErrorKind.OUTPUT_DEVICE
+            msg.contains("not cached") || msg.contains("cache miss") ||
+                msg.contains("not downloaded") || msg.contains("not pinned") ->
+                UserErrorKind.UNAVAILABLE
             msg.contains("network error") || msg.contains("error sending request") || msg.contains("dns") ||
                 msg.contains("unable to resolve host") || msg.contains("no address associated") ||
                 msg.contains("failed to connect") || msg.contains("cannot connect") ||
@@ -65,9 +68,7 @@ object LocalizedErrorMapper {
                 msg.contains("http 504") || msg.contains("offline") || msg.contains("no internet") ->
                 UserErrorKind.NETWORK
             msg.contains("http 403") || msg.contains("http 404") || msg.contains("not available") ||
-                msg.contains("no playable tracks") || msg.contains("unavailable") || msg.contains("restricted") ||
-                msg.contains("not cached") || msg.contains("cache miss") ||
-                msg.contains("not downloaded") || msg.contains("not pinned") ->
+                msg.contains("no playable tracks") || msg.contains("unavailable") || msg.contains("restricted") ->
                 UserErrorKind.UNAVAILABLE
             msg.contains("playback error") || msg.contains("decode error") || msg.contains("unrecognized cached audio") ||
                 msg.contains("stream") || msg.contains("playback failed") ->
