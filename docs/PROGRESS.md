@@ -5,7 +5,7 @@
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.19 (`v0.9.12-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.12-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m5s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 6m57s — Run `53052856319`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m19s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 8m5s — Run `53110070171`، **153/153** اختبار Android/JVM + Lint + APK) — المرحلة 9.20 جاهزة على `main` دون إصدار جديد بعد.
 - **حالة Release (آخر إصدار منشور `v0.9.12-beta.1`):** ✅ منشور (Run `53054051856` — 14m59s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
   - `Mystify-Android-0.9.12-beta.1-release.apk` (**موقَّعة رسمياً** — `80.74 MiB`)
   - `Mystify-Android-0.9.12-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.27 MiB`)
@@ -13,6 +13,21 @@
   - `Mystify-Android-0.9.11-beta.1-to-0.9.12-beta.1-debug.delta` (`2.14 MiB` — **توفير 97.5%!**)
   - `update-manifest.json` (`2,637 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.20 — Staged on `main` (Unpublished — `v0.9.12-beta.1` / `versionCode = 21`)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` (Issue `#48` مغلقة) — **لم يُنشر إصدار جديد بناءً على طلب المستخدم** (`versionCode = 21` و`versionName = "0.9.12-beta.1"` محفوظان كما هما)
+- **CI:** Run `53110070171` ✅ (`Rust Core & Stress Tests` 3m19s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 8m5s — 153/153 اختبار JVM وضغط + Android Lint)
+- **Commits:** `6d3f924`, `e99f2ab`
+- **ما تم إنجازه:**
+  - **إيقاف التشغيل مؤقتاً عند تشغيل ميديا منافسة بدلاً من الصوت الخافت:** تحديث `AudioFocusStateMachine` في `MystifyPlaybackService.kt` لإيقاف التشغيل مؤقتاً دائماً عند `AUDIOFOCUS_LOSS_TRANSIENT` مع استعادة مستوى الصوت الكامل وإعادة التشغيل تلقائياً عند `AUDIOFOCUS_GAIN`، وإضافة `hasCompetingMediaPlayback(...)` و`onCompetingMediaDetectedDuringDuck(...)` للتصعيد التلقائي من خفض الصوت إلى إيقاف مؤقت عند تشغيل ميديا منافسة (فيديو/ألعاب/مقاطع صوتية)، وتفعيل `.setWillPauseWhenDucked(true)` وحارس `!pausedByTransientFocus` في `syncOnce`.
+  - **وضوح تام للإشعارات الزجاجية العلوية (`LiquidGlassToastOverlay`):** إضافة `computeToastSurfaceAlpha` (`0.86f` داكن / `0.90f` فاتح) وتغطية `toastVeil` متباينة مع `overlayFrosted = true` وحدّ زجاجي أوضح ودعم الخط العربي (`withArabicScriptFallback`) في `LiquidGlassOverlays.kt`، وتوجيه رسائل `Toast.makeText` المتبقية في `StageScreen.kt` و`ActionSheets.kt` عبرها.
+  - **إزالة جميع الأخطاء الإنجليزية أوفلاين وأونلاين في 12 لغة:** توسيع أنماط `LocalizedErrorMapper.kt` (Android/OkHttp/Java/Rust وفقدان الكاش قبل كلمة `offline` العامة)، ومنع تسريب أي نص إنجليزي خام في `UserErrorKind.GENERIC` بإرجاع `R.string.error_generic_retry` دائماً، وتمرير كافة مواضع عرض الأخطاء المتبقية في `MainActivity.kt` و`DetailScreens.kt` و`LyricsPanel.kt` و`AudioStudioSheet.kt` و`Phase7Screens.kt` و`Phase8Screens.kt` عبر المترجم مع الحفاظ على **578/578 مفتاح** في جميع اللغات الـ 12 بصفر BOM.
+  - **تفعيل إعداد شفافية الزجاج بشكل ملموس في كامل التطبيق:** إضافة `LocalGlassOpacityScale` في `MystifyTheme.kt` ودوال `normalizeGlassOpacityProgress` و`computeScaledGlassTintAlpha` و`computeScaledGlassShaderOpacity` و`computeGlassFrostTintColor` (لتضبيب واضح حتى على `Midnight`/AMOLED) في `LiquidGlass.kt`، وربطها بكل من `MiniPlayerBar.kt` و`NavigationChrome.kt` (الشريط + دائرة البحث) و`LiquidGlassButtons.kt` و`LiquidGlassOverlays.kt` (`LiquidGlassSheet`).
+  - **تحسين السحب السريع لأعلى لفتح شاشة الأغنية دون ارتداد:** إضافة `computeEffectiveSwipeVelocityY` وتحديث `resolveStageSettleTarget(..., startedOpen)` في `StageScreen.kt`، وتصحيح ترتيب فحص `!change.pressed` قبل `tracker.addPosition` في `StageScreen.kt` و`MiniPlayerBar.kt`، وتوحيد كافة حركات `stageProgress` تحت `stageAnimJob` واحد في `MainActivity.kt`.
+  - **تسريع نافذة تنبيه التحديث عند فتح التطبيق:** إضافة `FAST_RELEASES_API` (`per_page=5`)، ضغط `GZIPInputStream` مقيّد بـ `MAX_MANIFEST_BYTES`، `buildApkHashCacheKey` مع كاش SHA-256 لحزمة APK المثبّتة وحسابه بالتوازي عبر `async`، و`UpdateOfferCacheCodec` المحمي بكافة فحوصات الأمان وTTL في `AppUpdater.kt`، وإظهار العرض المخزّن الموثوق فوراً في `MainActivity.kt`.
+  - **الاختبارات:** تحديث `Phase9_5PerfOfflineWidgetTest.kt` وإضافة `Phase9_20UxFocusGlassSwipeUpdaterTest.kt` (اختبارات ضغط `10,000` دورة للصوت والأخطاء والشفافية والسرعة و`5,000` دورة لكاش التحديث وحرّاس المصدر واللغات الـ 12).
 
 ---
 
