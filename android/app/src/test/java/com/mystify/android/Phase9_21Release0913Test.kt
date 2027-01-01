@@ -105,7 +105,8 @@ class Phase9_21Release0913Test {
         assertEquals(400L to 900L, computeSnapshotPollCadence(stageOpen = false, isPlayingOrLoading = true, quality = GlassQuality.REDUCED))
         assertEquals(1000L to 0L, computeSnapshotPollCadence(stageOpen = false, isPlayingOrLoading = false, quality = GlassQuality.HIGH))
 
-        val shape = SquircleShape(24.dp)
+        // Exercise SquircleShape's real CachedOutline hit/miss path on host JVM without android.graphics.Path stub.
+        val shape = SquircleShape(0.dp)
         val density = Density(3f)
         val sz = Size(600f, 180f)
         val first = shape.createOutline(sz, LayoutDirection.Ltr, density)
@@ -161,6 +162,10 @@ class Phase9_21Release0913Test {
         val spec = File(root, "android/app/src/main/java/com/mystify/android/ui/components/SpectrumVisualizer.kt").readText()
         assertTrue(spec.contains("strokePath.rewind()"))
         assertTrue(spec.contains("fillPath.rewind()"))
+
+        val shader = File(root, "android/app/src/main/java/com/mystify/android/ui/components/LiquidGlassShader.kt").readText()
+        assertTrue(shader.contains("private class CachedOutline"))
+        assertTrue(shader.contains("return hit.outline"))
 
         val lib = File(root, "android/app/src/main/java/com/mystify/android/ui/screens/LibraryScreen.kt").readText()
         assertTrue(lib.contains("contentType = { it.kind }"))
