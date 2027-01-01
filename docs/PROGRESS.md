@@ -1,18 +1,40 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.19 (`v0.9.12-beta.1` / `versionCode = 21`, `Pre-release`) — استعادة نقاء زجاج قوائم الثلاث نقاط مع الحفاظ على سرعة المرحلة 9.18، حفظ مستوى الصوت عبر إعادة التشغيل، تلوّن الأزرار والأيقونات وبطاقة الأغاني المفضلة بألوان غلاف الأغنية بالكامل، أنيميشن قطرة ماء زجاجية متناسقة لصفحة الأغنية فوق شريط التنقل السفلي بدون تشوّه، حفظ أغلفة الأغاني أوفلاين (`OfflineArtworkStore` + `OfflineArtworkCoilInterceptor` + `MystifyPlaybackService`)، وإصلاح أيقونة المزامنة الكاذبة أوفلاين، مع تطابق جميع الترجمات الـ 12 (**578/578 مفتاح**) ✅
+- **آخر إصدار منشور:** المرحلة 9.21 (`v0.9.13-beta.1` / `versionCode = 22`, `Pre-release`) — مزامنة تحديثات **Mystify** الأصلية حتى `v0.10.3` (روابط `spotify:` و`open.spotify.com`، الإزالة الجماعية مع التراجع، إخفاء أزرار شريط الكلمات، تفضيل أغلفة WebP) + تحسينات أداء شاملة للأجهزة الضعيفة + دمج إصلاحات المرحلة 9.20 (إيقاف مؤقت نظيف للميديا المنافسة، إشعارات زجاجية واضحة، إزالة الأخطاء الإنجليزية أوفلاين في 12 لغة، شفافية زجاج حية، سحب سريع لأعلى دون ارتداد، وتسريع نافذة التحديث)، مع تطابق جميع الترجمات الـ 12 (**593/593 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.19 (`v0.9.12-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.12-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 3m19s + `Security & Policy Gates` 21s + `Android NDK + Compose Build, Lint & Stress Test` 8m5s — Run `53110070171`، **153/153** اختبار Android/JVM + Lint + APK) — المرحلة 9.20 جاهزة على `main` دون إصدار جديد بعد.
-- **حالة Release (آخر إصدار منشور `v0.9.12-beta.1`):** ✅ منشور (Run `53054051856` — 14m59s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.12-beta.1-release.apk` (**موقَّعة رسمياً** — `80.74 MiB`)
-  - `Mystify-Android-0.9.12-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.27 MiB`)
-  - `Mystify-Android-0.9.11-beta.1-to-0.9.12-beta.1-release.delta` (`4.17 MiB` — **توفير 94.8%!**)
-  - `Mystify-Android-0.9.11-beta.1-to-0.9.12-beta.1-debug.delta` (`2.14 MiB` — **توفير 97.5%!**)
-  - `update-manifest.json` (`2,637 B`), `SHA256SUMS.txt` (`553 B`)
+- **إصدار المرحلة 9.21 (`v0.9.13-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.13-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m9s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 4m40s — Run `53113843027`، **157/157** اختبار Android/JVM + Lint + APK)
+- **حالة Release (آخر إصدار منشور `v0.9.13-beta.1`):** ✅ منشور (Run `53114646450` — 16m9s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.13-beta.1-release.apk` (**موقَّعة رسمياً** — `80.78 MiB`)
+  - `Mystify-Android-0.9.13-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.33 MiB`)
+  - `Mystify-Android-0.9.12-beta.1-to-0.9.13-beta.1-release.delta` (`12.02 MiB` — **توفير 85.1%!**)
+  - `Mystify-Android-0.9.12-beta.1-to-0.9.13-beta.1-debug.delta` (`3.14 MiB` — **توفير 96.4%!**)
+  - `update-manifest.json` (`2,638 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.21 — Released (`v0.9.13-beta.1` / `versionCode = 22`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#49` مغلقة) — **تشمل أيضاً جميع إصلاحات المرحلة 9.20**
+- **CI:** Run `53113843027` ✅ (`Rust Core & Stress Tests` 2m9s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 4m40s — 157/157 اختبار JVM وضغط + Android Lint)
+- **Release:** Run `53114646450` ✅ (16m9s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.13-beta.1
+- **Commits:** `904432b`, `03855e6`
+- **ما تم إنجازه:**
+  - **مزامنة تحديثات Mystify الأصلية (`v0.10.2` → `v0.10.3`) المناسبة للأندرويد:**
+    - **فتح روابط `spotify:` و`https://open.spotify.com/...` مباشرة داخل التطبيق** (PR #197): إنشاء `SpotifyLinkParser.kt` المحصّن ضد الروابط غير الآمنة و`http://` والـ traversal، وإضافة `<intent-filter>` في `AndroidManifest.xml`، ومعالجة `onNewIntent` مع `setIntent(intent)` في `MainActivity.kt` مع دعم روابط Jam و`/intl-*/`.
+    - **إزالة عدة أغاني محددة معاً مع تراجع 30 ثانية** (PR #196): زر `DeleteOutline` في شريط التحديد المتعدد داخل `DetailScreens.kt` مع `removeTracksBatchOptimistic` في `MainActivity.kt`.
+    - **خيار «إخفاء أزرار شريط الكلمات»** (PR #196): خيار اختياري في الإعدادات (`SettingsHubScreen`) مربوط بـ `MainActivity` → `StageScreen` → `LyricsPanel` مع بقاء النسخ بالضغط المطوّل وزر المزامنة.
+    - **تفضيل أغلفة WebP الأصغر حجماً** (#198): إضافة ترويسة `Accept: image/webp,image/png,image/jpeg,*/*;q=0.5` في `OfflineArtworkStore.kt` و`MystifyPlaybackService.kt`.
+    - *(ملاحظة: إصلاح جذور TLS `webpki-roots` #199 مضمّن بالفعل في `rust/Cargo.toml`؛ وميزات Windows/macOS مثل شاشة قفل macOS غير مطلوبة على أندرويد.)*
+  - **تحسينات الأداء الشاملة للأجهزة الضعيفة (دون تغيير أي تصميم أو كسر أي ميزة):**
+    - إعادة استخدام مسارات `Path.rewind()` وإلغاء إنشاء الفرش والقوائم داخل حلقة الـ 32 عموداً في `SpectrumVisualizer.kt` + تردد استطلاع متكيّف (`computeSpectrumPollDelayMs`) في `StageScreen.kt`.
+    - إصلاح قراءة `cover_cache_limit_mb` من `mystify_ui_prefs`، وتقليص ذاكرة Coil تلقائياً على الأجهزة قليلة الرام (`computeCoilMemoryCachePercent`) مع `.allowRgb565(true)` في `MystifyApplication.kt`، وتصغير صور `LibraryScreen.kt` و`MiniPlayerBar.kt`.
+    - تخزين مؤقت لهندسة `SquircleShape` (`CachedOutline`) لتجنّب تكرار الحسابات المثلثية، وإضافة `contentType` لإعادة تدوير عناصر `LazyColumn`/`LazyVerticalGrid` في `LibraryScreen.kt` و`DetailScreens.kt` و`StageScreen.kt`.
+    - إضافة `browseSnapshot` (دون `positionMs`) لمنع إعادة بناء شاشات التصفح أثناء تقدّم الأغنية، وتردد استطلاع متكيّف (`computeSnapshotPollCadence`)، وتجميد `bgBackdropState` مع إبطاله فقط عند تغيّر ألوان الخلفية في `MainActivity.kt`.
+    - تسلسل JSON مكتوب (`SpectrumResponse`) بلا تخصيصات `Value` ديناميكية + حماية `catch_unwind` لدالتَي `nativePlayerSnapshot` و`nativeSampleSpectrum` في `rust/crates/mystify-android/src/lib.rs` مع اختبار ضغط `50,000` عملية (`stress_spectrum_serialization_latency_budget`).
+  - **الترقيات والترجمة والاختبارات:** رفع الإصدار إلى `0.9.13-beta.1` (`versionCode = 22`)، تحديث `WhatsNewDialog.kt` بـ 10 مفاتيح `wn_0913_*` + 5 مفاتيح `p103_*`/`undo_removed_tracks_count` عبر جميع اللغات الـ 12 (**593/593 مفتاح** بصفر BOM)، وتحديث حرّاس الإصدار في اختبارات 9.19 و9.20 وإضافة `Phase9_21Release0913Test.kt`.
 
 ---
 
