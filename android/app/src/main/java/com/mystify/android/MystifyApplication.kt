@@ -1,5 +1,6 @@
 package com.mystify.android
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
@@ -16,6 +17,16 @@ import com.mystify.android.core.clampCoverCacheLimitMb
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
+
+/**
+ * Computes a RAM-safe Coil memory cache fraction so low-RAM / older phones never hit OOM
+ * or GC thrash while scrolling image-heavy feeds.
+ */
+fun computeCoilMemoryCachePercent(isLowRamDevice: Boolean, maxHeapMb: Long): Double = when {
+    isLowRamDevice || maxHeapMb <= 256L -> 0.12
+    maxHeapMb <= 512L -> 0.15
+    else -> 0.18
+}
 
 /**
  * Application entry point configuring crash reporting, background temp-file pruning,
@@ -68,8 +79,19 @@ class MystifyApplication : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader {
-        val prefs = getSharedPreferences("mystify_prefs", MODE_PRIVATE)
-        val limitMb = clampCoverCacheLimitMb(prefs.getInt("cover_cache_limit_mb", 100))
+        // Read from mystify_ui_prefs (matching SettingsHubScreen), falling back to legacy mystify_prefs.
+        val uiPrefs = getSharedPreferences("mystify_ui_prefs", MODE_PRIVATE)
+        val legacyPrefs = getSharedPreferences("mystify_prefs", MODE_PRIVATE)
+        val rawLimit = if (uiPrefs.contains("cover_cache_limit_mb")) {
+            uiPrefs.getInt("cover_cache_limit_mb", 100)
+        } else {
+            legacyPrefs.getInt("cover_cache_limit_mb", 100)
+        }
+        val limitMb = clampCoverCacheLimitMb(rawLimit)
+        val am = getSystemService(ACTIVITY_SERVICE) as? ActivityManager
+        val isLowRam = am?.isLowRamDevice == true
+        val maxHeapMb = (Runtime.getRuntime().maxMemory() / (1024L * 1024L)).coerceAtLeast(128L)
+        val memCachePercent = computeCoilMemoryCachePercent(isLowRam, maxHeapMb)
         val coverDir = cacheDir.resolve("cover_cache")
         val httpClient = OkHttpClient.Builder()
             .connectTimeout(6, TimeUnit.SECONDS)
@@ -86,10 +108,11 @@ class MystifyApplication : Application(), ImageLoaderFactory {
             }
             .memoryCache {
                 MemoryCache.Builder(this)
-                    .maxSizePercent(0.20)
+                    .maxSizePercent(memCachePercent)
                     .build()
             }
             .diskCache { buildSafeCoverDiskCache(coverDir, limitMb * 1024L * 1024L) }
+            .allowRgb565(true)
             .crossfade(true)
             .respectCacheHeaders(false)
             .build()

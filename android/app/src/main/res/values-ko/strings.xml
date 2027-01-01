@@ -599,4 +599,19 @@
     <string name="wn_0912_offline_art_desc">다운로드한 곡의 앨범 아트가 앱·알림·Android Auto에서 오프라인으로 유지되며, 오프라인 시 잘못된 동기화 표시가 사라집니다.</string>
     <string name="wn_0912_volume_title">볼륨 수준 자동 기억</string>
     <string name="wn_0912_volume_desc">설정한 볼륨 수준이 자동으로 저장되어 앱을 다시 열어도 그대로 복원됩니다.</string>
+    <string name="p103_hide_lyrics_bar_title">가사 하단 버튼 숨기기</string>
+    <string name="p103_hide_lyrics_bar_desc">하단 버튼을 숨겨 가사 화면을 깔끔하게 유지합니다. 줄을 길게 눌러 복사할 수 있습니다.</string>
+    <string name="p103_batch_remove_desc">선택한 곡 삭제</string>
+    <string name="undo_removed_tracks_count">%1$d곡이 삭제되었습니다</string>
+    <string name="p103_link_sign_in_required">이 Spotify 링크를 열려면 로그인하세요.</string>
+    <string name="wn_0913_focus_title">다른 미디어 재생 시 깔끔하게 일시정지</string>
+    <string name="wn_0913_focus_desc">다른 앱에서 오디오나 영상이 재생되면 작은 소리로 유지되지 않고 일시정지되며, 끝나면 원래 음량으로 재생됩니다.</string>
+    <string name="wn_0913_glass_title">선명한 알림 및 실제 유리 투명도 적용</string>
+    <string name="wn_0913_glass_desc">상단 알림이 모든 화면에서 또렷하게 보이고 오프라인 오류도 선택한 언어로 표시되며 투명도 조절이 확실히 반영됩니다.</string>
+    <string name="wn_0913_upstream_title">Spotify 링크, 일괄 삭제 및 깔끔한 가사</string>
+    <string name="wn_0913_upstream_desc">Spotify 링크를 앱에서 바로 열고, 여러 곡을 한 번에 삭제(실행 취소 지원)하며, 가사 하단 버튼을 숨길 수 있습니다.</string>
+    <string name="wn_0913_perf_title">저사양 기기에서도 더 부드럽게</string>
+    <string name="wn_0913_perf_desc">커버 이미지 메모리 사용 감소, 더 빠른 스크롤, 가벼워진 비주얼라이저, 백그라운드 부담 축소.</string>
+    <string name="wn_0913_swipe_updater_title">빠른 위로 스와이프 및 즉시 업데이트 알림</string>
+    <string name="wn_0913_swipe_updater_desc">빠르게 위로 스와이프해도 튕기지 않고 재생 화면이 열리며 업데이트 알림이 실행 직후 표시됩니다.</string>
 </resources>

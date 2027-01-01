@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
@@ -1765,6 +1766,8 @@ fun SettingsHubScreen(
     updateChecking: Boolean = false,
     privateSessionEnabled: Boolean = false,
     onPrivateSessionChange: (Boolean) -> Unit = {},
+    hideLyricsToolbar: Boolean = false,
+    onHideLyricsToolbarChange: (Boolean) -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -1949,7 +1952,7 @@ fun SettingsHubScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Appearance
-            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery accent color dynamic canvas glass appearance flat style quality square cover")) {
+            if (showSection(SettingsTab.APPEARANCE, "theme skin gallery accent color dynamic canvas glass appearance flat style quality square cover lyrics toolbar buttons")) {
                 CollapsibleSettingsSection(
                     icon = Icons.Rounded.Palette,
                     title = stringResource(R.string.p8_tab_appearance),
@@ -2036,6 +2039,13 @@ fun SettingsHubScreen(
                         subtitle = stringResource(R.string.canvas_toggle_desc),
                         checked = canvasEnabled,
                         onCheckedChange = onCanvasChange,
+                    )
+                    ToggleSettingRow(
+                        icon = Icons.Rounded.Lyrics,
+                        title = stringResource(R.string.p103_hide_lyrics_bar_title),
+                        subtitle = stringResource(R.string.p103_hide_lyrics_bar_desc),
+                        checked = hideLyricsToolbar,
+                        onCheckedChange = onHideLyricsToolbarChange,
                     )
                 }
             }

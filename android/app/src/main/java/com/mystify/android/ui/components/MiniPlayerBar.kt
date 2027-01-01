@@ -48,12 +48,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.mystify.android.R
 import com.mystify.android.core.CoverShapeStyle
 import com.mystify.android.core.PlayerSnapshot
@@ -88,6 +91,7 @@ fun MiniPlayerBar(
         if (isGlass) SquircleShape(24.dp) else RoundedCornerShape(10.dp)
     }
     val density = LocalDensity.current
+    val context = LocalContext.current
     val barInteraction = remember { MutableInteractionSource() }
 
     val coverTint = remember(track.color, colors.accent) {
@@ -237,6 +241,18 @@ fun MiniPlayerBar(
         }
         Column(modifier = Modifier.fillMaxWidth()) {
             val fullBleedCover = isGlass && coverShapeStyle == CoverShapeStyle.ROUNDED
+            val allowCrossfade = quality == GlassQuality.HIGH
+            val miniArtRequest = remember(track.artUrl, context, allowCrossfade) {
+                track.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(160, 160)
+                        .precision(Precision.INEXACT)
+                        .allowRgb565(true)
+                        .crossfade(if (allowCrossfade) 100 else 0)
+                        .build()
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,9 +271,9 @@ fun MiniPlayerBar(
                             .background(colors.raised),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!track.artUrl.isNullOrEmpty()) {
+                        if (miniArtRequest != null) {
                             AsyncImage(
-                                model = track.artUrl,
+                                model = miniArtRequest,
                                 contentDescription = track.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxHeight().width(64.dp),
@@ -286,9 +302,9 @@ fun MiniPlayerBar(
                             .mystifyCoverOutline(colors, coverShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!track.artUrl.isNullOrEmpty()) {
+                        if (miniArtRequest != null) {
                             AsyncImage(
-                                model = track.artUrl,
+                                model = miniArtRequest,
                                 contentDescription = track.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(44.dp),

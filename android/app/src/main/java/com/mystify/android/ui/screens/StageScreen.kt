@@ -553,6 +553,18 @@ private fun synthesizeRemoteSpectrumBars(seedMs: Long, count: Int = 32): List<Fl
     }
 }
 
+/**
+ * Adaptive FFT spectrum polling interval tuned for battery and low-end CPU/GPU headroom.
+ */
+fun computeSpectrumPollDelayMs(
+    quality: com.mystify.android.ui.components.GlassQuality,
+    reduceMotion: Boolean,
+): Long = when {
+    reduceMotion || quality == com.mystify.android.ui.components.GlassQuality.LOW -> 60L
+    quality == com.mystify.android.ui.components.GlassQuality.REDUCED -> 45L
+    else -> 33L
+}
+
 @Composable
 private fun StageCoverBackdrop(
     palette: StageCoverBackdropPalette,
@@ -629,6 +641,7 @@ fun StageScreen(
     onTransitionsChange: (TransitionsSettings) -> Unit,
     onSetSleepTimer: (SleepTimerMode) -> Unit,
     onToggleCanvas: () -> Unit = {},
+    hideLyricsToolbar: Boolean = false,
     onExportTrack: () -> Unit = {},
     extractedCoverPalette: ExtractedCoverPalette? = null,
     isTransitioning: Boolean = false,
@@ -695,7 +708,7 @@ fun StageScreen(
         if (stageOverlayHost.hasActiveOverlay || isTransitioning) {
             return@LaunchedEffect
         }
-        val pollDelay = if (quality == com.mystify.android.ui.components.GlassQuality.HIGH) 33L else 42L
+        val pollDelay = computeSpectrumPollDelayMs(quality = quality, reduceMotion = reduceMotion)
         var remoteClockMs = snapshot.positionMs
         while (isActive) {
             if (snapshot.remoteActive) {
@@ -1265,6 +1278,7 @@ fun StageScreen(
                             onSeekToMs = { target -> onCommand("seek", target) },
                             onRetry = { fetchLyrics(trackUri, allowCache = false) },
                             modifier = Modifier.weight(1f),
+                            hideToolbar = hideLyricsToolbar,
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1392,7 +1406,11 @@ fun StageScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxSize(),
                             ) {
-                                items(snapshot.upcoming, key = { "${it.index}-${it.track.uri}" }) { item ->
+                                items(
+                                    items = snapshot.upcoming,
+                                    key = { "${it.index}-${it.track.uri}" },
+                                    contentType = { "queue_row" },
+                                ) { item ->
                                     val queueRowShape = if (isGlass) SquircleShape(14.dp) else RoundedCornerShape(12.dp)
                                     val queueArtShape = if (isGlass) SquircleShape(8.dp) else RoundedCornerShape(8.dp)
                                     val playable = item.track.playable

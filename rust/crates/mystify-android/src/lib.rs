@@ -1147,18 +1147,21 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerS
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let snapshot = ACTIVE_AUTH
-        .read()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|a| a.player.snapshot()))
-        .unwrap_or_default();
-    let live = live_connect_snapshot();
-    let now_epoch_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
-    let json = snapshot_with_remote_overlay(&snapshot, live.as_ref(), now_epoch_ms);
-    let out = serde_json::to_string(&json).unwrap_or_else(|_| "{}".to_string());
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let snapshot = ACTIVE_AUTH
+            .read()
+            .ok()
+            .and_then(|slot| slot.as_ref().map(|a| a.player.snapshot()))
+            .unwrap_or_default();
+        let live = live_connect_snapshot();
+        let now_epoch_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let json = snapshot_with_remote_overlay(&snapshot, live.as_ref(), now_epoch_ms);
+        serde_json::to_string(&json).unwrap_or_else(|_| "{}".to_string())
+    }))
+    .unwrap_or_else(|_| "{}".to_string());
     to_jstring(&env, &out)
 }
 
@@ -2403,26 +2406,40 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeConfigu
     to_jstring(&env, &out)
 }
 
+#[derive(Serialize)]
+struct SpectrumResponse {
+    ok: bool,
+    bars: [f32; audio_bridge::SPECTRUM_BARS],
+}
+
+fn serialize_spectrum_json(mut bars: [f32; audio_bridge::SPECTRUM_BARS]) -> String {
+    for v in &mut bars {
+        if !v.is_finite() {
+            *v = 0.0;
+        }
+    }
+    let resp = SpectrumResponse { ok: true, bars };
+    serde_json::to_string(&resp).unwrap_or_else(|_| "{\"ok\":false,\"bars\":[]}".to_string())
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSampleSpectrum(
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let bars = ACTIVE_AUTH
-        .read()
-        .ok()
-        .and_then(|slot| {
-            let auth = slot.as_ref()?;
-            let mut vis = auth.visualizer.lock().ok()?;
-            Some(vis.sample(auth.player.equalizer()))
-        })
-        .unwrap_or([0.0; audio_bridge::SPECTRUM_BARS]);
-
-    let out = serde_json::json!({
-        "ok": true,
-        "bars": bars,
-    })
-    .to_string();
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let bars = ACTIVE_AUTH
+            .read()
+            .ok()
+            .and_then(|slot| {
+                let auth = slot.as_ref()?;
+                let mut vis = auth.visualizer.lock().ok()?;
+                Some(vis.sample(auth.player.equalizer()))
+            })
+            .unwrap_or([0.0; audio_bridge::SPECTRUM_BARS]);
+        serialize_spectrum_json(bars)
+    }))
+    .unwrap_or_else(|_| "{\"ok\":false,\"bars\":[]}".to_string());
     to_jstring(&env, &out)
 }
 
@@ -3558,5 +3575,28 @@ mod tests {
         assert!(!should_reuse_live_auth("Alice", Some("bob")));
         assert!(!should_reuse_live_auth("", None));
         assert!(!should_reuse_live_auth("   ", Some("")));
+    }
+
+    #[test]
+    fn stress_spectrum_serialization_latency_budget() {
+        let mut bars = [0.25_f32; audio_bridge::SPECTRUM_BARS];
+        bars[0] = f32::NAN;
+        bars[1] = f32::INFINITY;
+        bars[2] = f32::NEG_INFINITY;
+        let sample = serialize_spectrum_json(bars);
+        assert!(sample.starts_with("{\"ok\":true,\"bars\":[0.0,0.0,0.0,"));
+        let start = std::time::Instant::now();
+        let mut total_len = 0usize;
+        for i in 0..50_000 {
+            bars[i % audio_bridge::SPECTRUM_BARS] = ((i % 100) as f32) / 100.0;
+            total_len += serialize_spectrum_json(bars).len();
+        }
+        let elapsed = start.elapsed();
+        assert!(total_len > 1_000_000);
+        assert!(
+            elapsed.as_millis() < 1500,
+            "50k spectrum JSON serializations too slow: {:?}",
+            elapsed
+        );
     }
 }

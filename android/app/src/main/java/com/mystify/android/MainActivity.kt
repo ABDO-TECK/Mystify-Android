@@ -1,6 +1,7 @@
 package com.mystify.android
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
@@ -78,6 +79,8 @@ import com.mystify.android.core.NetworkMonitor
 import com.mystify.android.core.UpdateExperiencePolicy
 import com.mystify.android.core.UpdateExperiencePrefs
 import com.mystify.android.core.PlaybackStateStore
+import com.mystify.android.core.SpotifyDeepLink
+import com.mystify.android.core.SpotifyLinkParser
 import com.mystify.android.core.clampPersistedVolume
 import com.mystify.android.core.UpdateOffer
 import com.mystify.android.core.UpdateProgress
@@ -214,13 +217,38 @@ private class OffsetWindowRef(
     var y: Float = 0f,
 )
 
+/**
+ * Pure adaptive snapshot polling cadence returning `(pollDelayMs, minPositionEmitDeltaMs)`
+ * so lyrics stay silky-accurate inside Stage while browse screens stay ultra-light on low-end phones.
+ */
+fun computeSnapshotPollCadence(
+    stageOpen: Boolean,
+    isPlayingOrLoading: Boolean,
+    quality: GlassQuality,
+): Pair<Long, Long> = when {
+    stageOpen && isPlayingOrLoading -> 80L to 0L
+    !stageOpen && isPlayingOrLoading && quality == GlassQuality.HIGH -> 250L to 450L
+    !stageOpen && isPlayingOrLoading -> 400L to 900L
+    else -> 1000L to 0L
+}
+
 class MainActivity : ComponentActivity() {
     @Volatile
     private var latestSnapshotForSave: PlayerSnapshot = PlayerSnapshot()
+    private val pendingDeepLinkState = mutableStateOf<SpotifyDeepLink?>(null)
 
     override fun onStop() {
         super.onStop()
         PlaybackStateStore.save(applicationContext, latestSnapshotForSave, force = true)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val parsed = SpotifyLinkParser.parse(intent.dataString)
+        if (parsed != null) {
+            pendingDeepLinkState.value = parsed
+        }
     }
 
     override fun attachBaseContext(newBase: Context) {
@@ -233,6 +261,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        SpotifyLinkParser.parse(intent?.dataString)?.let { pendingDeepLinkState.value = it }
 
         val prefs = getSharedPreferences("mystify_ui_prefs", Context.MODE_PRIVATE)
         val pluginStoreFile = File(applicationContext.filesDir, "plugins.json")
@@ -282,6 +311,7 @@ class MainActivity : ComponentActivity() {
         val initialRomanization = prefs.getBoolean("lyrics_romanization", true)
         val initialLibraryGrid = prefs.getBoolean("library_grid_mode", false)
         val initialPrivateSession = prefs.getBoolean("private_session", false)
+        val initialHideLyricsToolbar = prefs.getBoolean("hide_lyrics_toolbar", false)
         val coreVersion = MystifyNative.coreVersion()
 
         setContent {
@@ -312,6 +342,7 @@ class MainActivity : ComponentActivity() {
             var showRomanization by remember { mutableStateOf(initialRomanization) }
             var libraryGridMode by remember { mutableStateOf(initialLibraryGrid) }
             var privateSessionEnabled by remember { mutableStateOf(initialPrivateSession) }
+            var hideLyricsToolbar by remember { mutableStateOf(initialHideLyricsToolbar) }
             val powerManager = remember { getSystemService(Context.POWER_SERVICE) as? PowerManager }
             val reduceMotion = powerManager?.isPowerSaveMode == true
             val activePreset = MystifyPreset.find(selectedPresetId)
@@ -731,6 +762,34 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            fun removeTracksBatchOptimistic(playlist: PlaylistPageData, tracks: List<TrackItem>) {
+                val uids = tracks.mapNotNull { it.uid }.distinct()
+                val uris = tracks.map { it.uri }
+                if (uids.isEmpty()) return
+                val curRemoved = removedPlaylistUids[playlist.uri].orEmpty()
+                removedPlaylistUids[playlist.uri] = curRemoved + uids
+                scope.launch {
+                    val res = MystifyNative.removeFromPlaylist(playlist.uri, uids)
+                    if (!res.ok) {
+                        removedPlaylistUids[playlist.uri] = removedPlaylistUids[playlist.uri].orEmpty() - uids.toSet()
+                        showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
+                    } else {
+                        showUndo(getString(R.string.undo_removed_tracks_count, uids.size)) {
+                            scope.launch {
+                                val undoRes = MystifyNative.addToPlaylist(playlist.uri, uris)
+                                if (undoRes.ok) {
+                                    removedPlaylistUids[playlist.uri] = removedPlaylistUids[playlist.uri].orEmpty() - uids.toSet()
+                                    playlistRefreshCounter++
+                                    showToast(getString(R.string.undo_restored))
+                                } else {
+                                    showToast(getString(R.string.toast_action_failed, localizeErr(undoRes.error)))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             fun openRoute(route: AppRoute) {
                 navStack = navStack + route
             }
@@ -1045,9 +1104,14 @@ class MainActivity : ComponentActivity() {
                                 cur.volume == next.volume &&
                                 cur.remoteActive == next.remoteActive &&
                                 cur.upcoming.size == next.upcoming.size
+                            val (pollDelayMs, minPosDeltaMs) = computeSnapshotPollCadence(
+                                stageOpen = stageOpen,
+                                isPlayingOrLoading = next.playing || next.audioLoading,
+                                quality = glassQuality,
+                            )
                             val posDelta = abs(next.positionMs - cur.positionMs)
                             // Throttle non-Stage positionMs emissions to eliminate root recomposition storms.
-                            if (!sameCoreState || stageOpen || posDelta >= 450L) {
+                            if (!sameCoreState || stageOpen || posDelta >= minPosDeltaMs) {
                                 if (next != cur) {
                                     snapshot = next
                                     if (!next.remoteActive) {
@@ -1071,13 +1135,12 @@ class MainActivity : ComponentActivity() {
                         ) {
                             MystifyPlaybackService.startIfNeeded(applicationContext)
                         }
-                        delay(
-                            when {
-                                stageOpen && (next.playing || next.audioLoading) -> 80L
-                                next.playing || next.audioLoading -> 250L
-                                else -> 1000L
-                            },
+                        val (loopDelayMs, _) = computeSnapshotPollCadence(
+                            stageOpen = stageOpen,
+                            isPlayingOrLoading = next.playing || next.audioLoading,
+                            quality = glassQuality,
                         )
+                        delay(loopDelayMs)
                     }
                 }
             }
@@ -1123,6 +1186,53 @@ class MainActivity : ComponentActivity() {
                 } else if (res.ok && res.upToDate && !updateDownloading && readyUpdateApk == null) {
                     showUpdateSheet = false
                     updateOffer = null
+                }
+            }
+
+            // Handle validated incoming spotify: / https://open.spotify.com deep links (upstream v0.10.3 PR #197).
+            val pendingDeepLink = pendingDeepLinkState.value
+            LaunchedEffect(pendingDeepLink, sessionReady, signedInProfile, authState) {
+                val link = pendingDeepLink ?: return@LaunchedEffect
+                if (signedInProfile == null) {
+                    if (authState is AuthUiState.Start) {
+                        showToast(getString(R.string.p103_link_sign_in_required))
+                    }
+                    return@LaunchedEffect
+                }
+                if (!sessionReady) return@LaunchedEffect
+                pendingDeepLinkState.value = null
+                when (link) {
+                    is SpotifyDeepLink.Album -> openRoute(AppRoute.Album(link.uri))
+                    is SpotifyDeepLink.Playlist -> openRoute(AppRoute.Playlist(link.uri))
+                    is SpotifyDeepLink.Artist -> openRoute(AppRoute.Artist(link.uri))
+                    is SpotifyDeepLink.Show -> openRoute(AppRoute.Show(link.uri))
+                    is SpotifyDeepLink.Jam -> openRoute(AppRoute.CastConnect(link.rawUrl))
+                    is SpotifyDeepLink.Track -> {
+                        val res = MystifyNative.playTrackUri(link.uri)
+                        MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                        if (res.ok) {
+                            val refreshed = MystifyNative.playerSnapshot()
+                            if (refreshed.hasTrack) {
+                                snapshot = refreshed
+                                openStageSmoothly()
+                            }
+                        } else {
+                            showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
+                        }
+                    }
+                    is SpotifyDeepLink.Episode -> {
+                        val res = MystifyNative.playTrackUri(link.uri)
+                        MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                        if (res.ok) {
+                            val refreshed = MystifyNative.playerSnapshot()
+                            if (refreshed.hasTrack) {
+                                snapshot = refreshed
+                                openStageSmoothly()
+                            }
+                        } else {
+                            showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
+                        }
+                    }
                 }
             }
 
@@ -1236,6 +1346,24 @@ class MainActivity : ComponentActivity() {
                     val bgBackdropState = rememberLiquidBackdropState()
                     val backdropState = rememberLiquidBackdropState()
                     val rootSceneBackdrop = rememberLiquidBackdropState()
+                    val activeColorsForBg = com.mystify.android.ui.theme.LocalMystifyColors.current
+                    LaunchedEffect(
+                        activeColorsForBg.bgTop,
+                        activeColorsForBg.bgBottom,
+                        activeColorsForBg.bgGlow,
+                        activeColorsForBg.bgGlowSecondary,
+                    ) {
+                        bgBackdropState.invalidateCapture()
+                    }
+                    val browseSnapshot = remember(
+                        snapshot.hasTrack,
+                        snapshot.nowPlaying?.uri,
+                        snapshot.playing,
+                        snapshot.paused,
+                        snapshot.shuffle,
+                        snapshot.repeat,
+                        snapshot.contextUri,
+                    ) { snapshot.copy(positionMs = 0L) }
                     val useHardwareGlass = com.mystify.android.ui.components.shouldUseHardwareGlassShader(
                         android.os.Build.VERSION.SDK_INT,
                         glassQuality,
@@ -1285,7 +1413,7 @@ class MainActivity : ComponentActivity() {
                                 .liquidBackdropSource(
                                     state = bgBackdropState,
                                     enabled = useHardwareGlass,
-                                    freezeWhenRecorded = anyModalOpen || isStageCovering,
+                                    freezeWhenRecorded = true,
                                 ),
                         ) {}
 
@@ -1368,7 +1496,7 @@ class MainActivity : ComponentActivity() {
                                     is AppRoute.Album -> AlbumDetailScreen(
                                         uri = targetRoute.uri,
                                         titleHint = targetRoute.titleHint,
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         isSaved = savedStates[targetRoute.uri],
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
@@ -1385,7 +1513,7 @@ class MainActivity : ComponentActivity() {
                                     is AppRoute.Playlist -> PlaylistDetailScreen(
                                         uri = targetRoute.uri,
                                         titleHint = targetRoute.titleHint,
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         removedUids = removedPlaylistUids[targetRoute.uri].orEmpty(),
                                         refreshSignal = playlistRefreshCounter,
                                         bottomPadding = bottomSpace,
@@ -1420,6 +1548,7 @@ class MainActivity : ComponentActivity() {
                                                 batchUrisForPlaylistSheet = uris
                                             }
                                         },
+                                        onBatchRemoveTracks = ::removeTracksBatchOptimistic,
                                     )
                                     is AppRoute.Downloads -> OfflineDownloadsScreen(
                                         bottomPadding = bottomSpace,
@@ -1437,7 +1566,7 @@ class MainActivity : ComponentActivity() {
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.LocalFiles -> LocalFilesScreen(
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onPlayContext = ::playContext,
@@ -1461,7 +1590,7 @@ class MainActivity : ComponentActivity() {
                                         onLikeTrack = { t -> toggleSaved(t.uri, t.title, true) },
                                     )
                                     is AppRoute.AiDj -> AiDjScreen(
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
                                         onTrackMore = { t ->
@@ -1658,12 +1787,17 @@ class MainActivity : ComponentActivity() {
                                         updateChecking = updateChecking,
                                         privateSessionEnabled = privateSessionEnabled,
                                         onPrivateSessionChange = ::setPrivateSession,
+                                        hideLyricsToolbar = hideLyricsToolbar,
+                                        onHideLyricsToolbarChange = { hide ->
+                                            hideLyricsToolbar = hide
+                                            prefs.edit().putBoolean("hide_lyrics_toolbar", hide).apply()
+                                        },
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.Artist -> ArtistDetailScreen(
                                         uri = targetRoute.uri,
                                         titleHint = targetRoute.titleHint,
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         isFollowing = savedStates[targetRoute.uri],
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
@@ -1678,7 +1812,7 @@ class MainActivity : ComponentActivity() {
                                     is AppRoute.Show -> ShowDetailScreen(
                                         uri = targetRoute.uri,
                                         titleHint = targetRoute.titleHint,
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         isSaved = savedStates[targetRoute.uri],
                                         bottomPadding = bottomSpace,
                                         onBack = { navStack = navStack.dropLast(1) },
@@ -1699,7 +1833,7 @@ class MainActivity : ComponentActivity() {
                                         onOpenRoute = ::openRoute,
                                     )
                                     MainTab.SEARCH -> SearchScreen(
-                                        snapshot = snapshot,
+                                        snapshot = browseSnapshot,
                                         bottomPadding = bottomSpace,
                                         onPlayTrack = ::playTrack,
                                         onTrackMore = { t ->
@@ -2269,6 +2403,7 @@ class MainActivity : ComponentActivity() {
                                 canvasEnabled = next
                                 prefs.edit().putBoolean("canvas_enabled", next).apply()
                             },
+                            hideLyricsToolbar = hideLyricsToolbar,
                             onExportTrack = {
                                 val current = snapshot.nowPlaying ?: return@StageScreen
                                 if (current.uri.startsWith("spotify:track:")) {

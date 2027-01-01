@@ -47,12 +47,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.mystify.android.R
 import com.mystify.android.core.COLLECTION_TRACKS_URI
 import com.mystify.android.core.LibraryItemData
@@ -65,8 +68,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.LaunchedEffect
 import com.mystify.android.core.MystifyNative
 import com.mystify.android.ui.components.GlassMaterialPreset
+import com.mystify.android.ui.components.GlassQuality
 import com.mystify.android.ui.components.LibraryGlassSkeleton
 import com.mystify.android.ui.components.LiquidGlassSurface
+import com.mystify.android.ui.components.LocalGlassQuality
 import com.mystify.android.ui.components.MystifyIconButton
 import com.mystify.android.ui.components.SquircleShape
 
@@ -231,7 +236,7 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (showQuickLiked) {
-                    item(key = "quick_liked_grid") {
+                    item(key = "quick_liked_grid", contentType = "quick_liked") {
                         LibraryGridTile(
                             name = stringResource(R.string.liked_songs_title),
                             subtitle = stringResource(R.string.filter_playlists),
@@ -244,7 +249,11 @@ fun LibraryScreen(
                         )
                     }
                 }
-                gridItems(filteredItems, key = { "g:${it.kind}:${it.uri}:${it.name}" }) { item ->
+                gridItems(
+                    items = filteredItems,
+                    key = { "g:${it.kind}:${it.uri}:${it.name}" },
+                    contentType = { it.kind },
+                ) { item ->
                     val isLiked = item.kind == "liked_songs" || item.uri == COLLECTION_TRACKS_URI
                     LibraryGridTile(
                         name = item.name,
@@ -274,14 +283,18 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (showQuickLiked) {
-                    item(key = "quick_liked") {
+                    item(key = "quick_liked", contentType = "quick_liked") {
                         LikedSongsShortcutRow(
                             isDownloaded = COLLECTION_TRACKS_URI in downloadedUris,
                             onClick = onOpenLikedSongs,
                         )
                     }
                 }
-                items(filteredItems, key = { "${it.kind}:${it.uri}:${it.name}" }) { item ->
+                items(
+                    items = filteredItems,
+                    key = { "${it.kind}:${it.uri}:${it.name}" },
+                    contentType = { it.kind },
+                ) { item ->
                     LibraryRow(
                         item = item,
                         isDownloaded = item.uri in downloadedUris,
@@ -311,6 +324,19 @@ private fun LibraryGridTile(
     onClick: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val allowCrossfade = LocalGlassQuality.current == GlassQuality.HIGH
+    val artRequest = remember(artUrl, context, allowCrossfade) {
+        artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(300, 300)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .crossfade(if (allowCrossfade) 100 else 0)
+                .build()
+        }
+    }
     LiquidGlassSurface(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,9 +361,9 @@ private fun LibraryGridTile(
             ) {
                 if (isLiked) {
                     Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-                } else if (!artUrl.isNullOrEmpty()) {
+                } else if (artRequest != null) {
                     AsyncImage(
-                        model = artUrl,
+                        model = artRequest,
                         contentDescription = name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -455,6 +481,19 @@ private fun LibraryRow(
     onClick: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
+    val context = LocalContext.current
+    val allowCrossfade = LocalGlassQuality.current == GlassQuality.HIGH
+    val artRequest = remember(item.artUrl, context, allowCrossfade) {
+        item.artUrl?.takeIf { it.isNotEmpty() }?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .size(160, 160)
+                .precision(Precision.INEXACT)
+                .allowRgb565(true)
+                .crossfade(if (allowCrossfade) 100 else 0)
+                .build()
+        }
+    }
     val isArtist = item.kind == "artist"
     val isLiked = item.kind == "liked_songs" || item.uri == COLLECTION_TRACKS_URI
     Row(
@@ -481,9 +520,9 @@ private fun LibraryRow(
         ) {
             if (isLiked) {
                 Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-            } else if (!item.artUrl.isNullOrEmpty()) {
+            } else if (artRequest != null) {
                 AsyncImage(
-                    model = item.artUrl,
+                    model = artRequest,
                     contentDescription = item.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(54.dp),

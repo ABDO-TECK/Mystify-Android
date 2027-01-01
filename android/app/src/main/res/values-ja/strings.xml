@@ -599,4 +599,19 @@
     <string name="wn_0912_offline_art_desc">保存済み楽曲のジャケットがアプリ・通知・Android Autoでオフライン表示され、オフライン時の誤った同期表示を解消しました。</string>
     <string name="wn_0912_volume_title">音量レベルを自動保存</string>
     <string name="wn_0912_volume_desc">設定した音量レベルを記憶し、アプリを再起動しても自動的に復元します。</string>
+    <string name="p103_hide_lyrics_bar_title">歌詞ツールバーを非表示</string>
+    <string name="p103_hide_lyrics_bar_desc">下部の操作ボタンを隠して歌詞画面をすっきり保ちます。行を長押しするとコピーできます。</string>
+    <string name="p103_batch_remove_desc">選択した曲を削除</string>
+    <string name="undo_removed_tracks_count">%1$d 曲を削除しました</string>
+    <string name="p103_link_sign_in_required">この Spotify リンクを開くにはログインしてください。</string>
+    <string name="wn_0913_focus_title">他アプリの再生時にしっかり一時停止</string>
+    <string name="wn_0913_focus_desc">他アプリで音声や動画が再生されると小音量ではなく一時停止し、終了後に元の音量で再開します。</string>
+    <string name="wn_0913_glass_title">見やすい通知とガラス不透明度の反映</string>
+    <string name="wn_0913_glass_desc">上部の通知がどの画面でも読みやすくなり、オフライン時のエラーも選択言語で表示。ガラスの不透明度もはっきり変化します。</string>
+    <string name="wn_0913_upstream_title">Spotify リンク・一括削除・歌詞の簡略表示</string>
+    <string name="wn_0913_upstream_desc">Spotify リンクを直接開き、複数曲の一括削除（元に戻す対応）や歌詞下部ボタンの非表示に対応しました。</string>
+    <string name="wn_0913_perf_title">低スペック端末でもより軽快に</string>
+    <string name="wn_0913_perf_desc">ジャケット画像のメモリ削減、スクロール高速化、ビジュアライザーの軽量化、バックグラウンド負荷の軽減を行いました。</string>
+    <string name="wn_0913_swipe_updater_title">素早い上スワイプと更新通知の高速表示</string>
+    <string name="wn_0913_swipe_updater_desc">素早い上スワイプでも戻らず確実に再生画面が開き、更新のお知らせも起動直後に表示されます。</string>
 </resources>

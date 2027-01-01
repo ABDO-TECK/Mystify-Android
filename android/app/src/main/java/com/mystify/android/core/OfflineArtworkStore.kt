@@ -64,6 +64,7 @@ object OfflineArtworkStore {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 instanceFollowRedirects = true
+                setRequestProperty("Accept", "image/webp,image/png,image/jpeg,*/*;q=0.5")
             }
             try {
                 if (conn.responseCode !in 200..299) return@runCatching false

@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">تُحفظ أغلفة الأغاني المحمّلة للعمل أوفلاين داخل التطبيق والإشعارات وAndroid Auto، ولم تعد أيقونة المزامنة تظهر بشكل خاطئ عند انقطاع الإنترنت.</string>
     <string name="wn_0912_volume_title">حفظ مستوى الصوت تلقائياً</string>
     <string name="wn_0912_volume_desc">يحتفظ التطبيق بمستوى الصوت الذي تختاره ويعيد تطبيقه تلقائياً عند إعادة فتح التطبيق.</string>
+    <string name="p103_hide_lyrics_bar_title">إخفاء أزرار شريط الكلمات</string>
+    <string name="p103_hide_lyrics_bar_desc">اجعل صفحة الكلمات أنقى بإخفاء الأزرار السفلية. اضغط مطولاً على أي سطر لنسخه.</string>
+    <string name="p103_batch_remove_desc">إزالة الأغاني المحددة</string>
+    <string name="undo_removed_tracks_count">تمت إزالة %1$d أغنية</string>
+    <string name="p103_link_sign_in_required">سجّل الدخول لفتح رابط Spotify هذا.</string>
+    <string name="wn_0913_focus_title">إيقاف مؤقت نظيف عند تشغيل ميديا أخرى</string>
+    <string name="wn_0913_focus_desc">يتوقف الصوت مؤقتاً بالكامل عند تشغيل فيديو أو صوت في تطبيق آخر بدلاً من انخفاضه، ثم يعود تلقائياً بمستوى صوتك الكامل.</string>
+    <string name="wn_0913_glass_title">إشعارات أوضح وشفافية زجاج حقيقية</string>
+    <string name="wn_0913_glass_desc">أصبحت الإشعارات العلوية واضحة وسهلة القراءة، وجميع رسائل الأخطاء أوفلاين بلغتك، وإعداد شفافية الزجاج يتغيّر بشكل ملموس في كامل التطبيق.</string>
+    <string name="wn_0913_upstream_title">روابط Spotify وإزالة جماعية وكلمات أنقى</string>
+    <string name="wn_0913_upstream_desc">افتح روابط Spotify مباشرة داخل التطبيق، وأزل عدة أغاني محددة معاً مع إمكانية التراجع، وأخفِ أزرار الكلمات السفلية إن رغبت.</string>
+    <string name="wn_0913_perf_title">أداء أخف وأسرع للأجهزة الضعيفة</string>
+    <string name="wn_0913_perf_desc">تقليل استهلاك الذاكرة للأغلفة، تمرير أسرع للقوائم، رسم أخف للطيف الصوتي، وتقليل العمل في الخلفية.</string>
+    <string name="wn_0913_swipe_updater_title">سحب سريع للأعلى وتنبيه تحديث فوري</string>
+    <string name="wn_0913_swipe_updater_desc">السحبة السريعة للأعلى تفتح صفحة الأغنية فوراً دون ارتداد، ونافذة التحديث تظهر بسرعة عند فتح التطبيق.</string>
 </resources>

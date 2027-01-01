@@ -599,4 +599,19 @@
     <string name="wn_0912_offline_art_desc">İndirilen şarkıların kapakları uygulama, bildirimler ve Android Auto’da çevrimdışı korunur; yanlış eşitleme uyarısı artık görünmez.</string>
     <string name="wn_0912_volume_title">Kalıcı ses düzeyi</string>
     <string name="wn_0912_volume_desc">Seçtiğiniz ses düzeyi otomatik kaydedilir ve uygulamayı yeniden açtığınızda geri yüklenir.</string>
+    <string name="p103_hide_lyrics_bar_title">Şarkı sözü araç çubuğunu gizle</string>
+    <string name="p103_hide_lyrics_bar_desc">Alt düğmeleri gizleyerek sözler ekranını sade tutun. Kopyalamak için bir satıra uzun basın.</string>
+    <string name="p103_batch_remove_desc">Seçilen şarkıları kaldır</string>
+    <string name="undo_removed_tracks_count">%1$d şarkı kaldırıldı</string>
+    <string name="p103_link_sign_in_required">Bu Spotify bağlantısını açmak için giriş yapın.</string>
+    <string name="wn_0913_focus_title">Diğer medyada temiz duraklatma</string>
+    <string name="wn_0913_focus_desc">Başka bir uygulama ses veya video oynattığında müzik kısık çalmak yerine duraklatılır ve bitince tam sesle devam eder.</string>
+    <string name="wn_0913_glass_title">Daha net bildirimler ve gerçek cam opaklığı</string>
+    <string name="wn_0913_glass_desc">Üst bildirimler her ekranda net okunur, çevrimdışı hatalar dilinizde görünür ve cam opaklığı ayarı belirgin çalışır.</string>
+    <string name="wn_0913_upstream_title">Spotify bağlantıları, toplu silme ve sade sözler</string>
+    <string name="wn_0913_upstream_desc">Spotify bağlantılarını doğrudan açın, birden çok şarkıyı geri almalı kaldırın ve sözler alt çubuğunu gizleyin.</string>
+    <string name="wn_0913_perf_title">Eski telefonlarda daha akıcı</string>
+    <string name="wn_0913_perf_desc">Kapaklar için daha az bellek, daha hızlı kaydırma, daha hafif görselleştirici ve daha düşük arka plan yükü.</string>
+    <string name="wn_0913_swipe_updater_title">Hızlı yukarı kaydırma ve anında güncelleme uyarısı</string>
+    <string name="wn_0913_swipe_updater_desc">Hızlı yukarı kaydırma geri sekmeden oynatıcıyı açar ve güncelleme bildirimi açılışta hemen görünür.</string>
 </resources>

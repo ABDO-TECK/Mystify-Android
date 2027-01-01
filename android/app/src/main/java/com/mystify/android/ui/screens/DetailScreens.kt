@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Favorite
@@ -364,7 +365,11 @@ fun AlbumDetailScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
-                itemsIndexed(data.tracks, key = { idx, t -> "${t.uri}:$idx" }) { index, track ->
+                itemsIndexed(
+                    items = data.tracks,
+                    key = { idx, t -> "${t.uri}:$idx" },
+                    contentType = { _, _ -> "track_row" },
+                ) { index, track ->
                     TrackRowItem(
                         track = track,
                         isCurrent = snapshot.nowPlaying?.uri == track.uri,
@@ -406,6 +411,7 @@ fun PlaylistDetailScreen(
     onTogglePlay: () -> Unit = {},
     onToggleShuffle: () -> Unit = {},
     onBatchAddToPlaylist: (List<String>) -> Unit = {},
+    onBatchRemoveTracks: (PlaylistPageData, List<TrackItem>) -> Unit = { _, _ -> },
 ) {
     val colors = LocalMystifyColors.current
     val skin = LocalMystifySkin.current
@@ -1083,6 +1089,24 @@ fun PlaylistDetailScreen(
                                             }
                                         },
                                     )
+                                    val ownedPl = playlist?.takeIf { it.isOwned }
+                                    if (ownedPl != null) {
+                                        Icon(
+                                            Icons.Rounded.DeleteOutline,
+                                            contentDescription = stringResource(R.string.p103_batch_remove_desc),
+                                            tint = colors.danger,
+                                            modifier = Modifier.clickable(enabled = selectedUris.isNotEmpty()) {
+                                                val targets = visibleTracks.filter {
+                                                    it.uri in selectedUris && !it.uid.isNullOrEmpty()
+                                                }
+                                                selectMode = false
+                                                selectedUris = emptySet()
+                                                if (targets.isNotEmpty()) {
+                                                    onBatchRemoveTracks(ownedPl, targets)
+                                                }
+                                            },
+                                        )
+                                    }
                                     Icon(
                                         Icons.Rounded.Close,
                                         contentDescription = stringResource(R.string.cancel),
@@ -1099,7 +1123,11 @@ fun PlaylistDetailScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                     }
                 }
-                itemsIndexed(visibleTracks, key = { idx, t -> "${t.uid ?: t.uri}:$idx" }) { index, track ->
+                itemsIndexed(
+                    items = visibleTracks,
+                    key = { idx, t -> "${t.uid ?: t.uri}:$idx" },
+                    contentType = { _, _ -> "track_row" },
+                ) { index, track ->
                     val isSelected = track.uri in selectedUris
                     Row(
                         modifier = Modifier
@@ -1247,7 +1275,11 @@ fun ArtistDetailScreen(
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
                     }
-                    itemsIndexed(data.topTracks, key = { idx, t -> "${t.uri}:$idx" }) { index, track ->
+                    itemsIndexed(
+                        items = data.topTracks,
+                        key = { idx, t -> "${t.uri}:$idx" },
+                        contentType = { _, _ -> "track_row" },
+                    ) { index, track ->
                         TrackRowItem(
                             track = track,
                             isCurrent = snapshot.nowPlaying?.uri == track.uri,
@@ -1398,7 +1430,11 @@ fun ShowDetailScreen(
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
-                itemsIndexed(data.tracks, key = { idx, t -> "${t.uri}:$idx" }) { index, track ->
+                itemsIndexed(
+                    items = data.tracks,
+                    key = { idx, t -> "${t.uri}:$idx" },
+                    contentType = { _, _ -> "episode_row" },
+                ) { index, track ->
                     val ep = data.episodes.getOrNull(index)
                     Column(modifier = Modifier.padding(horizontal = 10.dp)) {
                         TrackRowItem(

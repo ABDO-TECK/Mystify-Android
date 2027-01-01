@@ -1242,6 +1242,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
                     connectTimeout = 4000
                     readTimeout = 5000
                     instanceFollowRedirects = true
+                    setRequestProperty("Accept", "image/webp,image/png,image/jpeg,*/*;q=0.5")
                 }
                 try {
                     conn.inputStream.use { stream ->

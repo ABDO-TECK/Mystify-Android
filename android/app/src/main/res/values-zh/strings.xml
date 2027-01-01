@@ -599,4 +599,19 @@
     <string name="wn_0912_offline_art_desc">已下载歌曲的封面会在应用、通知与 Android Auto 中持久离线显示，离线时不再误报需要同步。</string>
     <string name="wn_0912_volume_title">自动记忆音量大小</string>
     <string name="wn_0912_volume_desc">您调节的音量级别会自动保存，并在下次打开应用时自动恢复。</string>
+    <string name="p103_hide_lyrics_bar_title">隐藏歌词底部按钮</string>
+    <string name="p103_hide_lyrics_bar_desc">隐藏底部操作栏让歌词界面更简洁，长按任意一行即可复制。</string>
+    <string name="p103_batch_remove_desc">移除所选歌曲</string>
+    <string name="undo_removed_tracks_count">已移除 %1$d 首歌曲</string>
+    <string name="p103_link_sign_in_required">请先登录以打开此 Spotify 链接。</string>
+    <string name="wn_0913_focus_title">其他媒体播放时彻底暂停</string>
+    <string name="wn_0913_focus_desc">当其他应用播放音频或视频时音乐会暂停而不是变小声，结束后自动恢复原音量。</string>
+    <string name="wn_0913_glass_title">清晰提示与真实的玻璃不透明度</string>
+    <string name="wn_0913_glass_desc">顶部提示在任何画面都清晰可读，离线错误全部本地化，玻璃不透明度滑块变化明显。</string>
+    <string name="wn_0913_upstream_title">Spotify 链接、批量移除与简洁歌词</string>
+    <string name="wn_0913_upstream_desc">支持直接打开 Spotify 链接、多选批量移除（可撤销）以及可选隐藏歌词底部按钮。</string>
+    <string name="wn_0913_perf_title">低配设备更流畅</string>
+    <string name="wn_0913_perf_desc">降低封面内存占用，滚动更跟手，频谱绘制更轻量，后台刷新更省电。</string>
+    <string name="wn_0913_swipe_updater_title">快速上滑与即时更新提醒</string>
+    <string name="wn_0913_swipe_updater_desc">快速上滑可稳定打开播放页不回弹，启动时可立即弹出更新提示。</string>
 </resources>

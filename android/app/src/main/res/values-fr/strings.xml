@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">Les titres téléchargés conservent leurs pochettes hors ligne dans l’app, les notifications et Android Auto, sans faux indicateur de synchro.</string>
     <string name="wn_0912_volume_title">Volume mémorisé</string>
     <string name="wn_0912_volume_desc">Votre niveau de volume est automatiquement enregistré et restauré à chaque ouverture de l’application.</string>
+    <string name="p103_hide_lyrics_bar_title">Masquer les boutons des paroles</string>
+    <string name="p103_hide_lyrics_bar_desc">Gardez les paroles épurées en masquant les boutons du bas. Appui long sur une ligne pour copier.</string>
+    <string name="p103_batch_remove_desc">Retirer les titres sélectionnés</string>
+    <string name="undo_removed_tracks_count">%1$d titres retirés</string>
+    <string name="p103_link_sign_in_required">Connectez-vous pour ouvrir ce lien Spotify.</string>
+    <string name="wn_0913_focus_title">Pause propre face aux autres médias</string>
+    <string name="wn_0913_focus_desc">La musique se met en pause lorsqu’une autre app lit du son ou de la vidéo, puis reprend à plein volume ensuite.</string>
+    <string name="wn_0913_glass_title">Alertes lisibles &amp; opacité du verre active</string>
+    <string name="wn_0913_glass_desc">Les bannières supérieures sont nettes, les erreurs hors ligne s’affichent dans votre langue et le réglage d’opacité agit visiblement.</string>
+    <string name="wn_0913_upstream_title">Liens Spotify, suppression groupée &amp; paroles épurées</string>
+    <string name="wn_0913_upstream_desc">Ouvrez les liens Spotify dans Mystify, retirez plusieurs titres avec Annuler et masquez la barre des paroles.</string>
+    <string name="wn_0913_perf_title">Plus fluide sur les appareils modestes</string>
+    <string name="wn_0913_perf_desc">Mémoire réduite pour les pochettes, défilement plus rapide, visualiseur allégé et moins d’activité en arrière-plan.</string>
+    <string name="wn_0913_swipe_updater_title">Balayage rapide &amp; alertes de mise à jour instantanées</string>
+    <string name="wn_0913_swipe_updater_desc">Le balayage rapide vers le haut ouvre le lecteur sans rebond et les mises à jour s’affichent immédiatement au lancement.</string>
 </resources>

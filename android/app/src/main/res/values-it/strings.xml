@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">I brani scaricati mantengono la copertina offline in app, notifiche e Android Auto, senza falsi avvisi di sincronizzazione.</string>
     <string name="wn_0912_volume_title">Volume salvato</string>
     <string name="wn_0912_volume_desc">Il livello del volume scelto viene salvato automaticamente e ripristinato a ogni riavvio dell’app.</string>
+    <string name="p103_hide_lyrics_bar_title">Nascondi i pulsanti dei testi</string>
+    <string name="p103_hide_lyrics_bar_desc">Mantieni pulita la schermata dei testi nascondendo i pulsanti in basso. Tieni premuta una riga per copiare.</string>
+    <string name="p103_batch_remove_desc">Rimuovi brani selezionati</string>
+    <string name="undo_removed_tracks_count">Rimossi %1$d brani</string>
+    <string name="p103_link_sign_in_required">Accedi per aprire questo link Spotify.</string>
+    <string name="wn_0913_focus_title">Pausa pulita per altri contenuti</string>
+    <string name="wn_0913_focus_desc">La musica si mette in pausa quando un’altra app riproduce audio o video e riparte al volume originale al termine.</string>
+    <string name="wn_0913_glass_title">Avvisi leggibili e opacità del vetro reale</string>
+    <string name="wn_0913_glass_desc">Gli avvisi in alto sono chiari ovunque, gli errori offline restano nella tua lingua e il cursore opacità cambia visibilmente.</string>
+    <string name="wn_0913_upstream_title">Link Spotify, rimozione multipla e testi puliti</string>
+    <string name="wn_0913_upstream_desc">Apri i link Spotify in Mystify, rimuovi più brani con Annulla e nascondi la barra inferiore dei testi.</string>
+    <string name="wn_0913_perf_title">Più fluido sui dispositivi meno potenti</string>
+    <string name="wn_0913_perf_desc">Meno memoria per le copertine, scorrimento più veloce, visualizzatore più leggero e minor carico in background.</string>
+    <string name="wn_0913_swipe_updater_title">Scorrimento rapido e aggiornamenti immediati</string>
+    <string name="wn_0913_swipe_updater_desc">Lo swipe rapido verso l’alto apre il player senza rimbalzi e gli avvisi di aggiornamento compaiono subito all’avvio.</string>
 </resources>

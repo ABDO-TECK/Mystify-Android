@@ -362,6 +362,7 @@ fun LyricsPanel(
     onSeekToMs: (Long) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    hideToolbar: Boolean = false,
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
@@ -678,7 +679,7 @@ fun LyricsPanel(
                 }
 
                 // Bottom toolbar mirroring upstream `verse.rs`: Find, Copy, Offset, Furigana, Romanization
-                if (lyrics != null && lyrics.ok && lyrics.lines.isNotEmpty() && !searchOpen) {
+                if (!hideToolbar && lyrics != null && lyrics.ok && lyrics.lines.isNotEmpty() && !searchOpen) {
                     Spacer(modifier = Modifier.height(6.dp))
                     val copiedAllLabel = stringResource(R.string.p91_copied_lyrics)
                     Row(

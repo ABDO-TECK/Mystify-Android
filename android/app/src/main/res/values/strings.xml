@@ -597,4 +597,20 @@
     <string name="wn_0912_offline_art_desc">Downloaded songs keep their cover artwork offline everywhere including notifications and Android Auto, and the sync icon no longer appears falsely offline.</string>
     <string name="wn_0912_volume_title">Persistent volume level</string>
     <string name="wn_0912_volume_desc">Your chosen volume level is now saved automatically and restored whenever you reopen the app.</string>
+
+    <string name="p103_hide_lyrics_bar_title">Hide lyrics toolbar buttons</string>
+    <string name="p103_hide_lyrics_bar_desc">Keep the lyrics screen clean by hiding the bottom action buttons. Long-press any line to copy.</string>
+    <string name="p103_batch_remove_desc">Remove selected songs</string>
+    <string name="undo_removed_tracks_count">Removed %1$d songs</string>
+    <string name="p103_link_sign_in_required">Sign in to open this Spotify link.</string>
+    <string name="wn_0913_focus_title">Clean pause for other media</string>
+    <string name="wn_0913_focus_desc">Music now pauses cleanly when another app plays audio or video, and resumes at your full volume once it finishes.</string>
+    <string name="wn_0913_glass_title">Clearer alerts &amp; live glass opacity</string>
+    <string name="wn_0913_glass_desc">Top notices are crisp and readable on every screen, offline errors stay in your language, and the Glass Opacity slider now updates visibly across the app.</string>
+    <string name="wn_0913_upstream_title">Spotify links, bulk remove &amp; cleaner lyrics</string>
+    <string name="wn_0913_upstream_desc">Open Spotify links directly in Mystify, remove several selected songs at once with Undo, and optionally hide the lyrics bottom buttons.</string>
+    <string name="wn_0913_perf_title">Smoother performance on older phones</string>
+    <string name="wn_0913_perf_desc">Lower memory use for cover art, faster scrolling, lighter live visualizer drawing, and smarter background refresh.</string>
+    <string name="wn_0913_swipe_updater_title">Instant swipe-up &amp; faster update alerts</string>
+    <string name="wn_0913_swipe_updater_desc">Fast upward swipes reliably open Now Playing without bouncing back, and available updates appear immediately on launch.</string>
 </resources>

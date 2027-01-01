@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">Las canciones descargadas conservan su portada sin conexión en la app, notificaciones y Android Auto, sin avisos falsos de sincronización.</string>
     <string name="wn_0912_volume_title">Volumen persistente</string>
     <string name="wn_0912_volume_desc">El nivel de volumen elegido se guarda automáticamente y se restaura al volver a abrir la app.</string>
+    <string name="p103_hide_lyrics_bar_title">Ocultar botones de letras</string>
+    <string name="p103_hide_lyrics_bar_desc">Mantén limpia la pantalla de letras ocultando los botones inferiores. Mantén pulsada una línea para copiar.</string>
+    <string name="p103_batch_remove_desc">Eliminar canciones seleccionadas</string>
+    <string name="undo_removed_tracks_count">Se eliminaron %1$d canciones</string>
+    <string name="p103_link_sign_in_required">Inicia sesión para abrir este enlace de Spotify.</string>
+    <string name="wn_0913_focus_title">Pausa limpia con otro audio o vídeo</string>
+    <string name="wn_0913_focus_desc">La música se pausa por completo cuando otra app reproduce sonido y se reanuda a tu volumen completo al terminar.</string>
+    <string name="wn_0913_glass_title">Avisos claros y opacidad de cristal real</string>
+    <string name="wn_0913_glass_desc">Los avisos superiores son legibles en cualquier pantalla, los errores sin conexión están en tu idioma y la opacidad cambia visiblemente.</string>
+    <string name="wn_0913_upstream_title">Enlaces de Spotify, borrado múltiple y letras limpias</string>
+    <string name="wn_0913_upstream_desc">Abre enlaces de Spotify en Mystify, elimina varias canciones con opción de deshacer y oculta la barra inferior de letras.</string>
+    <string name="wn_0913_perf_title">Más fluidez en teléfonos modestos</string>
+    <string name="wn_0913_perf_desc">Menor uso de memoria en portadas, desplazamiento más rápido, visualizador más ligero y menos trabajo en segundo plano.</string>
+    <string name="wn_0913_swipe_updater_title">Deslizamiento rápido y avisos de actualización al instante</string>
+    <string name="wn_0913_swipe_updater_desc">Deslizar rápido hacia arriba abre el reproductor sin rebotar y las actualizaciones aparecen de inmediato al abrir la app.</string>
 </resources>

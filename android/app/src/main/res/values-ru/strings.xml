@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">Скачанные треки сохраняют обложки офлайн в приложении, уведомлениях и Android Auto, а ложный значок синхронизации больше не появляется.</string>
     <string name="wn_0912_volume_title">Сохранение уровня громкости</string>
     <string name="wn_0912_volume_desc">Выбранная громкость автоматически сохраняется и восстанавливается при каждом запуске приложения.</string>
+    <string name="p103_hide_lyrics_bar_title">Скрыть панель кнопок текста</string>
+    <string name="p103_hide_lyrics_bar_desc">Оставьте экран текста чистым, скрыв нижние кнопки. Долгое нажатие на строку копирует её.</string>
+    <string name="p103_batch_remove_desc">Удалить выбранные треки</string>
+    <string name="undo_removed_tracks_count">Удалено треков: %1$d</string>
+    <string name="p103_link_sign_in_required">Войдите, чтобы открыть эту ссылку Spotify.</string>
+    <string name="wn_0913_focus_title">Корректная пауза при другом звуке</string>
+    <string name="wn_0913_focus_desc">Музыка полностью ставится на паузу при запуске аудио или видео в другом приложении и возвращается на прежней громкости.</string>
+    <string name="wn_0913_glass_title">Чёткие уведомления и прозрачность стекла</string>
+    <string name="wn_0913_glass_desc">Верхние уведомления хорошо читаются, ошибки без сети выводятся на вашем языке, а ползунок прозрачности работает заметно.</string>
+    <string name="wn_0913_upstream_title">Ссылки Spotify, массовое удаление и чистый текст</string>
+    <string name="wn_0913_upstream_desc">Открывайте ссылки Spotify прямо в Mystify, удаляйте несколько треков с отменой и скрывайте нижнюю панель текста.</string>
+    <string name="wn_0913_perf_title">Плавнее на слабых устройствах</string>
+    <string name="wn_0913_perf_desc">Меньше памяти на обложки, более быстрая прокрутка, облегчённый визуализатор и сниженная нагрузка в фоне.</string>
+    <string name="wn_0913_swipe_updater_title">Быстрый свайп вверх и мгновенные обновления</string>
+    <string name="wn_0913_swipe_updater_desc">Быстрый свайп вверх уверенно открывает экран трека без отката, а уведомление об обновлении появляется сразу при запуске.</string>
 </resources>

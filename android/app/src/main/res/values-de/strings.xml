@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">Geladene Songs behalten ihre Cover auch offline in App, Benachrichtigungen und Android Auto; das Sync-Symbol erscheint offline nicht mehr fälschlich.</string>
     <string name="wn_0912_volume_title">Gespeicherte Lautstärke</string>
     <string name="wn_0912_volume_desc">Deine gewählte Lautstärke wird automatisch gespeichert und beim nächsten Start wiederhergestellt.</string>
+    <string name="p103_hide_lyrics_bar_title">Liedtext-Leiste ausblenden</string>
+    <string name="p103_hide_lyrics_bar_desc">Halte die Liedtext-Ansicht ruhig, indem du die unteren Tasten ausblendest. Gedrückt halten zum Kopieren.</string>
+    <string name="p103_batch_remove_desc">Ausgewählte Titel entfernen</string>
+    <string name="undo_removed_tracks_count">%1$d Titel entfernt</string>
+    <string name="p103_link_sign_in_required">Melde dich an, um diesen Spotify-Link zu öffnen.</string>
+    <string name="wn_0913_focus_title">Saubere Pause bei anderen Medien</string>
+    <string name="wn_0913_focus_desc">Die Musik pausiert vollständig, wenn eine andere App Audio oder Video abspielt, und läuft danach mit voller Lautstärke weiter.</string>
+    <string name="wn_0913_glass_title">Klarere Hinweise &amp; echte Glas-Deckkraft</string>
+    <string name="wn_0913_glass_desc">Obere Hinweise sind überall gut lesbar, Offline-Fehler erscheinen in deiner Sprache und die Glas-Deckkraft reagiert sichtbar.</string>
+    <string name="wn_0913_upstream_title">Spotify-Links, Mehrfachlöschung &amp; ruhigere Texte</string>
+    <string name="wn_0913_upstream_desc">Öffne Spotify-Links direkt in Mystify, entferne mehrere Titel mit Rückgängig-Option und blende die Liedtext-Tasten aus.</string>
+    <string name="wn_0913_perf_title">Flüssiger auf älteren Geräten</string>
+    <string name="wn_0913_perf_desc">Weniger Speicherverbrauch für Cover, schnelleres Scrollen, leichterer Visualizer und weniger Hintergrundlast.</string>
+    <string name="wn_0913_swipe_updater_title">Sofortiges Hochwischen &amp; schnellere Updates</string>
+    <string name="wn_0913_swipe_updater_desc">Schnelles Hochwischen öffnet den Player sofort ohne Zurückfedern und Update-Hinweise erscheinen direkt beim Start.</string>
 </resources>

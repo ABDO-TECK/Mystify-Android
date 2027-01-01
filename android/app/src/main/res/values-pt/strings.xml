@@ -597,4 +597,19 @@
     <string name="wn_0912_offline_art_desc">As músicas baixadas mantêm suas capas offline no app, notificações e Android Auto, sem aviso falso de sincronização.</string>
     <string name="wn_0912_volume_title">Volume salvo automaticamente</string>
     <string name="wn_0912_volume_desc">O nível de volume escolhido agora é salvo e restaurado automaticamente ao reabrir o app.</string>
+    <string name="p103_hide_lyrics_bar_title">Ocultar botões da barra de letras</string>
+    <string name="p103_hide_lyrics_bar_desc">Mantenha as letras mais limpas ocultando os botões inferiores. Pressione uma linha para copiar.</string>
+    <string name="p103_batch_remove_desc">Remover músicas selecionadas</string>
+    <string name="undo_removed_tracks_count">%1$d músicas removidas</string>
+    <string name="p103_link_sign_in_required">Entre na conta para abrir este link do Spotify.</string>
+    <string name="wn_0913_focus_title">Pausa limpa para outra mídia</string>
+    <string name="wn_0913_focus_desc">A música pausa totalmente quando outro app toca áudio ou vídeo e volta no volume completo ao terminar.</string>
+    <string name="wn_0913_glass_title">Avisos mais nítidos e opacidade real</string>
+    <string name="wn_0913_glass_desc">Os avisos no topo ficam fáceis de ler, erros offline seguem o seu idioma e o ajuste de opacidade muda visivelmente.</string>
+    <string name="wn_0913_upstream_title">Links do Spotify, remoção em lote e letras limpas</string>
+    <string name="wn_0913_upstream_desc">Abra links do Spotify direto no Mystify, remova várias músicas com Desfazer e oculte a barra inferior de letras.</string>
+    <string name="wn_0913_perf_title">Mais fluidez em celulares simples</string>
+    <string name="wn_0913_perf_desc">Menos uso de memória para capas, rolagem mais rápida, visualizador mais leve e menos carga em segundo plano.</string>
+    <string name="wn_0913_swipe_updater_title">Deslize rápido e aviso de atualização imediato</string>
+    <string name="wn_0913_swipe_updater_desc">Deslizar rápido para cima abre o player sem voltar e as atualizações aparecem logo ao abrir o app.</string>
 </resources>

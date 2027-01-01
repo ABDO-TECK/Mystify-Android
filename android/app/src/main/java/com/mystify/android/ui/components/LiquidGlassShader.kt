@@ -144,6 +144,16 @@ class SquircleShape(
     private val cornerRadius: Dp,
     private val isCapsule: Boolean = false,
 ) : Shape {
+    private class CachedOutline(
+        val w: Float,
+        val h: Float,
+        val d: Float,
+        val outline: Outline,
+    )
+
+    @Volatile
+    private var cached: CachedOutline? = null
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
@@ -151,6 +161,21 @@ class SquircleShape(
     ): Outline {
         val w = max(size.width, 1f)
         val h = max(size.height, 1f)
+        val d = density.density
+        val hit = cached
+        if (hit != null && hit.w == w && hit.h == h && hit.d == d) {
+            return hit.outline
+        }
+        val outline = computeOutline(w, h, density)
+        cached = CachedOutline(w, h, d, outline)
+        return outline
+    }
+
+    private fun computeOutline(
+        w: Float,
+        h: Float,
+        density: Density,
+    ): Outline {
         val halfMin = min(w, h) * 0.5f
         val baseR = with(density) { cornerRadius.toPx() }.coerceIn(0f, halfMin)
         val (rx, ry, power) = if (isCapsule) {

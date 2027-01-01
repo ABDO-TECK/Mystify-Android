@@ -18,10 +18,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,29 +46,29 @@ data class WhatsNewItem(
 @Composable
 fun defaultWhatsNewHighlights(versionName: String): List<WhatsNewItem> = listOf(
     WhatsNewItem(
-        icon = Icons.Rounded.AutoAwesome,
-        title = stringResource(R.string.wn_0912_glass_title),
-        description = stringResource(R.string.wn_0912_glass_desc),
+        icon = Icons.Rounded.PauseCircle,
+        title = stringResource(R.string.wn_0913_focus_title),
+        description = stringResource(R.string.wn_0913_focus_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Palette,
-        title = stringResource(R.string.wn_0912_accent_title),
-        description = stringResource(R.string.wn_0912_accent_desc),
+        icon = Icons.Rounded.Visibility,
+        title = stringResource(R.string.wn_0913_glass_title),
+        description = stringResource(R.string.wn_0913_glass_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.WaterDrop,
-        title = stringResource(R.string.wn_0912_morph_title),
-        description = stringResource(R.string.wn_0912_morph_desc),
+        icon = Icons.Rounded.Link,
+        title = stringResource(R.string.wn_0913_upstream_title),
+        description = stringResource(R.string.wn_0913_upstream_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.Image,
-        title = stringResource(R.string.wn_0912_offline_art_title),
-        description = stringResource(R.string.wn_0912_offline_art_desc),
+        icon = Icons.Rounded.Speed,
+        title = stringResource(R.string.wn_0913_perf_title),
+        description = stringResource(R.string.wn_0913_perf_desc),
     ),
     WhatsNewItem(
-        icon = Icons.Rounded.VolumeUp,
-        title = stringResource(R.string.wn_0912_volume_title),
-        description = stringResource(R.string.wn_0912_volume_desc),
+        icon = Icons.Rounded.TouchApp,
+        title = stringResource(R.string.wn_0913_swipe_updater_title),
+        description = stringResource(R.string.wn_0913_swipe_updater_desc),
     ),
 )
 

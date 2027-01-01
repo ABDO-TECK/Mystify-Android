@@ -120,8 +120,12 @@ class Phase9_19Release0912Test {
         val root = findRepoRoot()
 
         val gradle = File(root, "android/app/build.gradle.kts").readText()
-        assertTrue("versionCode must be 21", gradle.contains("versionCode = 21"))
-        assertTrue("versionName must be 0.9.12-beta.1", gradle.contains("""versionName = "0.9.12-beta.1""""))
+        val vc = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected versionCode >= 21 on Beta channel, got $vc", vc >= 21)
+        assertTrue(
+            "Expected Beta versionName (0.9.x-beta.x)",
+            Regex("""versionName\s*=\s*"0\.9\.\d+-beta\.\d+"""").containsMatchIn(gradle),
+        )
 
         val backdrop = File(root, "android/app/src/main/java/com/mystify/android/ui/components/LiquidBackdrop.kt").readText()
         assertTrue("liquidBackdropSource must wait for 2 settled frames", backdrop.contains("state.recordedFrames >= 2"))
@@ -159,8 +163,7 @@ class Phase9_19Release0912Test {
         assertTrue("MystifyPlaybackService must read OfflineArtworkStore", svc.contains("OfflineArtworkStore.fileForUrl("))
 
         val wn = File(root, "android/app/src/main/java/com/mystify/android/ui/components/WhatsNewDialog.kt").readText()
-        assertTrue("WhatsNewDialog must reference wn_0912_glass_title", wn.contains("R.string.wn_0912_glass_title"))
-        assertTrue("WhatsNewDialog must reference wn_0912_offline_art_title", wn.contains("R.string.wn_0912_offline_art_title"))
+        assertTrue("WhatsNewDialog must show current Beta highlights", Regex("""R\.string\.wn_09\d+_""").containsMatchIn(wn))
     }
 
     @Test

@@ -41,6 +41,25 @@
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="spotify" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/track/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/album/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/playlist/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/artist/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/show/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/episode/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/socialsession/" />
+                <data android:scheme="https" android:host="open.spotify.com" android:pathPrefix="/intl-" />
+            </intent-filter>
         </activity>
 
         <service
