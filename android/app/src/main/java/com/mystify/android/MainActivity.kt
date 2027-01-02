@@ -2418,7 +2418,8 @@ class MainActivity : ComponentActivity() {
                     if (isStageMounted) {
                         val effectiveLyricInactive = cssOverrides.lyricInactiveOpacity ?: lyricInactiveOpacity
                         val effectiveLyricGlow = cssOverrides.lyricGlowOpacity ?: lyricGlowIntensity
-                        val expandBaseColor = extractedCoverPalette?.primary ?: activeColorsForBg.bgBottom
+                        val expandBaseColor = extractedCoverPalette?.deepRgb?.let { Color(it or 0xFF000000.toInt()) }
+                            ?: activeColorsForBg.bgBottom
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
