@@ -1,18 +1,36 @@
 # Mystify Android — Progress Tracker
 
 ## الحالة الحالية
-- **آخر إصدار منشور:** المرحلة 9.21 (`v0.9.13-beta.1` / `versionCode = 22`, `Pre-release`) — مزامنة تحديثات **Mystify** الأصلية حتى `v0.10.3` (روابط `spotify:` و`open.spotify.com`، الإزالة الجماعية مع التراجع، إخفاء أزرار شريط الكلمات، تفضيل أغلفة WebP) + تحسينات أداء شاملة للأجهزة الضعيفة + دمج إصلاحات المرحلة 9.20 (إيقاف مؤقت نظيف للميديا المنافسة، إشعارات زجاجية واضحة، إزالة الأخطاء الإنجليزية أوفلاين في 12 لغة، شفافية زجاج حية، سحب سريع لأعلى دون ارتداد، وتسريع نافذة التحديث)، مع تطابق جميع الترجمات الـ 12 (**593/593 مفتاح**) ✅
+- **آخر إصدار منشور:** المرحلة 9.24 (`v0.9.14-beta.1` / `versionCode = 23`, `Pre-release`) — يجمع إصلاحات المرحلة 9.22 (إصلاح تجمّد وتكرار Home عند الضغط على الإشعار وتنظيف الشريط المصغّر القديم) والمرحلة 9.23 (مزامنة تحديثات **Mystify** الأصلية حتى `v0.10.7`، تمدّد صفحة الأغنية المتواصل من الشريط المصغّر، وقطرة الماء الحية في الشريط السفلي)، مع تطابق جميع الترجمات الـ 12 (**610/610 مفتاح**) ✅
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
-- **إصدار المرحلة 9.21 (`v0.9.13-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.13-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `53242151370`، **166/166** اختبار Android/JVM + Rust + Security + Lint + APK) — المرحلة 9.23 جاهزة على `main` (غير منشورة كـ Release بعد، **600/600** مفتاح ترجمة)
-- **حالة Release (آخر إصدار منشور `v0.9.13-beta.1`):** ✅ منشور (Run `53114646450` — 16m9s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
-  - `Mystify-Android-0.9.13-beta.1-release.apk` (**موقَّعة رسمياً** — `80.78 MiB`)
-  - `Mystify-Android-0.9.13-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.33 MiB`)
-  - `Mystify-Android-0.9.12-beta.1-to-0.9.13-beta.1-release.delta` (`12.02 MiB` — **توفير 85.1%!**)
-  - `Mystify-Android-0.9.12-beta.1-to-0.9.13-beta.1-debug.delta` (`3.14 MiB` — **توفير 96.4%!**)
+- **إصدار المرحلة 9.24 (`v0.9.14-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.14-beta.1 (`Pre-release`)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `53245931652`، **168/168** اختبار Android/JVM + Rust + Security + Lint + APK، **610/610** مفتاح ترجمة)
+- **حالة Release (آخر إصدار منشور `v0.9.14-beta.1`):** ✅ منشور (Run `53246927011` — 12m59s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
+  - `Mystify-Android-0.9.14-beta.1-release.apk` (**موقَّعة رسمياً** — `80.85 MiB`)
+  - `Mystify-Android-0.9.14-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.42 MiB`)
+  - `Mystify-Android-0.9.13-beta.1-to-0.9.14-beta.1-release.delta` (`12.35 MiB` — **توفير 84.7%!**)
+  - `Mystify-Android-0.9.13-beta.1-to-0.9.14-beta.1-debug.delta` (`3.47 MiB` — **توفير 96.0%!**)
   - `update-manifest.json` (`2,638 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.24 — Released (`v0.9.14-beta.1` / `versionCode = 23`, Pre-release)
+- **الحالة:** ✅ منشورة ومُتحقق منها (Issue `#52` مغلقة) — **تشمل المرحلتين 9.22 و9.23 بالكامل**
+- **CI:** Run `53245931652` ✅ (`Rust Core & Stress Tests` 3m33s + `Security & Policy Gates` 22s + `Android NDK + Compose Build, Lint & Stress Test` 5m21s — **168/168** اختبار Android/JVM وضغط + Android Lint)
+- **Release:** Run `53246927011` ✅ (12m59s) — https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.14-beta.1
+- **Commits:** `18b7266`, `ab9eb88`
+- **ما تم إنجازه:**
+  - رفع الإصدار إلى `0.9.14-beta.1` (`versionCode = 23`) مع الحفاظ على قفل قناة **Beta (`Pre-release`)**.
+  - تحديث `WhatsNewDialog.kt` بـ 5 بطاقات ميزات وإصلاحات جديدة (`wn_0914_*`) عبر جميع اللغات الـ 12 (**610/610 مفتاح** متطابق بصفر BOM).
+  - تحديث حرّاس الإصدار في `Phase9_21Release0913Test.kt` وإضافة `Phase9_24Release0914Test.kt` (حرّاس قفل Beta و610 مفتاح وعدم تراجع للمرحلتين 9.22 و9.23).
+  - إصدار Dual-Artifact موقَّع بمفتاح Beta الدائم مع باتشات `.delta` محقَّقة بايت-بايت ضد `v0.9.13-beta.1`:
+    - `Mystify-Android-0.9.14-beta.1-release.apk` (`80.85 MiB`)
+    - `Mystify-Android-0.9.14-beta.1-debug.apk` (`87.42 MiB`)
+    - `Mystify-Android-0.9.13-beta.1-to-0.9.14-beta.1-release.delta` (`12.35 MiB` — **توفير 84.7%!**)
+    - `Mystify-Android-0.9.13-beta.1-to-0.9.14-beta.1-debug.delta` (`3.47 MiB` — **توفير 96.0%!**)
+    - `update-manifest.json` (`2,638 B`) + `SHA256SUMS.txt` (`553 B`)
 
 ---
 
