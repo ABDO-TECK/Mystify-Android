@@ -621,4 +621,14 @@
     <string name="p107_lyrics_provider_auto">자동</string>
     <string name="p107_lyric_inactive_opacity">비활성 줄 투명도: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">활성 줄 발광: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">끊김 없는 재생 화면 확장</string>
+    <string name="wn_0914_stage_motion_desc">위아래로 스와이프할 때 미니 플레이어에서 곧바로 부드럽게 확장되고 축소됩니다.</string>
+    <string name="wn_0914_droplet_title">실시간 하단 바 물방울 효과</string>
+    <string name="wn_0914_droplet_desc">드래그할 때 뒤 화면이 멈추지 않고 아이콘과 텍스트 위를 실시간으로 부드럽게 이동합니다.</string>
+    <string name="wn_0914_vinyl_queue_title">바이닐 커버 및 대기열 유지</string>
+    <string name="wn_0914_vinyl_queue_desc">회전하는 바이닐 스타일, 재생목록 변경 시 수동 대기열 유지, 더욱 부드러운 셔플 전환을 제공합니다.</string>
+    <string name="wn_0914_lyrics_title">가사 맞춤 설정 및 오프라인 발음</string>
+    <string name="wn_0914_lyrics_desc">자동 대체가 지원되는 가사 제공자 선택, 투명도 및 발광 조절, 힌디어 및 인도 문자 오프라인 발음을 지원합니다.</string>
+    <string name="wn_0914_stability_title">알림 복귀 및 오래된 바 정리</string>
+    <string name="wn_0914_stability_desc">알림을 눌러도 멈추거나 홈이 중복되지 않고, 오래된 재생 불가 미니 플레이어를 자동으로 정리합니다.</string>
 </resources>

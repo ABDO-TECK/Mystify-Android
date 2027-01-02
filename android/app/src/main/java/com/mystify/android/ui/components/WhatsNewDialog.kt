@@ -16,13 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.PauseCircle
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,29 +45,29 @@ data class WhatsNewItem(
 @Composable
 fun defaultWhatsNewHighlights(versionName: String): List<WhatsNewItem> = listOf(
     WhatsNewItem(
-        icon = Icons.Rounded.PauseCircle,
-        title = stringResource(R.string.wn_0913_focus_title),
-        description = stringResource(R.string.wn_0913_focus_desc),
-    ),
-    WhatsNewItem(
-        icon = Icons.Rounded.Visibility,
-        title = stringResource(R.string.wn_0913_glass_title),
-        description = stringResource(R.string.wn_0913_glass_desc),
-    ),
-    WhatsNewItem(
-        icon = Icons.Rounded.Link,
-        title = stringResource(R.string.wn_0913_upstream_title),
-        description = stringResource(R.string.wn_0913_upstream_desc),
-    ),
-    WhatsNewItem(
-        icon = Icons.Rounded.Speed,
-        title = stringResource(R.string.wn_0913_perf_title),
-        description = stringResource(R.string.wn_0913_perf_desc),
-    ),
-    WhatsNewItem(
         icon = Icons.Rounded.TouchApp,
-        title = stringResource(R.string.wn_0913_swipe_updater_title),
-        description = stringResource(R.string.wn_0913_swipe_updater_desc),
+        title = stringResource(R.string.wn_0914_stage_motion_title),
+        description = stringResource(R.string.wn_0914_stage_motion_desc),
+    ),
+    WhatsNewItem(
+        icon = Icons.Rounded.AutoAwesome,
+        title = stringResource(R.string.wn_0914_droplet_title),
+        description = stringResource(R.string.wn_0914_droplet_desc),
+    ),
+    WhatsNewItem(
+        icon = Icons.Rounded.Album,
+        title = stringResource(R.string.wn_0914_vinyl_queue_title),
+        description = stringResource(R.string.wn_0914_vinyl_queue_desc),
+    ),
+    WhatsNewItem(
+        icon = Icons.Rounded.MusicNote,
+        title = stringResource(R.string.wn_0914_lyrics_title),
+        description = stringResource(R.string.wn_0914_lyrics_desc),
+    ),
+    WhatsNewItem(
+        icon = Icons.Rounded.VerifiedUser,
+        title = stringResource(R.string.wn_0914_stability_title),
+        description = stringResource(R.string.wn_0914_stability_desc),
     ),
 )
 

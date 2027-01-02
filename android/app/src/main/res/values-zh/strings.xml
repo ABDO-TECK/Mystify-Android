@@ -621,4 +621,14 @@
     <string name="p107_lyrics_provider_auto">自动</string>
     <string name="p107_lyric_inactive_opacity">非当前行不透明度: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">当前行发光强度: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">播放页无缝展开</string>
+    <string name="wn_0914_stage_motion_desc">上下滑动时，播放页面现在会直接从迷你播放器平滑展开与收起，不再突然弹出。</string>
+    <string name="wn_0914_droplet_title">底栏实时水滴动画</string>
+    <string name="wn_0914_droplet_desc">拖动时水滴会实时滑过图标与文字上方，不再定格下方画面。</string>
+    <string name="wn_0914_vinyl_queue_title">黑胶封面与保留队列</string>
+    <string name="wn_0914_vinyl_queue_desc">新增旋转黑胶封面样式，切换歌单时可保留手动队列，随机播放过渡更流畅。</string>
+    <string name="wn_0914_lyrics_title">歌词定制与离线注音</string>
+    <string name="wn_0914_lyrics_desc">可选首选歌词来源并自动回退，自由调节非当前行透明度与发光强度，支持印地语及印度文字离线音译。</string>
+    <string name="wn_0914_stability_title">通知返回与旧迷你栏修复</string>
+    <string name="wn_0914_stability_desc">点击通知可稳定返回应用，不再卡顿或重复首页；长时间闲置后无法播放的旧迷你栏会自动清除。</string>
 </resources>

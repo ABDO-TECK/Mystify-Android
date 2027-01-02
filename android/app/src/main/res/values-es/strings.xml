@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">Auto</string>
     <string name="p107_lyric_inactive_opacity">Opacidad de líneas inactivas: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Brillo de línea activa: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Expansión continua de reproducción</string>
+    <string name="wn_0914_stage_motion_desc">Al deslizar arriba o abajo, la pantalla se expande y contrae con fluidez directamente desde el minirreproductor.</string>
+    <string name="wn_0914_droplet_title">Gota viva en la barra inferior</string>
+    <string name="wn_0914_droplet_desc">La gota ahora se desliza en vivo sobre iconos y etiquetas al arrastrar en lugar de congelar la imagen debajo.</string>
+    <string name="wn_0914_vinyl_queue_title">Portada vinilo y conservar cola</string>
+    <string name="wn_0914_vinyl_queue_desc">Disfruta del nuevo estilo de vinilo giratorio, mantén tu cola manual al cambiar de lista y transiciones más suaves en aleatorio.</string>
+    <string name="wn_0914_lyrics_title">Más control en letras y lectura</string>
+    <string name="wn_0914_lyrics_desc">Elige tu proveedor de letras preferido con respaldo automático, ajusta opacidad y brillo, y lee letras en hindi e idiomas índicos sin conexión.</string>
+    <string name="wn_0914_stability_title">Mejoras en notificaciones y retorno</string>
+    <string name="wn_0914_stability_desc">Tocar la notificación ahora reanuda la app sin congelarse ni duplicar el inicio, y limpia automáticamente el minirreproductor inactivo antiguo.</string>
 </resources>

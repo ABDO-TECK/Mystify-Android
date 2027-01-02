@@ -621,4 +621,14 @@
     <string name="p107_lyrics_provider_auto">Otomatik</string>
     <string name="p107_lyric_inactive_opacity">Etkin olmayan satır opaklığı: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Etkin satır parlaması: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Kesintisiz oynatıcı genişlemesi</string>
+    <string name="wn_0914_stage_motion_desc">Yukarı veya aşağı kaydırırken oynatma ekranı artık mini oynatıcıdan doğrudan akıcı şekilde açılıp kapanır.</string>
+    <string name="wn_0914_droplet_title">Alt çubukta canlı damla</string>
+    <string name="wn_0914_droplet_desc">Sürüklerken arka plan donmadan damla artık simgeler ve etiketler üzerinde canlı olarak kayar.</string>
+    <string name="wn_0914_vinyl_queue_title">Plak kapağı ve sırayı koruma</string>
+    <string name="wn_0914_vinyl_queue_desc">Dönen plak stili, liste değiştirirken eklenen şarkıları koruma ve karıştırmada daha akıcı geçişler.</string>
+    <string name="wn_0914_lyrics_title">Daha zengin söz ayarları</string>
+    <string name="wn_0914_lyrics_desc">Otomatik yedekli söz sağlayıcı seçin, opaklık ve parlamayı ayarlayın ve Hintçe ile diğer Hint alfabelerini çevrimdışı okuyun.</string>
+    <string name="wn_0914_stability_title">Bildirim ve dönüş iyileştirmeleri</string>
+    <string name="wn_0914_stability_desc">Bildirime dokunmak artık donma veya çift ana ekran olmadan temiz açılır; eski oynatılamayan mini oynatıcı otomatik temizlenir.</string>
 </resources>

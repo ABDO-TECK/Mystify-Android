@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">Auto</string>
     <string name="p107_lyric_inactive_opacity">Opacità righe inattive: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Bagliore riga attiva: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Espansione fluida del lettore</string>
+    <string name="wn_0914_stage_motion_desc">Scorrendo verso l\'alto o il basso, la schermata si espande e si chiude fluidamente direttamente dal mini-player.</string>
+    <string name="wn_0914_droplet_title">Goccia viva nella barra inferiore</string>
+    <string name="wn_0914_droplet_desc">La goccia ora scorre dal vivo sopra icone ed etichette durante il trascinamento invece di bloccare lo sfondo.</string>
+    <string name="wn_0914_vinyl_queue_title">Copertina vinile e coda salvata</string>
+    <string name="wn_0914_vinyl_queue_desc">Prova il nuovo stile vinile rotante, mantieni i brani in coda cambiando playlist e goditi passaggi più fluidi in modalità casuale.</string>
+    <string name="wn_0914_lyrics_title">Testi personalizzabili e offline</string>
+    <string name="wn_0914_lyrics_desc">Scegli il provider testi preferito con fallback automatico, regola opacità e bagliore e leggi testi hindi e indiani offline.</string>
+    <string name="wn_0914_stability_title">Notifiche e ripresa stabilizzate</string>
+    <string name="wn_0914_stability_desc">Toccare la notifica riapre l\'app senza blocchi né schermata Home duplicata, e i vecchi mini-player non riproducibili vengono rimossi automaticamente.</string>
 </resources>

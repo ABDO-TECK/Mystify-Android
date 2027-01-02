@@ -621,4 +621,14 @@
     <string name="p107_lyrics_provider_auto">自動</string>
     <string name="p107_lyric_inactive_opacity">非アクティブ行の不透明度: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">アクティブ行の発光: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">再生画面の滑らかな展開</string>
+    <string name="wn_0914_stage_motion_desc">上下スワイプでミニプレーヤーからそのまま滑らかに拡大・縮小するようになりました。</string>
+    <string name="wn_0914_droplet_title">下部バーの滑らかなドロップ</string>
+    <string name="wn_0914_droplet_desc">ドラッグ時に背後の表示が固まらず、アイコンや文字の上をリアルタイムに滑るように移動します。</string>
+    <string name="wn_0914_vinyl_queue_title">レコード表示とキュー保持</string>
+    <string name="wn_0914_vinyl_queue_desc">回転するレコード風カバー、プレイリスト切替時のキュー保持、シャッフル時の滑らかな切り替えに対応しました。</string>
+    <string name="wn_0914_lyrics_title">歌詞ソース選択とオフライン音訳</string>
+    <string name="wn_0914_lyrics_desc">自動切替付きの歌詞ソース選択、非アクティブ行の透明度・発光調整、ヒンディー語などインド系文字のオフライン音訳に対応しました。</string>
+    <string name="wn_0914_stability_title">通知復帰と古いミニバーの修正</string>
+    <string name="wn_0914_stability_desc">通知タップ時のフリーズやホーム重複を解消し、長時間放置後の再生不能なミニバーを自動でクリアします。</string>
 </resources>

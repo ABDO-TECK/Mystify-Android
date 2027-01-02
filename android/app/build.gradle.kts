@@ -12,8 +12,8 @@ android {
         applicationId = "com.mystify.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.9.13-beta.1"
+        versionCode = 23
+        versionName = "0.9.14-beta.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

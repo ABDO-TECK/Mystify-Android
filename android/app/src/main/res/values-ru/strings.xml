@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">Авто</string>
     <string name="p107_lyric_inactive_opacity">Прозрачность неактивных строк: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Свечение активной строки: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Плавное раскрытие плеера</string>
+    <string name="wn_0914_stage_motion_desc">При свайпе экран воспроизведения теперь плавно разворачивается и сворачивается прямо из мини-плеера.</string>
+    <string name="wn_0914_droplet_title">Живая капля в нижней панели</string>
+    <string name="wn_0914_droplet_desc">При перетаскивании капля теперь плавно скользит поверх иконок и подписей, не замораживая фон.</string>
+    <string name="wn_0914_vinyl_queue_title">Обложка-винил и очередь</string>
+    <string name="wn_0914_vinyl_queue_desc">Новый вращающийся винил, сохранение ручной очереди при смене плейлиста и плавные переходы вперемешку.</string>
+    <string name="wn_0914_lyrics_title">Настройки текстов и офлайн-чтение</string>
+    <string name="wn_0914_lyrics_desc">Выбор источника текстов с автозаменой, настройка прозрачности и свечения строк, а также офлайн-транслитерация хинди и индийских письменностей.</string>
+    <string name="wn_0914_stability_title">Уведомления и возврат без сбоев</string>
+    <string name="wn_0914_stability_desc">Нажатие на уведомление открывает приложение без зависаний и дублирования экрана, а старый неактивный мини-плеер очищается автоматически.</string>
 </resources>

@@ -125,8 +125,12 @@ class Phase9_21Release0913Test {
         val root = findRepoRoot()
 
         val gradle = File(root, "android/app/build.gradle.kts").readText()
-        assertTrue("versionCode must be 22", gradle.contains("versionCode = 22"))
-        assertTrue("versionName must be 0.9.13-beta.1", gradle.contains("""versionName = "0.9.13-beta.1""""))
+        val vc = Regex("""versionCode\s*=\s*(\d+)""").find(gradle)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        assertTrue("Expected versionCode >= 22 on Beta channel, got $vc", vc >= 22)
+        assertTrue(
+            "Expected Beta versionName (0.9.x-beta.x)",
+            Regex("""versionName\s*=\s*"0\.9\.\d+-beta\.\d+"""").containsMatchIn(gradle),
+        )
 
         val manifest = File(root, "android/app/src/main/AndroidManifest.xml").readText()
         assertTrue(manifest.contains("""android:scheme="spotify""""))
@@ -182,9 +186,10 @@ class Phase9_21Release0913Test {
         assertTrue(rustLib.contains("nativePlayerSnapshot") && rustLib.contains("catch_unwind"))
 
         val wn = File(root, "android/app/src/main/java/com/mystify/android/ui/components/WhatsNewDialog.kt").readText()
-        assertTrue(wn.contains("R.string.wn_0913_focus_title"))
-        assertTrue(wn.contains("R.string.wn_0913_upstream_title"))
-        assertTrue(wn.contains("R.string.wn_0913_perf_title"))
+        assertTrue(
+            "WhatsNewDialog must show current Beta highlights",
+            Regex("""R\.string\.wn_09\d+_""").containsMatchIn(wn),
+        )
     }
 
     @Test

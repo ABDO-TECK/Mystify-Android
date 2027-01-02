@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">Auto</string>
     <string name="p107_lyric_inactive_opacity">Opacité des lignes inactives : %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Lueur de la ligne active : %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Déploiement fluide du lecteur</string>
+    <string name="wn_0914_stage_motion_desc">En balayant vers le haut ou le bas, l\'écran s\'étend et se replie désormais directement depuis le mini-lecteur.</string>
+    <string name="wn_0914_droplet_title">Goutte vivante dans la barre</string>
+    <string name="wn_0914_droplet_desc">La goutte glisse maintenant en direct au-dessus des icônes et libellés au lieu de figer l\'arrière-plan.</string>
+    <string name="wn_0914_vinyl_queue_title">Pochette vinyle et file conservée</string>
+    <string name="wn_0914_vinyl_queue_desc">Profitez d\'un style vinyle tournant, gardez vos titres ajoutés manuellement en changeant de playlist et profitez de transitions aléatoires plus douces.</string>
+    <string name="wn_0914_lyrics_title">Paroles enrichies et hors ligne</string>
+    <string name="wn_0914_lyrics_desc">Choisissez votre source de paroles avec secours automatique, réglez l\'opacité et la lueur, et lisez les paroles hindi et indiennes hors ligne.</string>
+    <string name="wn_0914_stability_title">Notifications et reprise fiabilisées</string>
+    <string name="wn_0914_stability_desc">Appuyer sur la notification rouvre l\'application sans blocage ni écran d\'accueil dupliqué, et les anciens mini-lecteurs inactifs sont effacés automatiquement.</string>
 </resources>

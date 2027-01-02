@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">Auto</string>
     <string name="p107_lyric_inactive_opacity">Opacidade das linhas inativas: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Brilho da linha ativa: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Expansão contínua do player</string>
+    <string name="wn_0914_stage_motion_desc">Ao deslizar para cima ou para baixo, a tela se expande e recolhe suavemente direto do mini player.</string>
+    <string name="wn_0914_droplet_title">Gota viva na barra inferior</string>
+    <string name="wn_0914_droplet_desc">A gota agora desliza ao vivo sobre ícones e rótulos ao arrastar em vez de congelar o fundo.</string>
+    <string name="wn_0914_vinyl_queue_title">Capa de vinil e manter fila</string>
+    <string name="wn_0914_vinyl_queue_desc">Aproveite o novo estilo vinil giratório, mantenha músicas na fila ao trocar playlists e transições mais suaves no aleatório.</string>
+    <string name="wn_0914_lyrics_title">Mais opções de letras offline</string>
+    <string name="wn_0914_lyrics_desc">Escolha seu provedor de letras preferido com alternativa automática, ajuste opacidade e brilho e leia letras em hindi e idiomas índicos offline.</string>
+    <string name="wn_0914_stability_title">Correções de notificação e retorno</string>
+    <string name="wn_0914_stability_desc">Tocar na notificação agora reabre o app sem travar nem duplicar o início, e mini players antigos inativos são limpos automaticamente.</string>
 </resources>

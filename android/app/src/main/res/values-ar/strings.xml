@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">تلقائي</string>
     <string name="p107_lyric_inactive_opacity">شفافية الأسطر غير النشطة: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">توهّج السطر النشط: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">تمدّد متواصل لصفحة الأغنية</string>
+    <string name="wn_0914_stage_motion_desc">أصبحت صفحة الأغنية تتمدّد وتنكمش بسلاسة مباشرةً من الشريط المصغّر بدلاً من الظهور المفاجئ.</string>
+    <string name="wn_0914_droplet_title">قطرة ماء حيّة في الشريط السفلي</string>
+    <string name="wn_0914_droplet_desc">تنزلق القطرة الآن حيّاً فوق الأيقونات والنصوص أثناء السحب بدلاً من تجمّد الصورة أسفلها.</string>
+    <string name="wn_0914_vinyl_queue_title">غلاف الفينيل وإبقاء الانتظار</string>
+    <string name="wn_0914_vinyl_queue_desc">جرّب تصميم القرص الدوّار الجديد، مع خيار الاحتفاظ بقائمة الانتظار عند تبديل القوائم وانتقالات أنعم مع العشوائي.</string>
+    <string name="wn_0914_lyrics_title">تحكّم أوسع بالكلمات ونطق هندي</string>
+    <string name="wn_0914_lyrics_desc">اختر مصدر الكلمات المفضّل مع بديل تلقائي، واضبط شفافية الأسطر وتوهّج السطر النشط، مع نطق لاتيني أوفلاين للغات الهندية.</string>
+    <string name="wn_0914_stability_title">إصلاح الإشعارات والشريط القديم</string>
+    <string name="wn_0914_stability_desc">الضغط على الإشعار يفتح التطبيق بأمان دون تجمّد أو تكرار الشاشة، ويُنظَّف الشريط المصغّر القديم غير القابل للتشغيل تلقائياً.</string>
 </resources>

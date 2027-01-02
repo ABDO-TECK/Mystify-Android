@@ -619,4 +619,14 @@
     <string name="p107_lyrics_provider_auto">Auto</string>
     <string name="p107_lyric_inactive_opacity">Deckkraft inaktiver Zeilen: %1$d%%</string>
     <string name="p107_lyric_glow_intensity">Leuchten aktiver Zeilen: %1$d%%</string>
+    <string name="wn_0914_stage_motion_title">Nahtloses Öffnen der Wiedergabe</string>
+    <string name="wn_0914_stage_motion_desc">Beim Wischen wächst und schrumpft der Wiedergabebildschirm jetzt fließend direkt aus dem Mini-Player.</string>
+    <string name="wn_0914_droplet_title">Lebendiger Tropfen in der Leiste</string>
+    <string name="wn_0914_droplet_desc">Der Tropfen gleitet beim Ziehen nun live über Symbole und Beschriftungen statt einzufrieren.</string>
+    <string name="wn_0914_vinyl_queue_title">Vinyl-Cover &amp; Warteschlange behalten</string>
+    <string name="wn_0914_vinyl_queue_desc">Entdecke das neue drehende Vinyl-Design, behalte manuell hinzugefügte Titel beim Playlist-Wechsel und genieße sanftere Zufallsübergänge.</string>
+    <string name="wn_0914_lyrics_title">Mehr Songtext-Optionen &amp; Lesehilfen</string>
+    <string name="wn_0914_lyrics_desc">Wähle deinen bevorzugten Songtext-Anbieter mit Fallback, passe Deckkraft und Leuchten an und lies Hindi- und indische Texte offline.</string>
+    <string name="wn_0914_stability_title">Benachrichtigungs- &amp; Rückkehr-Korrekturen</string>
+    <string name="wn_0914_stability_desc">Das Tippen auf die Benachrichtigung öffnet die App jetzt sauber ohne Einfrieren oder doppelten Startbildschirm; veraltete Mini-Player werden automatisch entfernt.</string>
 </resources>
