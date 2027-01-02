@@ -5,7 +5,7 @@
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.21 (`v0.9.13-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.13-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` 2m9s + `Security & Policy Gates` 27s + `Android NDK + Compose Build, Lint & Stress Test` 4m40s — Run `53113843027`، **157/157** اختبار Android/JVM + Lint + APK)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `53235173866`، **161/161** اختبار Android/JVM + Lint + APK) — المرحلة 9.22 جاهزة على `main` (غير منشورة كـ Release بعد)
 - **حالة Release (آخر إصدار منشور `v0.9.13-beta.1`):** ✅ منشور (Run `53114646450` — 16m9s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
   - `Mystify-Android-0.9.13-beta.1-release.apk` (**موقَّعة رسمياً** — `80.78 MiB`)
   - `Mystify-Android-0.9.13-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.33 MiB`)
@@ -13,6 +13,24 @@
   - `Mystify-Android-0.9.12-beta.1-to-0.9.13-beta.1-debug.delta` (`3.14 MiB` — **توفير 96.4%!**)
   - `update-manifest.json` (`2,638 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.22 — Staged on `main` (Unpublished — `v0.9.13-beta.1` / `versionCode = 22`)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` ومثبَّتة للمعاينة على المحاكي (Issue `#50` مغلقة) — **لم يُرفع رقم الإصدار أو يُنشر Release جديد** (`versionCode = 22` و`versionName = "0.9.13-beta.1"` محفوظان كما هما)
+- **CI:** Run `53235173866` ✅ (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — **161/161** اختبار Android/JVM + Android Lint + حزمة `Mystify-Android-debug` الموقَّعة)
+- **Commits:** `bea7132`, `17fae35`
+- **ما تم إنجازه:**
+  - **إصلاح تجمّد التطبيق وتكرار/تلف صفحة Home عند الضغط على الإشعار:**
+    - تحويل `MainActivity` في `AndroidManifest.xml` من `singleTop` إلى `singleTask`.
+    - إضافة `MainActivityLaunchPolicy.buildResumeAppIntent` (`FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_SINGLE_TOP | FLAG_ACTIVITY_REORDER_TO_FRONT | FLAG_ACTIVITY_CLEAR_TOP`) وتوحيد فتح التطبيق من الإشعار والودجت وبلاطة الإعدادات السريعة.
+    - تحصين `LiquidBackdrop.kt` بإضافة `canDrawGlassBackdropContent`، و`runCatching` حول `state.layer.record`، ووضع `clip = true` قبل الإرجاع المبكر، وقصّ `drawLayer(backdrop.layer)` داخل `clipRect(0f, 0f, size.width, size.height)`.
+    - إبطال طبقات `GraphicsLayer` عند `ON_STOP`/`ON_RESUME`/`onNewIntent`، ربط `liquidBackdropSource` بـ `isWindowResumed`، استبدال `contentLayerOffset` بـ `OffsetWindowRef`، ونقل `pluginStore.load()` إلى `Dispatchers.IO`.
+  - **إصلاح شريط الأغنية القديم غير القابل للتشغيل (MiniPlayerBar):**
+    - إضافة `PlaybackRestorePolicy` (صلاحية `MAX_RESTORE_AGE_MS = 2h`، التحقق من قابلية التشغيل أوفلاين، وشرط تهيئة المحرك `shouldHydrateNativePlayerBeforeCommand`) و`PlaybackStateStore.loadFresh()`.
+    - منع `onStop()` من تجديد وقت لقطة غير مشغَّلة (`hasLiveEngineSnapshot`)، ومصالحة الشريط مع المحرك الحي وحالة الأوفلاين عند الفتح والعودة من الإشعار.
+    - تهيئة المحرك تلقائياً عند الضغط على Play/Next/Previous/Seek لشريط مستعاد، أو مسح الشريط الميت وتنبيه المستخدم إذا فشل الاسترجاع.
+  - **الاختبارات والتحقق العملي:** تحديث `Phase9_17StabilityAutoOfflineTest.kt` و`Phase9_12Release097Test.kt` وإضافة `Phase9_22NotificationAndRestoreTest.kt` (يشمل اختبارات ضغط `10,000` تكرار). تم التحقق على محاكي `emulator-5554` (إرسال أمر العودة 3 مرات أظهر بقاء نسخة `ActivityRecord` واحدة فقط مع صفر تحذيرات أو أعطال في `logcat`).
 
 ---
 
