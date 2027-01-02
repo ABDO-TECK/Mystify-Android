@@ -143,7 +143,7 @@ class Phase9_12Release097Test {
         assertTrue(main.contains("\"midnight\""))
         assertTrue(main.contains("0.40f"))
         assertTrue(main.contains("GlassQuality.REDUCED.id"))
-        assertTrue(main.contains("enabled = anyModalOpen && useHardwareGlass"))
+        assertTrue(main.contains("enabled = isWindowResumed && anyModalOpen && useHardwareGlass"))
         assertTrue(main.contains("if (!track.playable)"))
         assertFalse("Must not double-blur rootSceneBackdrop", main.contains("modalBlur ="))
 
