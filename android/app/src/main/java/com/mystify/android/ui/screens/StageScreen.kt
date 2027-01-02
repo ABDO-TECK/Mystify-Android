@@ -286,6 +286,84 @@ fun computeStageDropletMorph(
 }
 
 /**
+ * Exact container bounds and optical values for continuous expansion/collapse between
+ * [MiniPlayerBar] (at `progress = 0f`) and full-screen [StageScreen] (at `progress = 1f`).
+ * Never pops in from thin air — the solid/glass container literally stretches from `MiniPlayerBar`.
+ */
+data class StageContainerMorph(
+    val leftPx: Float,
+    val topPx: Float,
+    val widthPx: Float,
+    val heightPx: Float,
+    val cornerRadiusDp: Float,
+    val contentOffsetYPx: Float,
+    val contentScale: Float,
+    val surfaceAlpha: Float,
+    val stageContentAlpha: Float,
+    val miniPlayerAlpha: Float,
+    val scrimAlpha: Float,
+    val glassRimAlpha: Float,
+    val glassVeilAlpha: Float,
+)
+
+fun computeStageContainerExpandMorph(
+    progress: Float,
+    rootWidthPx: Float,
+    rootHeightPx: Float,
+    miniLeftPx: Float,
+    miniTopPx: Float,
+    miniWidthPx: Float,
+    miniHeightPx: Float,
+): StageContainerMorph {
+    val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val rw = if (rootWidthPx.isFinite()) rootWidthPx.coerceAtLeast(1f) else 1f
+    val rh = if (rootHeightPx.isFinite()) rootHeightPx.coerceAtLeast(1f) else 1f
+    val mw = if (miniWidthPx.isFinite() && miniWidthPx > 1f) miniWidthPx else (rw * 0.92f).coerceAtLeast(1f)
+    val mh = if (miniHeightPx.isFinite() && miniHeightPx > 1f) miniHeightPx else (rh * 0.085f).coerceAtLeast(1f)
+    val ml = if (miniLeftPx.isFinite()) miniLeftPx else (rw - mw) * 0.5f
+    val mt = if (miniTopPx.isFinite()) miniTopPx else (rh - mh - rh * 0.10f).coerceAtLeast(0f)
+
+    val smooth = p * p * (3f - 2f * p)
+    val t = (0.72f * p + 0.28f * smooth).coerceIn(0f, 1f)
+    val pinch = sin(PI * p.toDouble()).toFloat().coerceIn(0f, 1f)
+
+    val left = if (p >= 0.999f) 0f else ml * (1f - t)
+    val top = if (p >= 0.999f) 0f else mt * (1f - t)
+    val width = if (p >= 0.999f) rw else (mw + (rw - mw) * t).coerceIn(1f, rw)
+    val height = if (p >= 0.999f) rh else (mh + (rh - mh) * t).coerceIn(1f, rh)
+
+    val corner = if (p >= 0.99f) 0f else (24f * (1f - t)).coerceIn(0f, 24f)
+    val contentOffsetY = if (p >= 0.999f) 0f else (top * 0.42f)
+    val contentScale = if (p >= 0.999f) 1f else (0.92f + 0.08f * t).coerceIn(0.92f, 1f)
+    val surfaceAlpha = if (p <= 0.001f) 0f else 1f
+    val stageContentAlpha = when {
+        p <= 0.06f -> 0f
+        p >= 0.30f -> 1f
+        else -> ((p - 0.06f) / 0.24f).coerceIn(0f, 1f)
+    }
+    val miniAlpha = (1f - (p / 0.18f)).coerceIn(0f, 1f)
+    val scrim = (smooth * 0.48f).coerceIn(0f, 0.48f)
+    val rim = if (p <= 0.005f || p >= 0.995f) 0f else (pinch * 0.72f + (1f - p) * 0.32f).coerceIn(0f, 0.85f)
+    val veil = if (p <= 0.005f || p >= 0.995f) 0f else (pinch * 0.20f).coerceIn(0f, 0.22f)
+
+    return StageContainerMorph(
+        leftPx = left,
+        topPx = top,
+        widthPx = width,
+        heightPx = height,
+        cornerRadiusDp = corner,
+        contentOffsetYPx = contentOffsetY,
+        contentScale = contentScale,
+        surfaceAlpha = surfaceAlpha,
+        stageContentAlpha = stageContentAlpha,
+        miniPlayerAlpha = miniAlpha,
+        scrimAlpha = scrim,
+        glassRimAlpha = rim,
+        glassVeilAlpha = veil,
+    )
+}
+
+/**
  * Computes smooth Liquid Glass opacity for Stage during drag/slide transitions:
  * blooms gracefully out of MiniPlayerBar on pull-up (`0..0.14`) and glides softly translucent
  * (`0.93..1.0`) across Home when dragged down or up.
@@ -642,6 +720,9 @@ fun StageScreen(
     onSetSleepTimer: (SleepTimerMode) -> Unit,
     onToggleCanvas: () -> Unit = {},
     hideLyricsToolbar: Boolean = false,
+    lyricsProviderId: String = "auto",
+    lyricInactiveOpacity: Float = 0.55f,
+    lyricGlowIntensity: Float = 0.75f,
     onExportTrack: () -> Unit = {},
     extractedCoverPalette: ExtractedCoverPalette? = null,
     isTransitioning: Boolean = false,
@@ -740,7 +821,7 @@ fun StageScreen(
         }
     }
 
-    LaunchedEffect(trackUri) {
+    LaunchedEffect(trackUri, lyricsProviderId) {
         if (trackUri.isEmpty()) {
             lyrics = null
             return@LaunchedEffect
@@ -1279,6 +1360,8 @@ fun StageScreen(
                             onRetry = { fetchLyrics(trackUri, allowCache = false) },
                             modifier = Modifier.weight(1f),
                             hideToolbar = hideLyricsToolbar,
+                            inactiveLineOpacity = lyricInactiveOpacity,
+                            activeGlowIntensity = lyricGlowIntensity,
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1507,18 +1590,37 @@ fun StageScreen(
                             shrinkVertically(animationSpec = tween(260)),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val isVinyl = coverShapeStyle == CoverShapeStyle.VINYL
                             val coverCorner = if (isGlass) 22.dp else 10.dp
                             val coverShape = when {
-                                coverShapeStyle == CoverShapeStyle.CIRCLE -> CircleShape
+                                coverShapeStyle == CoverShapeStyle.CIRCLE || isVinyl -> CircleShape
                                 coverShapeStyle == CoverShapeStyle.SQUARE -> RoundedCornerShape(0.dp)
                                 isGlass -> SquircleShape(coverCorner)
                                 else -> RoundedCornerShape(coverCorner)
+                            }
+                            var vinylAngleDeg by remember(trackUri) { mutableFloatStateOf(0f) }
+                            LaunchedEffect(isVinyl, snapshot.playing, reduceMotion, isTransitioning, trackUri) {
+                                if (!isVinyl || !snapshot.playing || reduceMotion || isTransitioning) return@LaunchedEffect
+                                var lastNanos = 0L
+                                while (isActive) {
+                                    androidx.compose.runtime.withFrameNanos { nanos ->
+                                        if (lastNanos != 0L) {
+                                            val dtMs = ((nanos - lastNanos) / 1_000_000f).coerceIn(0f, 100f)
+                                            // 33 1/3 RPM = 200 deg/sec = 0.2 deg/ms (upstream v0.10.4 picture-disc).
+                                            vinylAngleDeg = (vinylAngleDeg + dtMs * 0.2f) % 360f
+                                        }
+                                        lastNanos = nanos
+                                    }
+                                }
                             }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(0.84f)
                                     .aspectRatio(1f)
                                     .scale(artworkScale)
+                                    .graphicsLayer {
+                                        if (isVinyl) rotationZ = vinylAngleDeg
+                                    }
                                     .shadow(24.dp, coverShape, ambientColor = Color.Black.copy(alpha = 0.5f))
                                     .clip(coverShape)
                                     .background(colors.raised)
@@ -1541,6 +1643,33 @@ fun StageScreen(
                                         contentDescription = null,
                                         modifier = Modifier.size(96.dp),
                                     )
+                                }
+                                if (isVinyl) {
+                                    // Subtle concentric vinyl grooves & spindle ring matching upstream picture-disc.
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .border(2.dp, Color.Black.copy(alpha = 0.42f), CircleShape)
+                                            .padding(14.dp)
+                                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                            .padding(14.dp)
+                                            .border(1.dp, Color.Black.copy(alpha = 0.26f), CircleShape),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.bgBottom.copy(alpha = 0.90f))
+                                            .border(1.5.dp, Color.White.copy(alpha = 0.30f), CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.85f)),
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(26.dp))

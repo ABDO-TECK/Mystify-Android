@@ -612,4 +612,11 @@
     <string name="wn_0913_perf_desc">Weniger Speicherverbrauch für Cover, schnelleres Scrollen, leichterer Visualizer und weniger Hintergrundlast.</string>
     <string name="wn_0913_swipe_updater_title">Sofortiges Hochwischen &amp; schnellere Updates</string>
     <string name="wn_0913_swipe_updater_desc">Schnelles Hochwischen öffnet den Player sofort ohne Zurückfedern und Update-Hinweise erscheinen direkt beim Start.</string>
+    <string name="p107_cover_vinyl">Vinyl</string>
+    <string name="p107_keep_queue_title">Warteschlange beim Wechsel behalten</string>
+    <string name="p107_keep_queue_desc">Manuell eingereihte Titel beim Playlist-Wechsel behalten</string>
+    <string name="p107_lyrics_provider_title">Bevorzugter Songtext-Anbieter</string>
+    <string name="p107_lyrics_provider_auto">Auto</string>
+    <string name="p107_lyric_inactive_opacity">Deckkraft inaktiver Zeilen: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Leuchten aktiver Zeilen: %1$d%%</string>
 </resources>

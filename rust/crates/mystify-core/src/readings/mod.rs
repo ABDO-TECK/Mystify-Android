@@ -1,5 +1,6 @@
 //! How lyrics are read: kana over Japanese kanji, and Latin letters for Japanese, Korean and
 //! Chinese. All of it is worked out here, the lyrics are sent nowhere.
+mod indic;
 mod japanese;
 mod latin;
 
@@ -30,7 +31,7 @@ fn hangul(c: char) -> bool {
 pub fn wanted<'a>(lines: impl Iterator<Item = &'a str> + Clone) -> (bool, bool) {
     let any = |of: fn(char) -> bool| lines.clone().any(|l| l.contains(of));
     let (kanji, kana) = (any(kanji), any(kana));
-    (kanji && kana, kanji || kana || any(hangul))
+    (kanji && kana, kanji || kana || any(hangul) || any(indic::is_indic_char))
 }
 /// Reads every line. This takes a moment, so it belongs on a thread of its own.
 pub fn read(lines: &[String]) -> Vec<LineReading> {
@@ -45,6 +46,8 @@ pub fn read(lines: &[String]) -> Vec<LineReading> {
             LineReading { ruby: japanese::furigana(l, &tokens), roman: japanese::romaji(l, &tokens) }
         } else if let (Some(p), true) = (&pinyin, l.contains(kanji)) {
             LineReading { roman: p.read(l), ..Default::default() }
+        } else if l.contains(indic::is_indic_char) {
+            LineReading { roman: indic::romanize(l), ..Default::default() }
         } else {
             LineReading::default()
         }

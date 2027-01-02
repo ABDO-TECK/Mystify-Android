@@ -505,7 +505,8 @@ impl Engine {
             self.publish();
         }
         if let Some(player) = self.player.take() {
-            player.fade_out(Duration::from_millis(190));
+            // Upstream v0.10.7 (#247): crisp ~25ms fade-out avoids laggy overlap on direct track switches.
+            player.fade_out(Duration::from_millis(25));
         }
         self.end_blend();
     }
@@ -991,7 +992,7 @@ impl Engine {
                         return;
                     }
                     Err(audio) => {
-                        existing.fade_out(Duration::from_millis(190));
+                        existing.fade_out(Duration::from_millis(25));
                         drop(existing);
                         self.end_blend();
                         audio

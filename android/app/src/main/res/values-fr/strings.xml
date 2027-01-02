@@ -612,4 +612,11 @@
     <string name="wn_0913_perf_desc">Mémoire réduite pour les pochettes, défilement plus rapide, visualiseur allégé et moins d’activité en arrière-plan.</string>
     <string name="wn_0913_swipe_updater_title">Balayage rapide &amp; alertes de mise à jour instantanées</string>
     <string name="wn_0913_swipe_updater_desc">Le balayage rapide vers le haut ouvre le lecteur sans rebond et les mises à jour s’affichent immédiatement au lancement.</string>
+    <string name="p107_cover_vinyl">Vinyle</string>
+    <string name="p107_keep_queue_title">Conserver la file lors du changement</string>
+    <string name="p107_keep_queue_desc">Garde les titres ajoutés manuellement en changeant de playlist</string>
+    <string name="p107_lyrics_provider_title">Fournisseur de paroles préféré</string>
+    <string name="p107_lyrics_provider_auto">Auto</string>
+    <string name="p107_lyric_inactive_opacity">Opacité des lignes inactives : %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Lueur de la ligne active : %1$d%%</string>
 </resources>

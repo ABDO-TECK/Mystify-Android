@@ -454,6 +454,7 @@ pub struct RemotePlaybackSnapshot {
     pub is_buffering: bool,
     pub position_as_of_timestamp_ms: u64,
     pub timestamp_ms: u64,
+    pub clock_offset_ms: i64,
     pub playback_speed: f64,
     pub duration_ms: u64,
     pub shuffle: bool,
@@ -482,6 +483,7 @@ impl Default for RemotePlaybackSnapshot {
             is_buffering: false,
             position_as_of_timestamp_ms: 0,
             timestamp_ms: 0,
+            clock_offset_ms: 0,
             playback_speed: 1.0,
             duration_ms: 0,
             shuffle: false,
@@ -501,7 +503,12 @@ impl RemotePlaybackSnapshot {
             };
         }
         let speed = if self.playback_speed > 0.0 { self.playback_speed } else { 1.0 };
-        let elapsed = now_epoch_ms.saturating_sub(self.timestamp_ms).min(600_000);
+        let server_now_ms = if self.clock_offset_ms >= 0 {
+            now_epoch_ms.saturating_sub(self.clock_offset_ms as u64)
+        } else {
+            now_epoch_ms.saturating_add(self.clock_offset_ms.unsigned_abs())
+        };
+        let elapsed = server_now_ms.saturating_sub(self.timestamp_ms).min(600_000);
         let pos = self
             .position_as_of_timestamp_ms
             .saturating_add((elapsed as f64 * speed) as u64);
@@ -620,6 +627,12 @@ pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<Remo
     } else {
         now_ms()
     };
+    let clock_offset_ms = if cluster.changed_timestamp_ms > 0 {
+        let diff = now_ms() as i64 - cluster.changed_timestamp_ms;
+        if diff.abs() <= 15_000 { diff } else { 0 }
+    } else {
+        0
+    };
     let context_label = ps
         .context_metadata
         .get("context_description")
@@ -666,6 +679,7 @@ pub fn extract_remote_playback(cluster: &Cluster, local_id: &str) -> Option<Remo
         is_buffering: ps.is_buffering,
         position_as_of_timestamp_ms,
         timestamp_ms,
+        clock_offset_ms,
         playback_speed: if ps.playback_speed > 0.0 { ps.playback_speed } else { 1.0 },
         duration_ms,
         shuffle: ps.options.shuffling_context,
@@ -1804,6 +1818,13 @@ mod tests {
         let mut paused_rp = rp.clone();
         paused_rp.is_paused = true;
         assert_eq!(paused_rp.interpolated_position_ms(150_000), 30_000);
+
+        // Upstream v0.10.5 (#240): clock offset compensation + buffering freeze
+        let mut offset_rp = rp.clone();
+        offset_rp.clock_offset_ms = 5_000;
+        assert_eq!(offset_rp.interpolated_position_ms(115_000), 40_000);
+        offset_rp.is_buffering = true;
+        assert_eq!(offset_rp.interpolated_position_ms(140_000), 30_000);
     }
 
     #[test]

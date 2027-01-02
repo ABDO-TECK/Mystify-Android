@@ -612,4 +612,11 @@
     <string name="wn_0913_perf_desc">Меньше памяти на обложки, более быстрая прокрутка, облегчённый визуализатор и сниженная нагрузка в фоне.</string>
     <string name="wn_0913_swipe_updater_title">Быстрый свайп вверх и мгновенные обновления</string>
     <string name="wn_0913_swipe_updater_desc">Быстрый свайп вверх уверенно открывает экран трека без отката, а уведомление об обновлении появляется сразу при запуске.</string>
+    <string name="p107_cover_vinyl">Винил</string>
+    <string name="p107_keep_queue_title">Сохранять очередь при смене плейлиста</string>
+    <string name="p107_keep_queue_desc">Оставляет добавленные вручную треки при переключении плейлистов</string>
+    <string name="p107_lyrics_provider_title">Предпочитаемый источник текстов</string>
+    <string name="p107_lyrics_provider_auto">Авто</string>
+    <string name="p107_lyric_inactive_opacity">Прозрачность неактивных строк: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Свечение активной строки: %1$d%%</string>
 </resources>

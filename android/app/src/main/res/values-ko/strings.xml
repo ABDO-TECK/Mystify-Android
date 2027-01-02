@@ -614,4 +614,11 @@
     <string name="wn_0913_perf_desc">커버 이미지 메모리 사용 감소, 더 빠른 스크롤, 가벼워진 비주얼라이저, 백그라운드 부담 축소.</string>
     <string name="wn_0913_swipe_updater_title">빠른 위로 스와이프 및 즉시 업데이트 알림</string>
     <string name="wn_0913_swipe_updater_desc">빠르게 위로 스와이프해도 튕기지 않고 재생 화면이 열리며 업데이트 알림이 실행 직후 표시됩니다.</string>
+    <string name="p107_cover_vinyl">바이닐</string>
+    <string name="p107_keep_queue_title">재생목록 변경 시 대기열 유지</string>
+    <string name="p107_keep_queue_desc">재생목록을 바꿔도 수동으로 추가한 곡을 유지합니다</string>
+    <string name="p107_lyrics_provider_title">선호 가사 제공자</string>
+    <string name="p107_lyrics_provider_auto">자동</string>
+    <string name="p107_lyric_inactive_opacity">비활성 줄 투명도: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">활성 줄 발광: %1$d%%</string>
 </resources>

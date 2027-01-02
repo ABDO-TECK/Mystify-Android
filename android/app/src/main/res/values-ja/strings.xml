@@ -614,4 +614,11 @@
     <string name="wn_0913_perf_desc">ジャケット画像のメモリ削減、スクロール高速化、ビジュアライザーの軽量化、バックグラウンド負荷の軽減を行いました。</string>
     <string name="wn_0913_swipe_updater_title">素早い上スワイプと更新通知の高速表示</string>
     <string name="wn_0913_swipe_updater_desc">素早い上スワイプでも戻らず確実に再生画面が開き、更新のお知らせも起動直後に表示されます。</string>
+    <string name="p107_cover_vinyl">レコード</string>
+    <string name="p107_keep_queue_title">プレイリスト変更時もキューを保持</string>
+    <string name="p107_keep_queue_desc">手動で追加した曲をプレイリスト切替後も残します</string>
+    <string name="p107_lyrics_provider_title">優先歌詞プロバイダー</string>
+    <string name="p107_lyrics_provider_auto">自動</string>
+    <string name="p107_lyric_inactive_opacity">非アクティブ行の不透明度: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">アクティブ行の発光: %1$d%%</string>
 </resources>

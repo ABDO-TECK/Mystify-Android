@@ -89,6 +89,25 @@ fun canDrawGlassBackdropContent(
 ): Boolean = backdropReady && width > 1 && height > 1 && hasEffect
 
 /**
+ * Pure translation resolver for drawing a captured backdrop aligned beneath a glass lens.
+ * When [localOriginOffset] is supplied (e.g., GPU-translated bottom-bar water droplet),
+ * returns `-localOriginOffset` directly so dragging stays locked to live pixels at 120 FPS.
+ */
+fun computeBackdropDrawTranslation(
+    backdropRootOffset: Offset,
+    liveWindowPos: Offset,
+    extraOffsetY: Float,
+    localOriginOffset: Offset? = null,
+): Offset = if (localOriginOffset != null) {
+    Offset(-localOriginOffset.x, -localOriginOffset.y)
+} else {
+    Offset(
+        backdropRootOffset.x - liveWindowPos.x,
+        backdropRootOffset.y - (liveWindowPos.y + extraOffsetY),
+    )
+}
+
+/**
  * Shared backdrop capture holder enabling glass surfaces to refract the REAL rendered pixels
  * behind them, matching `vendor/rust-glass/src/gpu/glass.wgsl`.
  */
@@ -724,6 +743,7 @@ fun RealLiquidGlassBackdropLayer(
     isAnimating: Boolean = false,
     overlayFrosted: Boolean = false,
     staticBackdropOffset: Boolean = false,
+    localOriginOffset: (() -> Offset)? = null,
 ) {
     val backdrop = explicitBackdrop ?: resolveActiveLiquidBackdrop() ?: return
     val quality = LocalGlassQuality.current
@@ -876,10 +896,14 @@ fun RealLiquidGlassBackdropLayer(
                             ?: Offset(localOffsetRef.x, localOffsetRef.y)
                     }
                     val dragY = if (freezePos) 0f else extraOffsetY()
-                    val dx = backdrop.rootOffset.x - livePos.x
-                    val dy = backdrop.rootOffset.y - (livePos.y + dragY)
+                    val delta = computeBackdropDrawTranslation(
+                        backdropRootOffset = backdrop.rootOffset,
+                        liveWindowPos = livePos,
+                        extraOffsetY = dragY,
+                        localOriginOffset = localOriginOffset?.invoke(),
+                    )
                     clipRect(0f, 0f, size.width, size.height) {
-                        translate(left = dx, top = dy) {
+                        translate(left = delta.x, top = delta.y) {
                             drawLayer(backdrop.layer)
                         }
                     }

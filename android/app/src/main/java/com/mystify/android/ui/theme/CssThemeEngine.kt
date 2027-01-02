@@ -35,6 +35,8 @@ data class CssThemeOverrides(
     val panelBorder: Color? = null,
     val panelRadiusDp: Float? = null,
     val glassOpacity: Float? = null,
+    val lyricInactiveOpacity: Float? = null,
+    val lyricGlowOpacity: Float? = null,
     val rawVars: Map<String, String> = emptyMap(),
 )
 
@@ -310,6 +312,14 @@ fun parseCssTheme(css: String): CssThemeOverrides {
         ?.trim()
         ?.toFloatOrNull()
         ?.coerceIn(0.2f, 1.5f)
+    val lyricInactiveOpacity = vars["--lyric-inactive-opacity"]
+        ?.trim()
+        ?.toFloatOrNull()
+        ?.coerceIn(0.25f, 0.85f)
+    val lyricGlowOpacity = vars["--lyric-glow-opacity"]
+        ?.trim()
+        ?.toFloatOrNull()
+        ?.coerceIn(0f, 1f)
 
     return CssThemeOverrides(
         skin = skin,
@@ -324,6 +334,8 @@ fun parseCssTheme(css: String): CssThemeOverrides {
         panelBorder = vars["--panel-border"]?.let(::parseCssColor),
         panelRadiusDp = radius,
         glassOpacity = opacity,
+        lyricInactiveOpacity = lyricInactiveOpacity,
+        lyricGlowOpacity = lyricGlowOpacity,
         rawVars = vars,
     )
 }

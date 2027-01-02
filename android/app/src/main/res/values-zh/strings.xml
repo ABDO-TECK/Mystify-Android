@@ -614,4 +614,11 @@
     <string name="wn_0913_perf_desc">降低封面内存占用，滚动更跟手，频谱绘制更轻量，后台刷新更省电。</string>
     <string name="wn_0913_swipe_updater_title">快速上滑与即时更新提醒</string>
     <string name="wn_0913_swipe_updater_desc">快速上滑可稳定打开播放页不回弹，启动时可立即弹出更新提示。</string>
+    <string name="p107_cover_vinyl">黑胶</string>
+    <string name="p107_keep_queue_title">切换歌单时保留队列</string>
+    <string name="p107_keep_queue_desc">切换歌单时保留手动添加的待播歌曲</string>
+    <string name="p107_lyrics_provider_title">首选歌词来源</string>
+    <string name="p107_lyrics_provider_auto">自动</string>
+    <string name="p107_lyric_inactive_opacity">非当前行不透明度: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">当前行发光强度: %1$d%%</string>
 </resources>

@@ -58,8 +58,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.roundToLong
@@ -92,9 +98,12 @@ import com.mystify.android.core.CatalogCard
 import com.mystify.android.core.CoverShapeStyle
 import com.mystify.android.core.DynamicAccentScope
 import com.mystify.android.core.EqSettings
+import com.mystify.android.core.LyricsProviderOption
 import com.mystify.android.core.VisualizerPalette
 import com.mystify.android.core.VisualizerStyle
 import com.mystify.android.core.clampCoverCacheLimitMb
+import com.mystify.android.core.clampLyricGlowIntensity
+import com.mystify.android.core.clampLyricInactiveOpacity
 import com.mystify.android.ui.components.GlassQuality
 import com.mystify.android.ui.components.LocalGlassQuality
 import com.mystify.android.core.HistoryStore
@@ -178,6 +187,7 @@ import com.mystify.android.ui.screens.StageScreen
 import com.mystify.android.ui.screens.ThemeStudioScreen
 import com.mystify.android.ui.screens.WhatsNewScreen
 import com.mystify.android.ui.screens.computeNextStageProgress
+import com.mystify.android.ui.screens.computeStageContainerExpandMorph
 import com.mystify.android.ui.screens.computeStageDropletMorph
 import com.mystify.android.ui.screens.computeStageSwipeDismissVisual
 import com.mystify.android.ui.screens.computeStageTransitionAlpha
@@ -326,6 +336,10 @@ class MainActivity : ComponentActivity() {
         val initialLibraryGrid = prefs.getBoolean("library_grid_mode", false)
         val initialPrivateSession = prefs.getBoolean("private_session", false)
         val initialHideLyricsToolbar = prefs.getBoolean("hide_lyrics_toolbar", false)
+        val initialKeepQueueOnSwitch = prefs.getBoolean("keep_queue_on_switch", false)
+        val initialLyricsProvider = LyricsProviderOption.fromId(prefs.getString("lyrics_provider", null))
+        val initialLyricInactiveOpacity = clampLyricInactiveOpacity(prefs.getFloat("lyric_inactive_opacity", 0.55f))
+        val initialLyricGlowIntensity = clampLyricGlowIntensity(prefs.getFloat("lyric_glow_intensity", 0.75f))
         val coreVersion = MystifyNative.coreVersion()
 
         setContent {
@@ -360,6 +374,10 @@ class MainActivity : ComponentActivity() {
             var libraryGridMode by remember { mutableStateOf(initialLibraryGrid) }
             var privateSessionEnabled by remember { mutableStateOf(initialPrivateSession) }
             var hideLyricsToolbar by remember { mutableStateOf(initialHideLyricsToolbar) }
+            var keepQueueOnSwitch by remember { mutableStateOf(initialKeepQueueOnSwitch) }
+            var lyricsProvider by remember { mutableStateOf(initialLyricsProvider) }
+            var lyricInactiveOpacity by remember { mutableFloatStateOf(initialLyricInactiveOpacity) }
+            var lyricGlowIntensity by remember { mutableFloatStateOf(initialLyricGlowIntensity) }
             val powerManager = remember { getSystemService(Context.POWER_SERVICE) as? PowerManager }
             val reduceMotion = powerManager?.isPowerSaveMode == true
             val activePreset = MystifyPreset.find(selectedPresetId)
@@ -494,10 +512,20 @@ class MainActivity : ComponentActivity() {
                 historyEvents = withContext(Dispatchers.IO) { historyStore.record(event) }
             }
 
-            // Keep Spotify Connect private session flag and persisted user volume synchronized.
+            // Keep Spotify Connect private session flag, keep-queue, lyrics provider, and persisted volume synchronized.
             LaunchedEffect(sessionReady, privateSessionEnabled) {
                 if (sessionReady) {
                     MystifyNative.setPrivateSession(privateSessionEnabled)
+                }
+            }
+            LaunchedEffect(sessionReady, keepQueueOnSwitch) {
+                if (sessionReady) {
+                    MystifyNative.playerCommand("keep_queue", if (keepQueueOnSwitch) 1L else 0L)
+                }
+            }
+            LaunchedEffect(sessionReady, lyricsProvider) {
+                if (sessionReady) {
+                    MystifyNative.setLyricsProvider(lyricsProvider.id)
                 }
             }
             LaunchedEffect(sessionReady) {
@@ -1924,6 +1952,34 @@ class MainActivity : ComponentActivity() {
                                             hideLyricsToolbar = hide
                                             prefs.edit().putBoolean("hide_lyrics_toolbar", hide).apply()
                                         },
+                                        keepQueueOnSwitch = keepQueueOnSwitch,
+                                        onKeepQueueOnSwitchChange = { enabled ->
+                                            keepQueueOnSwitch = enabled
+                                            prefs.edit().putBoolean("keep_queue_on_switch", enabled).apply()
+                                            scope.launch {
+                                                MystifyNative.playerCommand("keep_queue", if (enabled) 1L else 0L)
+                                            }
+                                        },
+                                        lyricsProvider = lyricsProvider,
+                                        onLyricsProviderChange = { prov ->
+                                            lyricsProvider = prov
+                                            prefs.edit().putString("lyrics_provider", prov.id).apply()
+                                            scope.launch {
+                                                MystifyNative.setLyricsProvider(prov.id)
+                                            }
+                                        },
+                                        lyricInactiveOpacity = lyricInactiveOpacity,
+                                        onLyricInactiveOpacityChange = { op ->
+                                            val clamped = clampLyricInactiveOpacity(op)
+                                            lyricInactiveOpacity = clamped
+                                            prefs.edit().putFloat("lyric_inactive_opacity", clamped).apply()
+                                        },
+                                        lyricGlowIntensity = lyricGlowIntensity,
+                                        onLyricGlowIntensityChange = { glow ->
+                                            val clamped = clampLyricGlowIntensity(glow)
+                                            lyricGlowIntensity = clamped
+                                            prefs.edit().putFloat("lyric_glow_intensity", clamped).apply()
+                                        },
                                         onShowMessage = ::showToast,
                                     )
                                     is AppRoute.Artist -> ArtistDetailScreen(
@@ -2070,7 +2126,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             .graphicsLayer {
                                                 val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                                val m = computeStageDropletMorph(
+                                                val m = computeStageContainerExpandMorph(
                                                     progress = p,
                                                     rootWidthPx = rootWidthPx,
                                                     rootHeightPx = rootHeightPx,
@@ -2080,9 +2136,8 @@ class MainActivity : ComponentActivity() {
                                                     miniHeightPx = miniBoundsRef.height,
                                                 )
                                                 alpha = m.miniPlayerAlpha
-                                                val s = (1f - (1f - m.miniPlayerAlpha) * 0.04f).coerceIn(0.94f, 1f)
-                                                scaleX = s
-                                                scaleY = s
+                                                scaleX = 1f
+                                                scaleY = 1f
                                             },
                                         onOpenStage = ::openStageSmoothly,
                                         onPrevious = { dispatchPlayerCommand("previous", 0L) },
@@ -2359,14 +2414,17 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Full-screen Now Playing Stage overlay (liquid water-droplet morph anchored to MiniPlayerBar)
+                    // Full-screen Now Playing Stage overlay (continuous container expand/collapse anchored 1:1 to MiniPlayerBar)
                     if (isStageMounted) {
+                        val effectiveLyricInactive = cssOverrides.lyricInactiveOpacity ?: lyricInactiveOpacity
+                        val effectiveLyricGlow = cssOverrides.lyricGlowOpacity ?: lyricGlowIntensity
+                        val expandBaseColor = extractedCoverPalette?.primary ?: activeColorsForBg.bgBottom
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .drawBehind {
                                     val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                    val m = computeStageDropletMorph(
+                                    val m = computeStageContainerExpandMorph(
                                         progress = p,
                                         rootWidthPx = rootWidthPx,
                                         rootHeightPx = rootHeightPx,
@@ -2385,7 +2443,7 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .graphicsLayer {
                                     val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                    val m = computeStageDropletMorph(
+                                    val m = computeStageContainerExpandMorph(
                                         progress = p,
                                         rootWidthPx = rootWidthPx,
                                         rootHeightPx = rootHeightPx,
@@ -2394,20 +2452,33 @@ class MainActivity : ComponentActivity() {
                                         miniWidthPx = miniBoundsRef.width,
                                         miniHeightPx = miniBoundsRef.height,
                                     )
-                                    translationX = m.translationXPx
-                                    translationY = m.translationYPx
-                                    scaleX = m.scaleX
-                                    scaleY = m.scaleY
-                                    alpha = m.contentAlpha
-                                    val cornerIdx = ((m.cornerRadiusDp / 42f) * 8f).roundToInt().coerceIn(0, 8)
-                                    shape = stageCornerShapes[cornerIdx]
-                                    clip = cornerIdx > 0
+                                    alpha = m.surfaceAlpha
+                                    if (p >= 0.995f) {
+                                        clip = false
+                                    } else {
+                                        val rPx = m.cornerRadiusDp.dp.toPx()
+                                        shape = object : Shape {
+                                            override fun createOutline(
+                                                size: androidx.compose.ui.geometry.Size,
+                                                layoutDirection: LayoutDirection,
+                                                density: Density,
+                                            ): Outline = Outline.Rounded(
+                                                RoundRect(
+                                                    left = m.leftPx,
+                                                    top = m.topPx,
+                                                    right = m.leftPx + m.widthPx,
+                                                    bottom = m.topPx + m.heightPx,
+                                                    cornerRadius = CornerRadius(rPx, rPx),
+                                                )
+                                            )
+                                        }
+                                        clip = true
+                                    }
                                 }
-                                .drawWithContent {
-                                    drawContent()
+                                .drawBehind {
                                     val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
-                                    if (p in 0.01f..0.99f) {
-                                        val m = computeStageDropletMorph(
+                                    if (p < 0.995f && p > 0.001f) {
+                                        val m = computeStageContainerExpandMorph(
                                             progress = p,
                                             rootWidthPx = rootWidthPx,
                                             rootHeightPx = rootHeightPx,
@@ -2416,58 +2487,92 @@ class MainActivity : ComponentActivity() {
                                             miniWidthPx = miniBoundsRef.width,
                                             miniHeightPx = miniBoundsRef.height,
                                         )
-                                        val r = m.cornerRadiusDp.dp.toPx()
+                                        val rPx = m.cornerRadiusDp.dp.toPx()
+                                        drawRoundRect(
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(
+                                                    expandBaseColor.copy(alpha = 0.96f),
+                                                    activeColorsForBg.bgBottom.copy(alpha = 0.98f),
+                                                ),
+                                                startY = m.topPx,
+                                                endY = m.topPx + m.heightPx,
+                                            ),
+                                            topLeft = Offset(m.leftPx, m.topPx),
+                                            size = androidx.compose.ui.geometry.Size(m.widthPx, m.heightPx),
+                                            cornerRadius = CornerRadius(rPx, rPx),
+                                        )
+                                    }
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
+                                    if (p in 0.005f..0.995f) {
+                                        val m = computeStageContainerExpandMorph(
+                                            progress = p,
+                                            rootWidthPx = rootWidthPx,
+                                            rootHeightPx = rootHeightPx,
+                                            miniLeftPx = miniBoundsRef.left,
+                                            miniTopPx = miniBoundsRef.top,
+                                            miniWidthPx = miniBoundsRef.width,
+                                            miniHeightPx = miniBoundsRef.height,
+                                        )
+                                        val rPx = m.cornerRadiusDp.dp.toPx()
+                                        val rectTopLeft = Offset(m.leftPx, m.topPx)
+                                        val rectSize = androidx.compose.ui.geometry.Size(m.widthPx, m.heightPx)
                                         if (m.glassVeilAlpha > 0.005f) {
-                                            // Full-page Liquid Glass droplet surface sheen & top-left caustic gloss.
                                             drawRoundRect(
                                                 brush = Brush.verticalGradient(
                                                     colors = listOf(
-                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.42f),
+                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.40f),
                                                         Color.Transparent,
-                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.20f),
+                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.18f),
                                                     ),
+                                                    startY = m.topPx,
+                                                    endY = m.topPx + m.heightPx,
                                                 ),
-                                                cornerRadius = CornerRadius(r, r),
-                                            )
-                                            drawRoundRect(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        Color.White.copy(alpha = m.glassVeilAlpha * 0.36f),
-                                                        Color.Transparent,
-                                                    ),
-                                                    center = Offset(size.width * 0.22f, size.height * 0.08f),
-                                                    radius = (size.width * 0.72f).coerceAtLeast(1f),
-                                                ),
-                                                cornerRadius = CornerRadius(r, r),
+                                                topLeft = rectTopLeft,
+                                                size = rectSize,
+                                                cornerRadius = CornerRadius(rPx, rPx),
                                             )
                                         }
                                         if (m.glassRimAlpha > 0.01f) {
-                                            // Dual-layer luminous glass bevel rim matching bottom-bar droplet optics.
                                             drawRoundRect(
                                                 brush = Brush.verticalGradient(
                                                     colors = listOf(
-                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.88f),
-                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.34f),
-                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.62f),
+                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.85f),
+                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.28f),
+                                                        Color.White.copy(alpha = m.glassRimAlpha * 0.56f),
                                                     ),
+                                                    startY = m.topPx,
+                                                    endY = m.topPx + m.heightPx,
                                                 ),
-                                                cornerRadius = CornerRadius(r, r),
-                                                style = Stroke(width = 2.dp.toPx()),
-                                            )
-                                            val inset = 1.6.dp.toPx()
-                                            val innerR = (r - inset).coerceAtLeast(0f)
-                                            drawRoundRect(
-                                                color = Color.White.copy(alpha = m.glassRimAlpha * 0.38f),
-                                                topLeft = Offset(inset, inset),
-                                                size = androidx.compose.ui.geometry.Size(
-                                                    (size.width - inset * 2f).coerceAtLeast(0f),
-                                                    (size.height - inset * 2f).coerceAtLeast(0f),
-                                                ),
-                                                cornerRadius = CornerRadius(innerR, innerR),
-                                                style = Stroke(width = 1.dp.toPx()),
+                                                topLeft = rectTopLeft,
+                                                size = rectSize,
+                                                cornerRadius = CornerRadius(rPx, rPx),
+                                                style = Stroke(width = 1.6.dp.toPx()),
                                             )
                                         }
                                     }
+                                },
+                        ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val p = (if (stageDragging) dragProgressLive else stageProgress.value).coerceIn(0f, 1f)
+                                    val m = computeStageContainerExpandMorph(
+                                        progress = p,
+                                        rootWidthPx = rootWidthPx,
+                                        rootHeightPx = rootHeightPx,
+                                        miniLeftPx = miniBoundsRef.left,
+                                        miniTopPx = miniBoundsRef.top,
+                                        miniWidthPx = miniBoundsRef.width,
+                                        miniHeightPx = miniBoundsRef.height,
+                                    )
+                                    translationY = m.contentOffsetYPx
+                                    scaleX = m.contentScale
+                                    scaleY = m.contentScale
+                                    alpha = m.stageContentAlpha
                                 },
                         ) {
                         MystifyTheme(
@@ -2537,6 +2642,9 @@ class MainActivity : ComponentActivity() {
                                 prefs.edit().putBoolean("canvas_enabled", next).apply()
                             },
                             hideLyricsToolbar = hideLyricsToolbar,
+                            lyricsProviderId = lyricsProvider.id,
+                            lyricInactiveOpacity = effectiveLyricInactive,
+                            lyricGlowIntensity = effectiveLyricGlow,
                             onExportTrack = {
                                 val current = snapshot.nowPlaying ?: return@StageScreen
                                 if (current.uri.startsWith("spotify:track:")) {
@@ -2578,6 +2686,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
+                        }
                         }
                         }
                     }

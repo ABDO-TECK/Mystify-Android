@@ -1367,6 +1367,10 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativePlayerC
                 player.send(PlayerCommand::SleepAtEnd(value != 0));
                 true
             }
+            "keep_queue" => {
+                player.send(PlayerCommand::SetKeepQueue(value != 0));
+                true
+            }
             "stop_mix_preview" => {
                 player.send(PlayerCommand::StopMixPreview);
                 true
@@ -2266,6 +2270,22 @@ pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeCreateP
 
 // ---------------------------------------------------------------------------
 // Phase 5 Synced Lyrics, Offline Readings & Spotify Canvas JNI Entry Points
+
+#[no_mangle]
+pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeSetLyricsProvider(
+    mut env: JNIEnv,
+    _class: JClass,
+    provider: JString,
+) -> jstring {
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw = get_string(&mut env, &provider).unwrap_or_else(|_| "auto".to_string());
+        let pref = mystify_core::lyrics::LyricsProviderPref::from_id(&raw);
+        mystify_core::lyrics::set_preferred_provider(pref);
+        serde_json::json!({ "ok": true, "provider": raw.trim().to_ascii_lowercase() }).to_string()
+    }))
+    .unwrap_or_else(|_| json_err("Internal panic setting lyrics provider"));
+    to_jstring(&env, &out)
+}
 
 #[no_mangle]
 pub extern "system" fn Java_com_mystify_android_core_MystifyNative_nativeLoadLyrics(

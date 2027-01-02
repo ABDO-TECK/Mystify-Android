@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
@@ -1768,6 +1769,14 @@ fun SettingsHubScreen(
     onPrivateSessionChange: (Boolean) -> Unit = {},
     hideLyricsToolbar: Boolean = false,
     onHideLyricsToolbarChange: (Boolean) -> Unit = {},
+    keepQueueOnSwitch: Boolean = false,
+    onKeepQueueOnSwitchChange: (Boolean) -> Unit = {},
+    lyricsProvider: com.mystify.android.core.LyricsProviderOption = com.mystify.android.core.LyricsProviderOption.AUTO,
+    onLyricsProviderChange: (com.mystify.android.core.LyricsProviderOption) -> Unit = {},
+    lyricInactiveOpacity: Float = 0.55f,
+    onLyricInactiveOpacityChange: (Float) -> Unit = {},
+    lyricGlowIntensity: Float = 0.75f,
+    onLyricGlowIntensityChange: (Float) -> Unit = {},
     onShowMessage: (String) -> Unit,
 ) {
     val colors = LocalMystifyColors.current
@@ -2028,6 +2037,7 @@ fun SettingsHubScreen(
                             stringResource(R.string.p96_cover_rounded),
                             stringResource(R.string.p97_cover_square),
                             stringResource(R.string.p96_cover_circle),
+                            stringResource(R.string.p107_cover_vinyl),
                         ),
                         selectedIndex = CoverShapeStyle.entries.indexOf(coverShapeStyle).coerceAtLeast(0),
                         onSelect = { idx -> onCoverShapeStyleChange(CoverShapeStyle.entries[idx]) },
@@ -2041,11 +2051,55 @@ fun SettingsHubScreen(
                         onCheckedChange = onCanvasChange,
                     )
                     ToggleSettingRow(
+                        icon = Icons.Rounded.QueueMusic,
+                        title = stringResource(R.string.p107_keep_queue_title),
+                        subtitle = stringResource(R.string.p107_keep_queue_desc),
+                        checked = keepQueueOnSwitch,
+                        onCheckedChange = onKeepQueueOnSwitchChange,
+                    )
+                    ToggleSettingRow(
                         icon = Icons.Rounded.Lyrics,
                         title = stringResource(R.string.p103_hide_lyrics_bar_title),
                         subtitle = stringResource(R.string.p103_hide_lyrics_bar_desc),
                         checked = hideLyricsToolbar,
                         onCheckedChange = onHideLyricsToolbarChange,
+                    )
+                    Text(
+                        text = stringResource(R.string.p107_lyrics_provider_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    LiquidGlassSegmented(
+                        options = listOf(
+                            stringResource(R.string.p107_lyrics_provider_auto),
+                            "Spotify",
+                            "LRCLIB",
+                            "lrc.red",
+                            "Lyrics+",
+                        ),
+                        selectedIndex = com.mystify.android.core.LyricsProviderOption.entries.indexOf(lyricsProvider).coerceAtLeast(0),
+                        onSelect = { idx -> onLyricsProviderChange(com.mystify.android.core.LyricsProviderOption.entries[idx]) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(R.string.p107_lyric_inactive_opacity, (lyricInactiveOpacity * 100f).toInt()),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    com.mystify.android.ui.components.LiquidGlassSlider(
+                        value = ((lyricInactiveOpacity - 0.25f) / 0.60f).coerceIn(0f, 1f),
+                        onValueChange = { f -> onLyricInactiveOpacityChange((0.25f + f * 0.60f).coerceIn(0.25f, 0.85f)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(R.string.p107_lyric_glow_intensity, (lyricGlowIntensity * 100f).toInt()),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                    com.mystify.android.ui.components.LiquidGlassSlider(
+                        value = lyricGlowIntensity.coerceIn(0f, 1f),
+                        onValueChange = { f -> onLyricGlowIntensityChange(f.coerceIn(0f, 1f)) },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

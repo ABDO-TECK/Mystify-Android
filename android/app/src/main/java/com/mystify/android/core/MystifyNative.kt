@@ -131,6 +131,9 @@ object MystifyNative {
     private external fun nativeCreatePlaylist(name: String): String
 
     @JvmStatic
+    private external fun nativeSetLyricsProvider(provider: String): String
+
+    @JvmStatic
     private external fun nativeLoadLyrics(trackUri: String, useCache: Boolean): String
 
     @JvmStatic
@@ -469,6 +472,12 @@ object MystifyNative {
         if (!isLoaded) return@withContext CreatePlaylistResult(ok = false, error = "Rust core not loaded")
         runCatching { CreatePlaylistResult.parse(nativeCreatePlaylist(name)) }
             .getOrElse { CreatePlaylistResult(ok = false, error = it.message ?: "Failed creating playlist") }
+    }
+
+    suspend fun setLyricsProvider(provider: String): SimpleResult = withContext(Dispatchers.IO) {
+        if (!isLoaded) return@withContext SimpleResult(ok = false, error = "Rust core not loaded")
+        runCatching { SimpleResult.parse(nativeSetLyricsProvider(provider)) }
+            .getOrElse { SimpleResult(ok = false, error = it.message ?: "Failed setting lyrics provider") }
     }
 
     suspend fun loadLyrics(trackUri: String, useCache: Boolean = false): LyricsData = withContext(Dispatchers.IO) {

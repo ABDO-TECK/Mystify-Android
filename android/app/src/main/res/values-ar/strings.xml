@@ -612,4 +612,11 @@
     <string name="wn_0913_perf_desc">تقليل استهلاك الذاكرة للأغلفة، تمرير أسرع للقوائم، رسم أخف للطيف الصوتي، وتقليل العمل في الخلفية.</string>
     <string name="wn_0913_swipe_updater_title">سحب سريع للأعلى وتنبيه تحديث فوري</string>
     <string name="wn_0913_swipe_updater_desc">السحبة السريعة للأعلى تفتح صفحة الأغنية فوراً دون ارتداد، ونافذة التحديث تظهر بسرعة عند فتح التطبيق.</string>
+    <string name="p107_cover_vinyl">فينيل</string>
+    <string name="p107_keep_queue_title">الاحتفاظ بقائمة الانتظار عند تغيير القائمة</string>
+    <string name="p107_keep_queue_desc">يبقي الأغاني المضافة يدوياً عند الانتقال لقائمة تشغيل أخرى</string>
+    <string name="p107_lyrics_provider_title">مصدر الكلمات المفضّل</string>
+    <string name="p107_lyrics_provider_auto">تلقائي</string>
+    <string name="p107_lyric_inactive_opacity">شفافية الأسطر غير النشطة: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">توهّج السطر النشط: %1$d%%</string>
 </resources>

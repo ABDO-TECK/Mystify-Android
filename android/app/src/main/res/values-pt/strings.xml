@@ -612,4 +612,11 @@
     <string name="wn_0913_perf_desc">Menos uso de memória para capas, rolagem mais rápida, visualizador mais leve e menos carga em segundo plano.</string>
     <string name="wn_0913_swipe_updater_title">Deslize rápido e aviso de atualização imediato</string>
     <string name="wn_0913_swipe_updater_desc">Deslizar rápido para cima abre o player sem voltar e as atualizações aparecem logo ao abrir o app.</string>
+    <string name="p107_cover_vinyl">Vinil</string>
+    <string name="p107_keep_queue_title">Manter fila ao trocar playlist</string>
+    <string name="p107_keep_queue_desc">Preserva músicas adicionadas manualmente ao trocar de playlist</string>
+    <string name="p107_lyrics_provider_title">Provedor de letras preferido</string>
+    <string name="p107_lyrics_provider_auto">Auto</string>
+    <string name="p107_lyric_inactive_opacity">Opacidade das linhas inativas: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Brilho da linha ativa: %1$d%%</string>
 </resources>

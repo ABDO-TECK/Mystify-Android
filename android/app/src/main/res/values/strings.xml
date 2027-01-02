@@ -613,4 +613,11 @@
     <string name="wn_0913_perf_desc">Lower memory use for cover art, faster scrolling, lighter live visualizer drawing, and smarter background refresh.</string>
     <string name="wn_0913_swipe_updater_title">Instant swipe-up &amp; faster update alerts</string>
     <string name="wn_0913_swipe_updater_desc">Fast upward swipes reliably open Now Playing without bouncing back, and available updates appear immediately on launch.</string>
+    <string name="p107_cover_vinyl">Vinyl</string>
+    <string name="p107_keep_queue_title">Keep queue on playlist change</string>
+    <string name="p107_keep_queue_desc">Preserve manually queued songs when switching playlists</string>
+    <string name="p107_lyrics_provider_title">Preferred lyrics provider</string>
+    <string name="p107_lyrics_provider_auto">Auto</string>
+    <string name="p107_lyric_inactive_opacity">Inactive lyrics opacity: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Active lyrics glow: %1$d%%</string>
 </resources>

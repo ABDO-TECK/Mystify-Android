@@ -612,4 +612,11 @@
     <string name="wn_0913_perf_desc">Meno memoria per le copertine, scorrimento più veloce, visualizzatore più leggero e minor carico in background.</string>
     <string name="wn_0913_swipe_updater_title">Scorrimento rapido e aggiornamenti immediati</string>
     <string name="wn_0913_swipe_updater_desc">Lo swipe rapido verso l’alto apre il player senza rimbalzi e gli avvisi di aggiornamento compaiono subito all’avvio.</string>
+    <string name="p107_cover_vinyl">Vinile</string>
+    <string name="p107_keep_queue_title">Mantieni coda al cambio playlist</string>
+    <string name="p107_keep_queue_desc">Conserva i brani in coda quando cambi playlist</string>
+    <string name="p107_lyrics_provider_title">Provider testi preferito</string>
+    <string name="p107_lyrics_provider_auto">Auto</string>
+    <string name="p107_lyric_inactive_opacity">Opacità righe inattive: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Bagliore riga attiva: %1$d%%</string>
 </resources>

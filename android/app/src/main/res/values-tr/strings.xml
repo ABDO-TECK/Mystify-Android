@@ -614,4 +614,11 @@
     <string name="wn_0913_perf_desc">Kapaklar için daha az bellek, daha hızlı kaydırma, daha hafif görselleştirici ve daha düşük arka plan yükü.</string>
     <string name="wn_0913_swipe_updater_title">Hızlı yukarı kaydırma ve anında güncelleme uyarısı</string>
     <string name="wn_0913_swipe_updater_desc">Hızlı yukarı kaydırma geri sekmeden oynatıcıyı açar ve güncelleme bildirimi açılışta hemen görünür.</string>
+    <string name="p107_cover_vinyl">Plak</string>
+    <string name="p107_keep_queue_title">Liste değişiminde sırayı koru</string>
+    <string name="p107_keep_queue_desc">Çalma listesi değiştirirken elle eklenen şarkıları korur</string>
+    <string name="p107_lyrics_provider_title">Tercih edilen söz sağlayıcısı</string>
+    <string name="p107_lyrics_provider_auto">Otomatik</string>
+    <string name="p107_lyric_inactive_opacity">Etkin olmayan satır opaklığı: %1$d%%</string>
+    <string name="p107_lyric_glow_intensity">Etkin satır parlaması: %1$d%%</string>
 </resources>

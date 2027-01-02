@@ -12,6 +12,50 @@ use std::time::Duration;
 
 /// LRCLIB asks clients to say who they are.
 const LRCLIB_AGENT: &str = concat!("Mystify/", env!("CARGO_PKG_VERSION"));
+
+/// Preferred lyrics provider selectable by the user (upstream Mystify v0.10.4),
+/// always falling back automatically to the remaining providers if unavailable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum LyricsProviderPref {
+    Auto = 0,
+    Spotify = 1,
+    Lrclib = 2,
+    LrcRed = 3,
+    LyricsPlus = 4,
+}
+
+impl LyricsProviderPref {
+    pub fn from_id(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "spotify" => Self::Spotify,
+            "lrclib" => Self::Lrclib,
+            "lrc_red" | "lrc.red" | "binilyrics" => Self::LrcRed,
+            "lyricsplus" | "lyrics_plus" => Self::LyricsPlus,
+            _ => Self::Auto,
+        }
+    }
+
+    pub fn from_u8(val: u8) -> Self {
+        match val {
+            1 => Self::Spotify,
+            2 => Self::Lrclib,
+            3 => Self::LrcRed,
+            4 => Self::LyricsPlus,
+            _ => Self::Auto,
+        }
+    }
+}
+
+static PREFERRED_PROVIDER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_preferred_provider(pref: LyricsProviderPref) {
+    PREFERRED_PROVIDER.store(pref as u8, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn preferred_provider() -> LyricsProviderPref {
+    LyricsProviderPref::from_u8(PREFERRED_PROVIDER.load(std::sync::atomic::Ordering::Relaxed))
+}
 /// How long community lyrics may still take once Spotify has answered:
 /// `[word-synced, line-synced, unsynced-or-empty, spotify-errored]`.
 const COMMUNITY_WAIT: [Duration; 4] = [
@@ -948,6 +992,10 @@ fn clean_search_title(title: &str) -> String {
             || inner.starts_with("ft ")
             || inner.starts_with("featuring ")
             || inner.starts_with("with ")
+            || inner.starts_with("from ")
+            || inner.starts_with("from \"")
+            || inner.contains("original motion picture soundtrack")
+            || inner.contains("original soundtrack")
             || inner.contains("remaster")
             || inner.contains("official")
             || inner.contains("radio edit")
@@ -1889,6 +1937,45 @@ fn pick_best_lyrics(
     spotify: Result<Lyrics, SpotifyError>,
     candidates: Vec<CommunityCandidate>,
 ) -> Result<Lyrics, SpotifyError> {
+    let pref = preferred_provider();
+    if pref != LyricsProviderPref::Auto {
+        let wanted_tag = match pref {
+            LyricsProviderPref::Lrclib => Some("lrclib"),
+            LyricsProviderPref::LrcRed => Some("lrc.red"),
+            LyricsProviderPref::LyricsPlus => Some("lyricsplus"),
+            _ => None,
+        };
+        if pref == LyricsProviderPref::Spotify {
+            if let Ok(sp) = spotify {
+                if !sp.lines.is_empty() {
+                    return Ok(sp);
+                }
+                return candidates
+                    .into_iter()
+                    .filter(|c| c.metadata_verified)
+                    .map(|c| c.lyrics)
+                    .max_by_key(precision)
+                    .ok_or_else(|| SpotifyError::Status { status: 404, body: "no lyrics".into() });
+            }
+        } else if let Some(tag) = wanted_tag {
+            if let Some(matched) = candidates.iter().find(|c| {
+                c.metadata_verified
+                    && !c.lyrics.lines.is_empty()
+                    && (c.lyrics.provider.as_deref().is_some_and(|p| p.eq_ignore_ascii_case(tag))
+                        || c.lyrics.provider_display_name.as_deref().is_some_and(|d| d.eq_ignore_ascii_case(tag)))
+            }) {
+                let mut chosen = matched.lyrics.clone();
+                if let Ok(ref sp) = spotify {
+                    if let Some(align) = spotify_alignment(sp, &chosen) {
+                        if align.shift_ms.abs() > 700 {
+                            shift_lyrics(&mut chosen, align.shift_ms);
+                        }
+                    }
+                }
+                return Ok(chosen);
+            }
+        }
+    }
     match spotify {
         Ok(sp) => {
             let sp_prec = precision(&sp);
@@ -2171,6 +2258,20 @@ mod tests {
         assert_eq!(l.provider_display_name.as_deref(), Some("OpenLyrics"));
         assert_eq!(l.language.as_deref(), Some("en"));
         assert_eq!(l.lines.iter().map(|line| line.words.as_str()).collect::<Vec<_>>(), ["Amazing grace", "How sweet the sound"]);
+    }
+
+    #[test]
+    fn cleans_soundtrack_titles_and_parses_provider_pref() {
+        assert_eq!(clean_search_title("Kesariya (From \"Brahmastra\")"), "Kesariya");
+        assert_eq!(clean_search_title("Hero [Original Motion Picture Soundtrack]"), "Hero");
+        assert_eq!(clean_search_title("Skyfall (From Skyfall)"), "Skyfall");
+        assert_eq!(LyricsProviderPref::from_id("spotify"), LyricsProviderPref::Spotify);
+        assert_eq!(LyricsProviderPref::from_id("lrclib"), LyricsProviderPref::Lrclib);
+        assert_eq!(LyricsProviderPref::from_id("lrc_red"), LyricsProviderPref::LrcRed);
+        assert_eq!(LyricsProviderPref::from_id("lyricsplus"), LyricsProviderPref::LyricsPlus);
+        assert_eq!(LyricsProviderPref::from_id("invalid"), LyricsProviderPref::Auto);
+        set_preferred_provider(LyricsProviderPref::Auto);
+        assert_eq!(preferred_provider(), LyricsProviderPref::Auto);
     }
 
     #[test]

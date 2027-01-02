@@ -510,7 +510,11 @@ fun MystifyBottomBar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (useRealBackdrop) Modifier.liquidBackdropSource(barSurfaceBackdrop) else Modifier),
+                        .liquidBackdropSource(
+                            state = barSurfaceBackdrop,
+                            enabled = useRealBackdrop && (held || swell > 0.01f),
+                            freezeWhenRecorded = false,
+                        ),
                 ) {
                     if (useRealBackdrop) {
                         RealLiquidGlassBackdropLayer(
@@ -622,18 +626,7 @@ fun MystifyBottomBar(
                         modifier = Modifier
                             .align(AbsoluteAlignment.TopLeft)
                             .absoluteOffset {
-                                val geom = computeDropletGeometry(
-                                    slotWidthPx = slotWidthPx,
-                                    barHeightPx = barHeightPx,
-                                    slotFraction = slotAnim.value.coerceIn(0f, maxSlotF),
-                                    slotCount = count,
-                                    swell = swell,
-                                    dragVelocityRatio = smoothVelocity,
-                                    padPx = padPx,
-                                    isRtl = isRtl,
-                                )
-                                val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
-                                IntOffset(centerLeftPx.roundToInt(), topOffsetPx.roundToInt())
+                                IntOffset(0, topOffsetPx.roundToInt())
                             }
                             .width(baseDropletW)
                             .height(baseDropletH)
@@ -648,6 +641,8 @@ fun MystifyBottomBar(
                                     padPx = padPx,
                                     isRtl = isRtl,
                                 )
+                                val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
+                                translationX = centerLeftPx
                                 scaleX = (geom.widthPx / baseDropletWPx).coerceIn(0.92f, 1.34f)
                                 scaleY = (geom.heightPx / baseDropletHPx).coerceIn(0.88f, 1.12f)
                                 alpha = swell.coerceIn(0f, 1f)
@@ -680,6 +675,20 @@ fun MystifyBottomBar(
                                 glow = 0f,
                                 glowPos = null,
                                 explicitBackdrop = barSurfaceBackdrop,
+                                localOriginOffset = {
+                                    val geom = computeDropletGeometry(
+                                        slotWidthPx = slotWidthPx,
+                                        barHeightPx = barHeightPx,
+                                        slotFraction = slotAnim.value.coerceIn(0f, maxSlotF),
+                                        slotCount = count,
+                                        swell = swell,
+                                        dragVelocityRatio = smoothVelocity,
+                                        padPx = padPx,
+                                        isRtl = isRtl,
+                                    )
+                                    val centerLeftPx = geom.leftPx + geom.widthPx * 0.5f - baseDropletWPx * 0.5f
+                                    Offset(centerLeftPx, topOffsetPx)
+                                },
                             )
                         }
                         if (glowAlpha > 0.01f) {

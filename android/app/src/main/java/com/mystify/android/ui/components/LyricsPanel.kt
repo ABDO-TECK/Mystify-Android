@@ -363,6 +363,8 @@ fun LyricsPanel(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     hideToolbar: Boolean = false,
+    inactiveLineOpacity: Float = 0.55f,
+    activeGlowIntensity: Float = 0.75f,
 ) {
     val colors = LocalMystifyColors.current
     val context = LocalContext.current
@@ -649,6 +651,8 @@ fun LyricsPanel(
                                                 showFurigana = showFurigana,
                                                 showRomanization = showRomanization,
                                                 reduceMotion = powerSaver,
+                                                inactiveLineOpacity = inactiveLineOpacity,
+                                                activeGlowIntensity = activeGlowIntensity,
                                                 onClick = {
                                                     if (lyrics.isSynced) {
                                                         userResumeAtMs = 0L
@@ -804,11 +808,15 @@ private fun LyricLineRow(
     showFurigana: Boolean,
     showRomanization: Boolean,
     reduceMotion: Boolean,
+    inactiveLineOpacity: Float = 0.55f,
+    activeGlowIntensity: Float = 0.75f,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val colors = LocalMystifyColors.current
     val quality = LocalGlassQuality.current
+    val safeInactive = inactiveLineOpacity.coerceIn(0.25f, 0.85f)
+    val safeGlow = activeGlowIntensity.coerceIn(0f, 1f)
     // Spring matching upstream `Tuning::new(0.42, 0.86)` -> stiffness ≈ 224, damping = 0.86
     val lit by animateFloatAsState(
         targetValue = if (!isSynced || isActive) 1f else 0f,
@@ -819,8 +827,8 @@ private fun LyricLineRow(
     val depthAlpha = when {
         !isSynced -> 0.94f
         isActive -> 1.0f
-        isPast -> (0.42f - distanceFromActive * 0.04f).coerceAtLeast(0.18f)
-        else -> (0.58f - distanceFromActive * 0.06f).coerceAtLeast(0.20f)
+        isPast -> (safeInactive * 0.76f - distanceFromActive * 0.04f).coerceAtLeast(0.16f)
+        else -> (safeInactive - distanceFromActive * 0.06f).coerceAtLeast(0.18f)
     }
     val rowAlpha = lerp(depthAlpha, 1.0f, lit)
     val scale = if (reduceMotion || !isSynced) 1f else 1f + lit * 0.09f
@@ -918,11 +926,11 @@ private fun LyricLineRow(
                         endMs = w.untilMs,
                         letterCount = wordText.length,
                     )
-                    val wordShadow = if (!reduceMotion && vis.glowAlpha > 0.02f) {
+                    val wordShadow = if (!reduceMotion && safeGlow > 0.02f && vis.glowAlpha > 0.02f) {
                         Shadow(
-                            color = colors.accent.copy(alpha = (vis.glowAlpha * 0.72f).coerceIn(0f, 0.75f)),
+                            color = colors.accent.copy(alpha = (vis.glowAlpha * safeGlow).coerceIn(0f, 0.90f)),
                             offset = Offset.Zero,
-                            blurRadius = if (vis.isHeldWord) 20f else 14f,
+                            blurRadius = (if (vis.isHeldWord) 20f else 14f) * (0.6f + 0.6f * safeGlow),
                         )
                     } else {
                         null
@@ -956,11 +964,11 @@ private fun LyricLineRow(
                                         fontWeight = fontWeight,
                                         lineHeight = lyricLineHeight,
                                         color = lerp(dimCol, colors.text, cs),
-                                        shadow = if (wave > 0.08f) {
+                                        shadow = if (wave > 0.08f && safeGlow > 0.02f) {
                                             Shadow(
-                                                color = colors.accent.copy(alpha = (0.75f * wave).coerceIn(0f, 0.8f)),
+                                                color = colors.accent.copy(alpha = (safeGlow * wave).coerceIn(0f, 0.92f)),
                                                 offset = Offset.Zero,
-                                                blurRadius = 18f,
+                                                blurRadius = 18f * (0.6f + 0.6f * safeGlow),
                                             )
                                         } else null,
                                     ),

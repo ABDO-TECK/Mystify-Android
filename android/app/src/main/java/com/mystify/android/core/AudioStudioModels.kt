@@ -305,13 +305,36 @@ enum class DynamicAccentScope(val id: String) {
 enum class CoverShapeStyle(val id: String) {
     ROUNDED("rounded"),
     SQUARE("square"),
-    CIRCLE("circle");
+    CIRCLE("circle"),
+    VINYL("vinyl");
 
     companion object {
         fun fromId(raw: String?): CoverShapeStyle =
             entries.firstOrNull { it.id == raw } ?: ROUNDED
     }
 }
+
+/**
+ * Preferred lyrics provider (upstream Mystify v0.10.4), with automatic fallback.
+ */
+enum class LyricsProviderOption(val id: String) {
+    AUTO("auto"),
+    SPOTIFY("spotify"),
+    LRCLIB("lrclib"),
+    LRC_RED("lrc_red"),
+    LYRICS_PLUS("lyricsplus");
+
+    companion object {
+        fun fromId(raw: String?): LyricsProviderOption =
+            entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
+    }
+}
+
+fun clampLyricInactiveOpacity(v: Float): Float =
+    if (v.isFinite()) v.coerceIn(0.25f, 0.85f) else 0.55f
+
+fun clampLyricGlowIntensity(v: Float): Float =
+    if (v.isFinite()) v.coerceIn(0f, 1f) else 0.75f
 
 data class MixPresetOption(
     val wire: String,

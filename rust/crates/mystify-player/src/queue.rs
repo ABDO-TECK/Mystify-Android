@@ -824,7 +824,7 @@ impl QueueModel {
 
     /// The song `current` is to be blended into, and how.
     pub(crate) fn next_blend(&self, current: &Track) -> Option<(&Track, Blend)> {
-        if !self.auto_advance || self.repeat == RepeatMode::Track
+        if !self.auto_advance || self.repeat == RepeatMode::Track || self.shuffle
             || self.blends.is_empty() || self.context_uri != self.mix_context {
             return None;
         }
@@ -1389,5 +1389,21 @@ mod keep_queue_tests {
 
         // Wrong context URI is ignored safely.
         assert_eq!(q.extend_context("spotify:artist:other", vec![track("9")]), 0);
+    }
+
+    #[test]
+    fn shuffle_disables_mix_blend_transitions() {
+        let mut q = QueueModel::new();
+        let a = track("a");
+        let b = track("b");
+        q.set_context("Mix".into(), "spotify:playlist:mix".into(), vec![a.clone(), b.clone()], 0);
+        q.mix_context = "spotify:playlist:mix".into();
+        let mut blend = Blend::default();
+        blend.leave_ms = 120_000;
+        q.blends.insert((a.uri.clone(), b.uri.clone()), blend);
+        q.shuffle = false;
+        assert!(q.next_blend(&a).is_some(), "blend must be active when shuffle is off");
+        q.shuffle = true;
+        assert!(q.next_blend(&a).is_none(), "blend must be disabled when shuffle is on");
     }
 }
