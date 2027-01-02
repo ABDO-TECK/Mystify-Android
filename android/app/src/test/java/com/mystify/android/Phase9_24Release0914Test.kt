@@ -48,13 +48,15 @@ class Phase9_24Release0914Test {
         assertTrue("MainActivity must use singleTask", manifest.contains("""android:launchMode="singleTask""""))
         val main = File(root, "android/app/src/main/java/com/mystify/android/MainActivity.kt").readText()
         assertTrue("MainActivity must keep computeStageContainerExpandMorph", main.contains("computeStageContainerExpandMorph("))
+        val stateStore = File(root, "android/app/src/main/java/com/mystify/android/core/PlaybackStateStore.kt").readText()
         assertTrue(
-            "PlaybackRestorePolicy must exist",
-            File(root, "android/app/src/main/java/com/mystify/android/playback/PlaybackRestorePolicy.kt").exists(),
+            "PlaybackRestorePolicy must be defined in PlaybackStateStore.kt",
+            stateStore.contains("object PlaybackRestorePolicy"),
         )
+        val playbackSvc = File(root, "android/app/src/main/java/com/mystify/android/playback/MystifyPlaybackService.kt").readText()
         assertTrue(
-            "MainActivityLaunchPolicy must exist",
-            File(root, "android/app/src/main/java/com/mystify/android/core/MainActivityLaunchPolicy.kt").exists(),
+            "MainActivityLaunchPolicy must be defined in MystifyPlaybackService.kt",
+            playbackSvc.contains("object MainActivityLaunchPolicy"),
         )
 
         // Phase 9.23 zero-regression guards
