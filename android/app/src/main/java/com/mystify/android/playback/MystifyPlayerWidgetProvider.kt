@@ -221,9 +221,7 @@ class MystifyPlayerWidgetProvider : AppWidgetProvider() {
                 if (playing) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
             )
 
-            val openIntent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
+            val openIntent = MainActivityLaunchPolicy.buildResumeAppIntent(context)
             val openPi = PendingIntent.getActivity(
                 context,
                 10,

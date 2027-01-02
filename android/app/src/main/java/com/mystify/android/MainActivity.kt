@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -78,7 +79,9 @@ import com.mystify.android.core.LocalizedErrorMapper
 import com.mystify.android.core.NetworkMonitor
 import com.mystify.android.core.UpdateExperiencePolicy
 import com.mystify.android.core.UpdateExperiencePrefs
+import com.mystify.android.core.PlaybackRestorePolicy
 import com.mystify.android.core.PlaybackStateStore
+import com.mystify.android.core.SavedPlaybackState
 import com.mystify.android.core.SpotifyDeepLink
 import com.mystify.android.core.SpotifyLinkParser
 import com.mystify.android.core.clampPersistedVolume
@@ -235,16 +238,27 @@ fun computeSnapshotPollCadence(
 class MainActivity : ComponentActivity() {
     @Volatile
     private var latestSnapshotForSave: PlayerSnapshot = PlayerSnapshot()
+    @Volatile
+    private var hasLiveEngineSnapshot: Boolean = false
+    private val resumeSurfaceEpochState = mutableIntStateOf(0)
     private val pendingDeepLinkState = mutableStateOf<SpotifyDeepLink?>(null)
+
+    override fun onStart() {
+        super.onStart()
+        resumeSurfaceEpochState.intValue += 1
+    }
 
     override fun onStop() {
         super.onStop()
-        PlaybackStateStore.save(applicationContext, latestSnapshotForSave, force = true)
+        if (hasLiveEngineSnapshot && latestSnapshotForSave.hasTrack) {
+            PlaybackStateStore.save(applicationContext, latestSnapshotForSave, force = true)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        resumeSurfaceEpochState.intValue += 1
         val parsed = SpotifyLinkParser.parse(intent.dataString)
         if (parsed != null) {
             pendingDeepLinkState.value = parsed
@@ -324,7 +338,10 @@ class MainActivity : ComponentActivity() {
             var coverCacheLimitMb by remember { mutableIntStateOf(initialCoverCacheLimitMb) }
             var activeLanguageTag by remember { mutableStateOf(initialLanguageTag) }
             val pluginStore = remember { PluginStore(pluginStoreFile) }
-            var plugins by remember { mutableStateOf(pluginStore.load()) }
+            var plugins by remember { mutableStateOf<List<com.mystify.android.core.MystifyPlugin>>(emptyList()) }
+            LaunchedEffect(Unit) {
+                plugins = withContext(Dispatchers.IO) { pluginStore.load() }
+            }
             var dynamicAccentEnabled by remember { mutableStateOf(initialDynamicAccent) }
             var dynamicAccentScope by remember { mutableStateOf(initialDynamicAccentScope) }
             var coverShapeStyle by remember { mutableStateOf(initialCoverShapeStyle) }
@@ -369,8 +386,10 @@ class MainActivity : ComponentActivity() {
 
             val initialSavedVolume = remember { PlaybackStateStore.loadVolume(applicationContext) }
             var snapshot by remember {
-                val restored = PlaybackStateStore.load(applicationContext)?.toPausedSnapshot(initialSavedVolume)
-                    ?: PlayerSnapshot(volume = initialSavedVolume)
+                val restored = PlaybackRestorePolicy.resolveInitialRestoredSnapshot(
+                    saved = PlaybackStateStore.loadFresh(applicationContext),
+                    volume = initialSavedVolume,
+                )
                 latestSnapshotForSave = restored
                 mutableStateOf(restored)
             }
@@ -821,6 +840,7 @@ class MainActivity : ComponentActivity() {
                                 showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                             }
                             val refreshed = MystifyNative.playerSnapshot()
+                            if (refreshed.hasTrack) hasLiveEngineSnapshot = true
                             if (refreshed != snapshot) snapshot = refreshed
                         }
                     }
@@ -881,25 +901,38 @@ class MainActivity : ComponentActivity() {
                     MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
                 }
                 scope.launch {
-                    val needsResumeCheck = action in setOf("toggle", "play", "next", "previous") &&
-                        (!current.hasTrack || (!prevPlaying && !sessionReady))
-                    if (needsResumeCheck) {
+                    val needsHydrationCheck = action in setOf("toggle", "play", "next", "previous", "seek")
+                    if (needsHydrationCheck) {
                         val nativeSnap = MystifyNative.playerSnapshot()
-                        if (!nativeSnap.hasTrack) {
+                        if (PlaybackRestorePolicy.shouldHydrateNativePlayerBeforeCommand(action, nativeSnap.hasTrack)) {
+                            val sessionOk = MystifyColdStartHelper.ensureNativeSessionReady(applicationContext)
                             val saved = PlaybackStateStore.load(applicationContext)
-                            if (saved != null) {
-                                MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
-                                if (action == "next") MystifyNative.playerCommand("next", 0L)
-                                if (action == "previous") MystifyNative.playerCommand("previous", 0L)
-                                delay(60L)
-                                val refreshed = MystifyNative.playerSnapshot()
-                                if (refreshed.hasTrack) {
-                                    snapshot = refreshed
-                                    latestSnapshotForSave = refreshed
-                                    PlaybackStateStore.save(applicationContext, refreshed, force = true)
+                                ?: SavedPlaybackState.fromSnapshot(current)
+                            if (sessionOk && saved != null) {
+                                val resumeRes = MystifyNative.resumeSavedPlayback(saved, autoPlay = true)
+                                if (resumeRes.ok) {
+                                    if (action == "next") MystifyNative.playerCommand("next", 0L)
+                                    if (action == "previous") MystifyNative.playerCommand("previous", 0L)
+                                    if (action == "seek") MystifyNative.playerCommand("seek", value)
+                                    delay(80L)
+                                    val refreshed = MystifyNative.playerSnapshot()
+                                    if (refreshed.hasTrack) {
+                                        hasLiveEngineSnapshot = true
+                                        snapshot = refreshed
+                                        latestSnapshotForSave = refreshed
+                                        PlaybackStateStore.save(applicationContext, refreshed, force = true)
+                                        MystifyPlaybackService.ensureActiveForPlayback(applicationContext)
+                                        return@launch
+                                    }
                                 }
-                                return@launch
                             }
+                            hasLiveEngineSnapshot = false
+                            val cleared = PlayerSnapshot(volume = current.volume)
+                            snapshot = cleared
+                            latestSnapshotForSave = cleared
+                            PlaybackStateStore.clear(applicationContext)
+                            showToast(getString(R.string.track_unavailable))
+                            return@launch
                         }
                     }
                     val cmdRes = MystifyNative.playerCommand(action, value)
@@ -912,6 +945,7 @@ class MainActivity : ComponentActivity() {
                     delay(40L)
                     val refreshed = MystifyNative.playerSnapshot()
                     if (refreshed != snapshot && refreshed.hasTrack) {
+                        hasLiveEngineSnapshot = true
                         snapshot = refreshed
                         latestSnapshotForSave = refreshed
                         PlaybackStateStore.save(applicationContext, refreshed)
@@ -939,6 +973,7 @@ class MainActivity : ComponentActivity() {
                         showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     }
                     val refreshed = MystifyNative.playerSnapshot()
+                    if (refreshed.hasTrack) hasLiveEngineSnapshot = true
                     if (refreshed != snapshot) snapshot = refreshed
                 }
             }
@@ -962,6 +997,7 @@ class MainActivity : ComponentActivity() {
                         showToast(getString(R.string.toast_action_failed, localizeErr(res.error)))
                     }
                     val refreshed = MystifyNative.playerSnapshot()
+                    if (refreshed.hasTrack) hasLiveEngineSnapshot = true
                     if (refreshed != snapshot) snapshot = refreshed
                 }
             }
@@ -1084,12 +1120,68 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Reconcile any restored MiniPlayerBar against live engine, TTL expiry, and offline playability.
+            LaunchedEffect(sessionReady, isOnline, resumeSurfaceEpochState.intValue) {
+                if (!sessionReady) return@LaunchedEffect
+                val live = MystifyNative.playerSnapshot()
+                if (live.hasTrack) {
+                    hasLiveEngineSnapshot = true
+                    snapshot = live
+                    if (!live.remoteActive) {
+                        latestSnapshotForSave = live
+                    }
+                    return@LaunchedEffect
+                }
+                if (snapshot.hasTrack && !snapshot.remoteActive) {
+                    val fresh = PlaybackStateStore.loadFresh(applicationContext)
+                    if (fresh == null) {
+                        hasLiveEngineSnapshot = false
+                        val cleared = PlayerSnapshot(volume = snapshot.volume)
+                        snapshot = cleared
+                        latestSnapshotForSave = cleared
+                        return@LaunchedEffect
+                    }
+                    if (!isOnline) {
+                        val offlineUris = withContext(Dispatchers.IO) {
+                            buildSet {
+                                if (fresh.contextUri.isNotBlank()) {
+                                    val ctxPage = MystifyNative.getOfflinePlaylistTracks(fresh.contextUri)
+                                    if (ctxPage.ok) {
+                                        ctxPage.tracks.forEach { add(it.uri) }
+                                    }
+                                }
+                                if (fresh.track.uri !in this) {
+                                    val downloads = MystifyNative.listOfflineDownloads()
+                                    if (downloads.ok) {
+                                        downloads.playlists
+                                            .filter { it.pinnedTracks > 0 || it.isComplete }
+                                            .forEach { pl ->
+                                                val page = MystifyNative.getOfflinePlaylistTracks(pl.uri)
+                                                if (page.ok) {
+                                                    page.tracks.forEach { add(it.uri) }
+                                                }
+                                            }
+                                    }
+                                }
+                            }
+                        }
+                        if (!PlaybackRestorePolicy.isTrackPlayableOffline(fresh.track.uri, offlineUris)) {
+                            hasLiveEngineSnapshot = false
+                            val cleared = PlayerSnapshot(volume = snapshot.volume)
+                            snapshot = cleared
+                            latestSnapshotForSave = cleared
+                        }
+                    }
+                }
+            }
+
             LaunchedEffect(signedInProfile != null, sessionReady) {
                 if (signedInProfile == null || !sessionReady) return@LaunchedEffect
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (isActive) {
                         val next = MystifyNative.playerSnapshot()
                         if (next.hasTrack) {
+                            hasLiveEngineSnapshot = true
                             val cur = snapshot
                             val sameCoreState = cur.hasTrack == next.hasTrack &&
                                 cur.nowPlaying?.uri == next.nowPlaying?.uri &&
@@ -1123,8 +1215,18 @@ class MainActivity : ComponentActivity() {
                                 PlaybackStateStore.save(applicationContext, next)
                             }
                         } else if (snapshot.remoteActive) {
-                            val restored = PlaybackStateStore.load(applicationContext)?.toPausedSnapshot() ?: PlayerSnapshot()
+                            hasLiveEngineSnapshot = false
+                            val restored = PlaybackRestorePolicy.resolveInitialRestoredSnapshot(
+                                saved = PlaybackStateStore.loadFresh(applicationContext),
+                                volume = PlaybackStateStore.loadVolume(applicationContext),
+                            )
                             snapshot = restored
+                            latestSnapshotForSave = restored
+                        } else if (!next.hasTrack && hasLiveEngineSnapshot) {
+                            hasLiveEngineSnapshot = false
+                            val cleared = PlayerSnapshot(volume = snapshot.volume)
+                            snapshot = cleared
+                            latestSnapshotForSave = cleared
                         }
                         if (!next.remoteActive && NotificationLifecyclePolicy.shouldStartService(
                                 isPlaying = next.playing,
@@ -1347,6 +1449,35 @@ class MainActivity : ComponentActivity() {
                     val backdropState = rememberLiquidBackdropState()
                     val rootSceneBackdrop = rememberLiquidBackdropState()
                     val activeColorsForBg = com.mystify.android.ui.theme.LocalMystifyColors.current
+                    var isWindowResumed by remember {
+                        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+                    }
+                    androidx.compose.runtime.DisposableEffect(lifecycle) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            when (event) {
+                                Lifecycle.Event.ON_STOP -> {
+                                    isWindowResumed = false
+                                    bgBackdropState.invalidateCapture()
+                                    backdropState.invalidateCapture()
+                                    rootSceneBackdrop.invalidateCapture()
+                                }
+                                Lifecycle.Event.ON_RESUME -> {
+                                    bgBackdropState.invalidateCapture()
+                                    backdropState.invalidateCapture()
+                                    rootSceneBackdrop.invalidateCapture()
+                                    isWindowResumed = true
+                                }
+                                else -> Unit
+                            }
+                        }
+                        lifecycle.addObserver(observer)
+                        onDispose { lifecycle.removeObserver(observer) }
+                    }
+                    LaunchedEffect(resumeSurfaceEpochState.intValue) {
+                        bgBackdropState.invalidateCapture()
+                        backdropState.invalidateCapture()
+                        rootSceneBackdrop.invalidateCapture()
+                    }
                     LaunchedEffect(
                         activeColorsForBg.bgTop,
                         activeColorsForBg.bgBottom,
@@ -1401,7 +1532,7 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .liquidBackdropSource(
                                 state = rootSceneBackdrop,
-                                enabled = anyModalOpen && useHardwareGlass,
+                                enabled = isWindowResumed && anyModalOpen && useHardwareGlass,
                                 freezeWhenRecorded = true,
                             ),
                     ) {
@@ -1412,7 +1543,7 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize()
                                 .liquidBackdropSource(
                                     state = bgBackdropState,
-                                    enabled = useHardwareGlass,
+                                    enabled = isWindowResumed && useHardwareGlass,
                                     freezeWhenRecorded = true,
                                 ),
                         ) {}
@@ -1450,23 +1581,24 @@ class MainActivity : ComponentActivity() {
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val currentRoute = navStack.lastOrNull()
                             val navKey: Any = currentRoute ?: activeTab
-                            val contentLayerOffset = remember { mutableStateOf(Offset.Zero) }
+                            val contentLayerOffsetRef = remember { OffsetWindowRef() }
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .onGloballyPositioned { coords ->
-                                        contentLayerOffset.value = coords.positionInWindow()
+                                        val pos = coords.positionInWindow()
+                                        contentLayerOffsetRef.x = pos.x
+                                        contentLayerOffsetRef.y = pos.y
                                     }
                                     .liquidBackdropSource(
                                         state = backdropState,
-                                        enabled = useHardwareGlass,
+                                        enabled = isWindowResumed && useHardwareGlass,
                                         freezeWhenRecorded = anyModalOpen || isStageCovering,
                                     )
                                     .drawBehind {
                                         if (useHardwareGlass && bgBackdropState.isReady) {
-                                            val pos = contentLayerOffset.value
-                                            val dx = bgBackdropState.rootOffset.x - pos.x
-                                            val dy = bgBackdropState.rootOffset.y - pos.y
+                                            val dx = bgBackdropState.rootOffset.x - contentLayerOffsetRef.x
+                                            val dy = bgBackdropState.rootOffset.y - contentLayerOffsetRef.y
                                             translate(left = dx, top = dy) {
                                                 drawLayer(bgBackdropState.layer)
                                             }
@@ -1904,6 +2036,7 @@ class MainActivity : ComponentActivity() {
                                                 MystifyColdStartHelper.resetSession()
                                                 sessionReady = false
                                                 signedInProfile = null
+                                                hasLiveEngineSnapshot = false
                                                 snapshot = PlayerSnapshot()
                                                 latestSnapshotForSave = PlayerSnapshot()
                                                 authState = AuthUiState.Start(getString(R.string.sign_in_prompt))

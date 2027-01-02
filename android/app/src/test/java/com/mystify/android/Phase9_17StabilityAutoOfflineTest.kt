@@ -90,7 +90,7 @@ class Phase9_17StabilityAutoOfflineTest {
         val root = findRepoRoot()
 
         val manifest = File(root, "android/app/src/main/AndroidManifest.xml").readText()
-        assertTrue("MainActivity must use singleTop launchMode", manifest.contains("""android:launchMode="singleTop""""))
+        assertTrue("MainActivity must use singleTask launchMode", manifest.contains("""android:launchMode="singleTask""""))
 
         val service = File(root, "android/app/src/main/java/com/mystify/android/playback/MystifyPlaybackService.kt").readText()
         assertFalse(

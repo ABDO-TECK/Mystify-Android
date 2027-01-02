@@ -36,9 +36,7 @@ class MystifyQuickTileService : TileService() {
                 MystifyNative.playerCommand("toggle")
                 refreshTile()
             } else {
-                val launchIntent = Intent(this@MystifyQuickTileService, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
+                val launchIntent = MainActivityLaunchPolicy.buildResumeAppIntent(this@MystifyQuickTileService)
                 runCatching {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         val pi = android.app.PendingIntent.getActivity(

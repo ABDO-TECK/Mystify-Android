@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -75,6 +76,17 @@ fun canDrawBackdropLayer(
     hasRecorded: Boolean,
     isRecording: Boolean,
 ): Boolean = width > 0 && height > 0 && hasRecorded && !isRecording
+
+/**
+ * Pure guard ensuring a glass backdrop layer only draws when the source layer is ready,
+ * bounds are non-degenerate, and an optical `RenderEffect` is currently attached.
+ */
+fun canDrawGlassBackdropContent(
+    backdropReady: Boolean,
+    width: Int,
+    height: Int,
+    hasEffect: Boolean,
+): Boolean = backdropReady && width > 1 && height > 1 && hasEffect
 
 /**
  * Shared backdrop capture holder enabling glass surfaces to refract the REAL rendered pixels
@@ -172,12 +184,20 @@ fun Modifier.liquidBackdropSource(
                 return@drawWithContent
             }
             state.isRecording = true
-            try {
-                state.layer.record {
-                    this@drawWithContent.drawContent()
-                }
+            val recordedOk = try {
+                runCatching {
+                    state.layer.record {
+                        this@drawWithContent.drawContent()
+                    }
+                }.isSuccess
             } finally {
                 state.isRecording = false
+            }
+            if (!recordedOk) {
+                state.hasRecorded = false
+                state.recordedFrames = 0
+                drawContent()
+                return@drawWithContent
             }
             state.recordedFrames += 1
             if (!state.hasRecorded) {
@@ -737,9 +757,11 @@ fun RealLiquidGlassBackdropLayer(
                 }
             }
             .graphicsLayer {
+                clip = true
                 val sz = localSize.value
                 if (!backdrop.isReady || sz.width <= 1 || sz.height <= 1) {
                     renderEffect = null
+                    effectCache.effect = null
                     return@graphicsLayer
                 }
                 val cfg = resolveRealGlassConfig(
@@ -838,7 +860,14 @@ fun RealLiquidGlassBackdropLayer(
                 clip = true
             }
             .drawWithContent {
-                if (backdrop.isReady) {
+                val sz = localSize.value
+                if (canDrawGlassBackdropContent(
+                        backdropReady = backdrop.isReady,
+                        width = sz.width,
+                        height = sz.height,
+                        hasEffect = effectCache.effect != null,
+                    )
+                ) {
                     val livePos = if (freezePos) {
                         val s = settledOverlayOffset.value
                         if (s != Offset.Zero) s else Offset(localOffsetRef.x, localOffsetRef.y)
@@ -849,8 +878,10 @@ fun RealLiquidGlassBackdropLayer(
                     val dragY = if (freezePos) 0f else extraOffsetY()
                     val dx = backdrop.rootOffset.x - livePos.x
                     val dy = backdrop.rootOffset.y - (livePos.y + dragY)
-                    translate(left = dx, top = dy) {
-                        drawLayer(backdrop.layer)
+                    clipRect(0f, 0f, size.width, size.height) {
+                        translate(left = dx, top = dy) {
+                            drawLayer(backdrop.layer)
+                        }
                     }
                 }
             },

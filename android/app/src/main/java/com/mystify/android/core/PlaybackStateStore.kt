@@ -10,6 +10,52 @@ fun clampPersistedVolume(volume: Float): Float =
     if (volume.isFinite()) volume.coerceIn(0f, 1f) else PlaybackStateStore.DEFAULT_VOLUME
 
 /**
+ * Pure policy governing when a saved playback snapshot should be restored on app launch,
+ * cleared offline, or hydrated into an empty native Rust player before running a command.
+ */
+object PlaybackRestorePolicy {
+    const val MAX_RESTORE_AGE_MS: Long = 2L * 60L * 60L * 1000L
+    const val MAX_FUTURE_SKEW_MS: Long = 60_000L
+
+    fun isFreshForRestore(
+        savedAtMs: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = MAX_RESTORE_AGE_MS,
+    ): Boolean {
+        if (savedAtMs <= 0L || maxAgeMs <= 0L) return false
+        if (savedAtMs > nowMs + MAX_FUTURE_SKEW_MS) return false
+        val ageMs = (nowMs - savedAtMs).coerceAtLeast(0L)
+        return ageMs <= maxAgeMs
+    }
+
+    fun isTrackPlayableOffline(
+        trackUri: String,
+        offlineTrackUris: Set<String>,
+    ): Boolean = trackUri.startsWith("local:") ||
+        trackUri.startsWith("spotify:local:") ||
+        trackUri in offlineTrackUris
+
+    fun resolveInitialRestoredSnapshot(
+        saved: SavedPlaybackState?,
+        volume: Float,
+        nowMs: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = MAX_RESTORE_AGE_MS,
+    ): PlayerSnapshot {
+        val safeVol = clampPersistedVolume(volume)
+        return if (saved != null && isFreshForRestore(saved.savedAtMs, nowMs, maxAgeMs)) {
+            saved.toPausedSnapshot(safeVol)
+        } else {
+            PlayerSnapshot(volume = safeVol)
+        }
+    }
+
+    fun shouldHydrateNativePlayerBeforeCommand(
+        action: String,
+        nativeHasTrack: Boolean,
+    ): Boolean = !nativeHasTrack && action in setOf("toggle", "play", "next", "previous", "seek")
+}
+
+/**
  * Persisted non-sensitive playback state allowing instant restoration of the last played
  * track, playlist context, position, shuffle, and repeat mode across full app restarts
  * and cold-starts from the Home Screen Widget.
@@ -156,6 +202,19 @@ object PlaybackStateStore {
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_STATE_JSON, null)
         return SavedPlaybackState.parse(raw)
+    }
+
+    fun loadFresh(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = PlaybackRestorePolicy.MAX_RESTORE_AGE_MS,
+    ): SavedPlaybackState? {
+        val state = load(context) ?: return null
+        if (!PlaybackRestorePolicy.isFreshForRestore(state.savedAtMs, nowMs, maxAgeMs)) {
+            clear(context)
+            return null
+        }
+        return state
     }
 
     fun clear(context: Context) {

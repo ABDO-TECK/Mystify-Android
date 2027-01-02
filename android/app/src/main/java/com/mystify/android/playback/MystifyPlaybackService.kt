@@ -270,6 +270,25 @@ object NotificationLifecyclePolicy {
 }
 
 /**
+ * Unified launcher-equivalent resume intent policy so tapping the Notification, Home Screen Widget,
+ * or Quick Settings Tile always brings the single existing `MainActivity` task to front cleanly.
+ */
+object MainActivityLaunchPolicy {
+    const val REQUIRED_RESUME_FLAGS: Int =
+        Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP
+
+    fun buildResumeAppIntent(context: Context): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            flags = REQUIRED_RESUME_FLAGS
+        }
+}
+
+/**
  * Pure policy governing swipe-dismiss of the media notification:
  * dismissing MUST NEVER call native `"stop"` or reset playback position to `0:00`.
  */
@@ -466,9 +485,7 @@ class MystifyPlaybackService : MediaBrowserServiceCompat() {
     }
 
     private fun buildContentPendingIntent(): PendingIntent {
-        val openAppIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
+        val openAppIntent = MainActivityLaunchPolicy.buildResumeAppIntent(this)
         return PendingIntent.getActivity(
             this,
             0,
