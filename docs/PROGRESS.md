@@ -5,7 +5,7 @@
 - **القناة النشطة:** **Beta (`v0.9.x-beta.x`)** — **مقفولة** (يُمنع الانتقال إلى `v1.0.0` Stable دون أمر صريح).
 - **المستودع العام:** https://github.com/ABDO-TECK/Mystify-Android
 - **إصدار المرحلة 9.21 (`v0.9.13-beta.1`):** https://github.com/ABDO-TECK/Mystify-Android/releases/tag/v0.9.13-beta.1 (`Pre-release`)
-- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `53235173866`، **161/161** اختبار Android/JVM + Lint + APK) — المرحلة 9.22 جاهزة على `main` (غير منشورة كـ Release بعد)
+- **حالة CI (أحدث التزام على `main`):** ✅ أخضر 100% (`Rust Core & Stress Tests` + `Security & Policy Gates` + `Android NDK + Compose Build, Lint & Stress Test` — Run `53242151370`، **166/166** اختبار Android/JVM + Rust + Security + Lint + APK) — المرحلة 9.23 جاهزة على `main` (غير منشورة كـ Release بعد، **600/600** مفتاح ترجمة)
 - **حالة Release (آخر إصدار منشور `v0.9.13-beta.1`):** ✅ منشور (Run `53114646450` — 16m9s — `Pre-release`, Dual-Artifact الموقَّع بمفتاح Beta الدائم):
   - `Mystify-Android-0.9.13-beta.1-release.apk` (**موقَّعة رسمياً** — `80.78 MiB`)
   - `Mystify-Android-0.9.13-beta.1-debug.apk` (**موقَّعة رسمياً** — `87.33 MiB`)
@@ -13,6 +13,25 @@
   - `Mystify-Android-0.9.12-beta.1-to-0.9.13-beta.1-debug.delta` (`3.14 MiB` — **توفير 96.4%!**)
   - `update-manifest.json` (`2,638 B`), `SHA256SUMS.txt` (`553 B`)
 - **حالة التزامن المحلي / GitHub:** متزامن بالكامل مع الفرع `main`
+
+---
+
+## المرحلة 9.23 — Staged on `main` (Unpublished — `v0.9.13-beta.1` / `versionCode = 22`)
+- **الحالة:** ✅ مدمجة ومُتحقق منها على `main` ومثبَّتة للمعاينة على المحاكي (Issue `#51` مغلقة) — **لم يُرفع رقم الإصدار أو يُنشر Release جديد** (`versionCode = 22` و`versionName = "0.9.13-beta.1"` محفوظان كما هما وفق قفل قناة Beta)
+- **CI:** Run `53242151370` ✅ (`Rust Core & Stress Tests` 2m55s + `Security & Policy Gates` 22s + `Android NDK + Compose Build, Lint & Stress Test` 3m57s — **166/166** اختبار Android/JVM + Android Lint + حزمة `Mystify-Android-debug` الموقَّعة)
+- **Commits:** `cce0972`, `47093db`, `2201d42`
+- **ما تم إنجازه:**
+  - **مزامنة تحديثات Mystify الأصلية (`v0.10.3` → `v0.10.7`) المناسبة للأندرويد:**
+    - **شكل الغلاف الدائري الدوّار (`Vinyl` — `33 1/3 RPM`):** إضافة `CoverShapeStyle.VINYL` في `AudioStudioModels.kt`، قرص دوّار بسرعة `0.2f deg/ms` مع أخاديد متحدة المركز وحلقة وسطية في `StageScreen.kt`، ومطابقة `CircleShape` في `MiniPlayerBar.kt` وخيار رابع في `Phase8Screens.kt`.
+    - **إبقاء قائمة الانتظار عند تغيير الأغنية (`Keep queue`):** أمر `"keep_queue"` في `rust/crates/mystify-android/src/lib.rs` وربطه وتخزينه في `MainActivity.kt` و`Phase8Screens.kt`.
+    - **اختيار مزوّد الكلمات (`Lyrics provider`) مع بديل تلقائي وتنظيف عناوين الموسيقى التصويرية:** إضافة `LyricsProviderPref` (`Auto`, `Spotify`, `Lrclib`, `LrcRed`, `LyricsPlus`) وتنظيف `(From "...")` و`[Original Motion Picture Soundtrack]` في `rust/crates/mystify-core/src/lyrics.rs` مع ربط JNI (`nativeSetLyricsProvider` محمية بـ `catch_unwind`) وخيارات `LyricsProviderOption` في أندرويد.
+    - **التحكم بسطوع الأسطر غير النشطة وتوهّج السطر النشط:** معاملا `inactiveLineOpacity` و`activeGlowIntensity` مع دعم متغيّرَي CSS (`--lyric-inactive-opacity` و`--lyric-glow-opacity`) في `CssThemeEngine.kt` و`LyricsPanel.kt` وشاشة الإعدادات مع حفظهما عبر إعادة التشغيل.
+    - **نطق لاتيني أوفلاين للغات الهندية (الهندية و9 أبجديات هندية):** إضافة `rust/crates/mystify-core/src/readings/indic.rs` وتصديره في `mod.rs` (Devanagari, Bengali/Assamese, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam).
+    - **إصلاحات المحرك والاتصال:** تفعيل `|| self.shuffle` في حارس `next_blend` داخل `queue.rs` (#215)، تقليص `fade_out` إلى `25ms` عند التبديل المباشر في `engine.rs` (#247)، وتعويض فارق الساعة `clock_offset_ms` بحد أقصى `±15s` وتجميد التقدّم أثناء الـ buffering في `connect_service.rs` (#240).
+    - *(ميزات سطح المكتب التي تم تخطيها عمداً: مستورد Spicetify لسطح المكتب، ودجت/شريط قائمة/نوتش macOS، حزم F11/COM/RPM لويندوز، Discord Rich Presence، اختصارات لوحة المفاتيح، ومحرّر `.lrc` لسطح المكتب.)*
+  - **إصلاح التصميم #1 — تمدّد وانكماش صفحة الأغنية (`Stage`) المتواصل من الشريط المصغّر:** إضافة `StageContainerMorph` و`computeStageContainerExpandMorph` في `StageScreen.kt` وتطبيقهما في `MainActivity.kt` بقصّ GPU (`Outline.Rounded`) وتدرّج لوني من `extractedCoverPalette?.deepRgb` إلى `bgBottom` بدلاً من الظهور المنبثق.
+  - **إصلاح التصميم #2 — قطرة الماء الحية في شريط التنقل السفلي:** إضافة `computeBackdropDrawTranslation` والمعامل `localOriginOffset` في `LiquidBackdrop.kt`، وتحديث `NavigationChrome.kt` لتحريك القطرة أفقياً عبر `translationX` على الـ GPU وقراءة `slotAnim.value` مباشرةً أثناء الرسم مع تسجيل حي لـ `barSurfaceBackdrop` أثناء السحب أو الانتفاخ (`enabled = useRealBackdrop && (held || swell > 0.01f)`).
+  - **الترجمة والاختبارات والتحقق العملي:** إضافة 7 مفاتيح `p107_*` عبر جميع اللغات الـ 12 (**600/600 مفتاح** متطابق بصفر BOM)، إضافة `Phase9_23Upstream0107AndMotionTest.kt` وتحديث حرّاس الاختبار في `Phase9_18Release0911Test.kt` و`Phase9_21Release0913Test.kt` (اجتياز 166/166). تم تثبيت `app-debug.apk` (`67.31 MB`) من Run `53242151370` على `emulator-5554` وإقلاعه بنجاح (`COLD`, `2779 ms`, `PID: 3220`, `ActivityRecord` واحد) بصفر أعطال في `logcat`.
 
 ---
 
