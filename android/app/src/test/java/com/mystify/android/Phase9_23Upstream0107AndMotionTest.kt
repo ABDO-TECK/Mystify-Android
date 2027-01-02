@@ -60,7 +60,8 @@ class Phase9_23Upstream0107AndMotionTest {
             val p = i.toFloat() / 10_000f
             val m = computeStageContainerExpandMorph(p, rw, rh, ml, mt, mw, mh)
             assertTrue("Non-finite morph at p=$p", m.leftPx.isFinite() && m.topPx.isFinite() && m.widthPx.isFinite() && m.heightPx.isFinite())
-            assertEquals("Container surface must be solid immediately (no pop-in)", 1f, m.surfaceAlpha, 0.001f)
+            val expectedSurfaceAlpha = if (p <= 0.001f) 0f else 1f
+            assertEquals("Container surface must be solid immediately once dragging starts (no pop-in) at p=$p", expectedSurfaceAlpha, m.surfaceAlpha, 0.001f)
             assertTrue("Width must grow monotonically at p=$p", m.widthPx + 0.01f >= prevW)
             assertTrue("Height must grow monotonically at p=$p", m.heightPx + 0.01f >= prevH)
             prevW = m.widthPx

@@ -136,7 +136,10 @@ class Phase9_18Release0911Test {
         assertTrue("StageScreen must define computeStageDropletMorph", stage.contains("fun computeStageDropletMorph("))
 
         val main = File(root, "android/app/src/main/java/com/mystify/android/MainActivity.kt").readText()
-        assertTrue("MainActivity must wire computeStageDropletMorph", main.contains("computeStageDropletMorph("))
+        assertTrue(
+            "MainActivity must wire computeStageDropletMorph or computeStageContainerExpandMorph",
+            main.contains("computeStageDropletMorph(") || main.contains("computeStageContainerExpandMorph("),
+        )
         assertTrue("MainActivity must track miniBoundsRef", main.contains("miniBoundsRef"))
         assertTrue("MainActivity must load history off main thread", main.contains("withContext(Dispatchers.IO) { historyStore.load() }"))
 
